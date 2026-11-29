@@ -142,6 +142,7 @@ pub struct AppSettings {
     pub quick_accent: QuickAccentSettings,
     pub timer: TimerSettings,
     pub recents: RecentsSettings,
+    pub displays: DisplaysSettings,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -169,6 +170,22 @@ impl RecentsSettings {
     pub fn sanitized(mut self) -> Self {
         self.limit = self.limit.clamp(RECENTS_MIN_LIMIT, RECENTS_MAX_LIMIT);
         self
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct DisplaysSettings {
+    pub enabled: bool,
+    /// One brightness slider drives every screen (except `unlinked` ones).
+    pub link_brightness: bool,
+    /// Monitor ids kept on their own slider while brightness is linked.
+    pub unlinked: Vec<String>,
+}
+
+impl Default for DisplaysSettings {
+    fn default() -> Self {
+        Self { enabled: true, link_brightness: false, unlinked: Vec::new() }
     }
 }
 
@@ -245,6 +262,7 @@ impl Default for AppSettings {
             quick_accent: QuickAccentSettings::default(),
             timer: TimerSettings::default(),
             recents: RecentsSettings::default(),
+            displays: DisplaysSettings::default(),
         }
     }
 }

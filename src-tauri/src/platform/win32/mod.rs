@@ -3,6 +3,7 @@
 mod apps;
 mod clipboard;
 mod com;
+mod displays;
 mod drop_zone;
 mod file_actions;
 mod folder_watch;
@@ -23,6 +24,9 @@ pub use clipboard::{
     write_clipboard_image, write_clipboard_text,
 };
 pub use com::enter_com;
+pub use displays::{
+    ddc_capabilities, ddc_get, ddc_set, internal_brightness, list_displays, set_internal_brightness, turn_off_displays,
+};
 pub use drop_zone::{hide_drop_zone, raise_drop_zone, show_drop_zone, start_drop_zone};
 pub use file_actions::{copy_files_to_clipboard, move_to_recycle_bin, open_in_terminal, open_with_dialog, show_properties};
 pub use folder_watch::watch_folders;

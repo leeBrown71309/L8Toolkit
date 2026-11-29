@@ -1,0 +1,326 @@
+/*
+ * The Displays tab: one quiet row per screen (name, brightness). Secondary
+ * controls fold under "⋯"; nothing else competes for the eye.
+ */
+.displays {
+  position: relative;
+  padding: 0 0 14px;
+  outline: none;
+}
+
+.displays__bar {
+  display: flex;
+  justify-content: flex-end;
+  min-height: 24px;
+  padding: 0 20px;
+}
+
+.displays__sleep {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 22px;
+  padding: 0 9px;
+  border-radius: 999px;
+  font-size: 11.5px;
+  font-weight: 500;
+  color: var(--text-3);
+  transition:
+    background-color 150ms ease,
+    color 150ms ease,
+    transform 140ms var(--ease-out);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .displays__sleep:hover {
+    color: var(--text-1);
+    background: var(--fill-2);
+  }
+}
+
+.displays__sleep:active {
+  transform: scale(0.96);
+}
+
+.displays__searching {
+  margin: 10px 22px 4px;
+  font-size: 12.5px;
+  color: var(--text-3);
+}
+
+.displays__list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 4px 0 0;
+  padding: 0 12px;
+  list-style: none;
+}
+
+/* ---------- Row ---------- */
+
+.display-row {
+  border-radius: var(--radius-row);
+  transition: background-color 160ms ease;
+}
+
+.display-row[data-expanded="true"] {
+  background: var(--fill-1, rgb(255 255 255 / 0.03));
+}
+
+.display-row__main,
+.display-row__extra {
+  display: grid;
+  grid-template-columns: 22px minmax(0, 132px) minmax(0, 1fr) 26px;
+  align-items: center;
+  gap: 10px;
+  min-height: 40px;
+  padding: 0 8px;
+}
+
+.display-row__icon {
+  display: grid;
+  place-items: center;
+  color: var(--text-3);
+}
+
+.display-row__name {
+  overflow: hidden;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--text-1);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.display-row__note {
+  font-size: 12px;
+  color: var(--text-3);
+}
+
+.display-row[data-status="probing"] .display-row__note {
+  animation: display-probing 1.4s ease-in-out infinite;
+}
+
+.display-row__more,
+.display-row__more-gap {
+  width: 26px;
+  height: 26px;
+}
+
+.display-row__more {
+  display: grid;
+  place-items: center;
+  border-radius: 999px;
+  color: var(--text-3);
+  transition:
+    background-color 150ms ease,
+    color 150ms ease,
+    transform 140ms var(--ease-out);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .display-row__more:hover {
+    color: var(--text-1);
+    background: var(--fill-2);
+  }
+}
+
+.display-row__more:active {
+  transform: scale(0.92);
+}
+
+.display-row__more[aria-expanded="true"],
+.display-row__more[aria-pressed="true"] {
+  color: var(--text-1);
+  background: var(--fill-2);
+}
+
+/* Contrast, volume and input fold out under their screen. */
+.display-row__extras {
+  padding-bottom: 4px;
+  animation: display-extras-in 200ms var(--ease-out);
+}
+
+.display-row__extra {
+  min-height: 34px;
+}
+
+.display-row__extra-label {
+  grid-column: 2;
+  font-size: 12px;
+  color: var(--text-3);
+}
+
+/* The label sits in the name column, under the screen's name. */
+.display-row__extra > :first-child {
+  grid-column: 2;
+}
+
+.display-row__extra--input {
+  grid-template-columns: 22px minmax(0, 132px) minmax(0, 1fr);
+}
+
+/* ---------- Level slider ---------- */
+
+.display-level {
+  display: grid;
+  grid-template-columns: 14px minmax(0, 1fr) 36px;
+  align-items: center;
+  gap: 8px;
+  color: var(--text-3);
+}
+
+.display-level__icon {
+  display: grid;
+  place-items: center;
+}
+
+.display-level__value {
+  font-size: 11.5px;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-2);
+  text-align: right;
+}
+
+.display-level__slider {
+  width: 100%;
+  height: 18px;
+  margin: 0;
+  background: transparent;
+  cursor: pointer;
+  appearance: none;
+}
+
+.display-level__slider::-webkit-slider-runnable-track {
+  height: 4px;
+  border-radius: 999px;
+  background: linear-gradient(to right, var(--accent) var(--level), var(--fill-3) var(--level));
+}
+
+.display-level__slider::-webkit-slider-thumb {
+  width: 14px;
+  height: 14px;
+  margin-top: -5px;
+  border-radius: 999px;
+  background: #ffffff;
+  box-shadow:
+    0 1px 3px rgb(0 0 0 / 0.35),
+    0 0 0 0.5px rgb(0 0 0 / 0.2);
+  appearance: none;
+  transition: transform 140ms var(--ease-out);
+}
+
+.display-level__slider:active::-webkit-slider-thumb {
+  transform: scale(1.12);
+}
+
+.display-level__slider:focus-visible {
+  outline: none;
+}
+
+.display-level__slider:focus-visible::-webkit-slider-thumb {
+  box-shadow:
+    0 1px 3px rgb(0 0 0 / 0.35),
+    0 0 0 3px var(--accent-line);
+}
+
+/* ---------- Input source ---------- */
+
+.display-inputs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.display-input {
+  height: 24px;
+  padding: 0 10px;
+  border-radius: 999px;
+  font-size: 11.5px;
+  font-weight: 500;
+  color: var(--text-2);
+  background: var(--fill-2);
+  transition:
+    background-color 150ms ease,
+    color 150ms ease,
+    transform 140ms var(--ease-out);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .display-input:hover {
+    color: var(--text-1);
+    background: var(--fill-3);
+  }
+}
+
+.display-input:active {
+  transform: scale(0.96);
+}
+
+.display-input[aria-checked="true"] {
+  color: var(--accent-ink, #ffffff);
+  background: var(--accent);
+  cursor: default;
+}
+
+.display-confirm {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  animation: display-extras-in 180ms var(--ease-out);
+}
+
+.display-confirm__text {
+  font-size: 12px;
+  color: var(--text-2);
+}
+
+.display-confirm__go,
+.display-confirm__cancel {
+  height: 24px;
+  padding: 0 10px;
+  border-radius: 999px;
+  font-size: 11.5px;
+  font-weight: 600;
+  transition:
+    background-color 150ms ease,
+    transform 140ms var(--ease-out);
+}
+
+.display-confirm__go {
+  color: var(--accent-ink, #ffffff);
+  background: var(--accent);
+}
+
+.display-confirm__cancel {
+  color: var(--text-2);
+  background: var(--fill-2);
+}
+
+.display-confirm__go:active,
+.display-confirm__cancel:active {
+  transform: scale(0.96);
+}
+
+@keyframes display-extras-in {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+}
+
+@keyframes display-probing {
+  50% {
+    opacity: 0.45;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .display-row__extras,
+  .display-confirm,
+  .display-row[data-status="probing"] .display-row__note {
+    animation: none;
+  }
+}

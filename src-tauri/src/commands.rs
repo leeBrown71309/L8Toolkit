@@ -5,6 +5,7 @@ use tauri::{AppHandle, Manager, State};
 
 use crate::actions::{self, ActionOutcome, ExecuteAction};
 use crate::audio::{self, AudioVisualizer};
+use crate::displays::{self, Control, DisplayView, DisplaysService};
 use crate::quick_accent::{self, AccentLanguage, AccentPreviewRow};
 use crate::recents::{self, RecentView, RecentsService};
 use crate::icons::IconService;
@@ -214,6 +215,39 @@ pub fn recents_drag(app: AppHandle, id: String) -> Result<(), String> {
 #[tauri::command]
 pub fn recents_remove(app: AppHandle, id: String) {
     recents::remove(&app, &id);
+}
+
+/// The screens as last read (the Displays tab asks for a refresh too).
+#[tauri::command]
+pub fn displays_list(displays: State<'_, DisplaysService>) -> Vec<DisplayView> {
+    displays.views()
+}
+
+/// Lists the screens again and reads their settings in the background;
+/// `displays:changed` brings the result.
+#[tauri::command]
+pub fn displays_refresh(app: AppHandle) {
+    if displays::enabled(&app) {
+        displays::refresh(&app);
+    }
+}
+
+/// A new value for one setting: a percentage for levels, 0/1 for mute, the
+/// MCCS value for the input source.
+#[tauri::command]
+pub fn displays_set(app: AppHandle, id: String, control: Control, value: u32) {
+    displays::set(&app, &id, control, value);
+}
+
+#[tauri::command]
+pub fn displays_turn_off() {
+    displays::turn_off();
+}
+
+/// Probes again a monitor set aside after a crash.
+#[tauri::command]
+pub fn displays_retry(app: AppHandle, id: String) {
+    displays::retry(&app, &id);
 }
 
 /// Pins an item at the head of Recents, or unpins it.

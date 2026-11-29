@@ -171,7 +171,11 @@ pub fn open(app: &AppHandle, source: OpenSource) {
 /// Opens the notch; `zone` tells the web layer which activity was pointed at.
 fn open_at(app: &AppHandle, source: OpenSource, zone: HoverZone) {
     let enabled = app.state::<SettingsStore>().read(|settings| {
-        settings.spotlight.enabled || settings.music.enabled || settings.timer.enabled || settings.recents.enabled
+        settings.spotlight.enabled
+            || settings.music.enabled
+            || settings.timer.enabled
+            || settings.recents.enabled
+            || settings.displays.enabled
     });
     if !enabled {
         return;

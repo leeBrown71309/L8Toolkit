@@ -1,10 +1,10 @@
 import type { WidgetTab } from "../../shared/types";
 
 /**
- * Widget order in the notch. Each widget keeps its number (Alt+1 to Alt+4)
+ * Widget order in the notch. Each widget keeps its number (Alt+1 to Alt+5)
  * even when another one is turned off, so the hints in Settings stay true.
  */
-export const TAB_ORDER: WidgetTab[] = ["search", "music", "timer", "recents"];
+export const TAB_ORDER: WidgetTab[] = ["search", "music", "timer", "recents", "displays"];
 
 /**
  * The widget an Alt+digit press asks for, read from the physical key

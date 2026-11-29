@@ -21,6 +21,8 @@ import { useArtworkGlow } from "../music/artwork-glow";
 import { MusicPanel } from "../music/music-panel";
 import { MusicBubbleContent, NowPlayingLive } from "../music/now-playing-live";
 import { currentPositionMs, useNowPlaying } from "../music/use-now-playing";
+import { DisplaysPanel } from "../displays/displays-panel";
+import { useDisplays } from "../displays/use-displays";
 import { RecentsPanel } from "../recents/recents-panel";
 import { ScreenshotLive } from "../recents/screenshot-live";
 import { useRecents } from "../recents/use-recents";
@@ -129,6 +131,8 @@ export function NotchApp() {
   const timerEnabled = timerSettings?.enabled ?? false;
   const recentsSettings = settings?.settings.recents;
   const recentsEnabled = recentsSettings?.enabled ?? false;
+  const displaysSettings = settings?.settings.displays;
+  const displaysEnabled = displaysSettings?.enabled ?? false;
   useApplyAppearance(appearance, settings?.systemAccentColor ?? null);
 
   const media = useNowPlaying(musicEnabled);
@@ -137,6 +141,7 @@ export function NotchApp() {
   const [primary, setPrimary] = useState<Activity>("music");
   const [timerAlert, setTimerAlert] = useState<TimerFinished | null>(null);
   const recents = useRecents(recentsEnabled);
+  const displays = useDisplays(displaysEnabled);
   /** A screenshot just taken, shown in the notch for a few seconds. */
   const [shot, setShot] = useState<RecentView | null>(null);
   /** Files are being dragged over the notch. */
@@ -150,9 +155,10 @@ export function NotchApp() {
       music: musicEnabled,
       timer: timerEnabled,
       recents: recentsEnabled,
+      displays: displaysEnabled,
     };
     return TAB_ORDER.filter((candidate) => enabled[candidate]);
-  }, [searchEnabled, musicEnabled, timerEnabled, recentsEnabled]);
+  }, [searchEnabled, musicEnabled, timerEnabled, recentsEnabled, displaysEnabled]);
 
   // Which activity takes the notch, which one the bubble beside it.
   const timerActive = isTimerActive(timer);
@@ -540,6 +546,18 @@ export function NotchApp() {
                 items={recents}
                 isActive={mode === "open" && activeTab === "recents"}
                 dropActive={dropActive}
+                onClose={close}
+                onEngaged={markEngaged}
+              />
+            </div>
+          )}
+          {displaysEnabled && displaysSettings && (
+            <div className="widget-view" hidden={activeTab !== "displays"}>
+              <DisplaysPanel
+                displays={displays.displays}
+                settings={displaysSettings}
+                isActive={mode === "open" && activeTab === "displays"}
+                onSetValue={displays.setValue}
                 onClose={close}
                 onEngaged={markEngaged}
               />

@@ -1,3 +1,4 @@
+import { createPreviewDisplays } from "./preview-displays";
 import { createPreviewRecents } from "./preview-recents";
 import { createPreviewTimer } from "./preview-timer";
 import type { Backend, Unlisten } from "./backend";
@@ -97,6 +98,7 @@ const DEFAULT_SETTINGS: AppSettings = {
     autoContinue: true,
   },
   recents: { enabled: true, limit: 10, screenshotPeek: true, keepPasswordManagerItems: true },
+  displays: { enabled: true, linkBrightness: false, unlinked: [] },
 };
 
 function previewResult(kind: ResultKind, title: string, subtitle: string, matchIndices: number[] = []): SearchResult {
@@ -246,8 +248,9 @@ export function createPreviewBackend(): Backend {
 
   const timer = createPreviewTimer(() => snapshot.settings.timer, emit);
   const recents = createPreviewRecents(emit);
+  const displays = createPreviewDisplays(emit);
 
-  (window as unknown as { l8Preview: unknown }).l8Preview = { emit, setMedia, previewTrack, setRemoteAudio, setUpdateState, timer, recents };
+  (window as unknown as { l8Preview: unknown }).l8Preview = { emit, setMedia, previewTrack, setRemoteAudio, setUpdateState, timer, recents, displays };
 
   return {
     search: async (query) => previewSearch(query),
@@ -302,6 +305,11 @@ export function createPreviewBackend(): Backend {
     timerCommand: async (request) => timer.apply(request),
     notchSetLayout: async () => undefined,
     recentsList: async () => recents.list(),
+    displaysList: async () => displays.list(),
+    displaysRefresh: async () => displays.refresh(),
+    displaysSet: async (id, control, value) => displays.set(id, control, value),
+    displaysTurnOff: async () => console.info("[preview] screens off"),
+    displaysRetry: async (id) => displays.retry(id),
     recentsCopy: async (id) => recents.copy(id),
     recentsOpen: async (id) => console.info("[preview] open recent", id),
     recentsDrag: async (id) => console.info("[preview] drag recent", id),

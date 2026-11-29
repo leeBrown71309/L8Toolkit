@@ -47,6 +47,12 @@ Widgets:
   nothing, so texts that look like a password, an API key or a token are masked too
   (`recents/secret.rs`). WebView2 refuses file drops, so the shelf uses a native drop window laid
   over the notch while a drag comes in (`platform/win32/drop_zone.rs`).
+- **Displays**: brightness of every screen from the notch (`Alt+5`), plus contrast, the monitor's
+  speakers and its input source behind "⋯" when the monitor supports them. External monitors are
+  driven over DDC/CI (on in their own menu), a laptop panel through Windows (WMI). Monitors are
+  only probed when the tab opens, what they support is remembered, and a monitor that brought
+  Windows down while probed is set aside until retried in Settings › Displays
+  (`src-tauri/src/displays/`, `platform/win32/displays.rs`).
 
 When music plays and a timer runs at the same time, the activity you looked at last takes the
 notch and the other one moves to a small bubble beside it, with its progress as a ring. Resting the
@@ -56,7 +62,7 @@ While a fullscreen app (a game, a video) has the focus, the search shortcut is r
 Quick Accent lets every key through, so playing never opens the notch by accident (Settings ›
 General › Games and fullscreen, `src-tauri/src/fullscreen_pause.rs`).
 
-Switch widgets with the tabs, `Alt+←` / `Alt+→`, or `Alt+1` to `Alt+4` (Search, Music, Timer, Recents).
+Switch widgets with the tabs, `Alt+←` / `Alt+→`, or `Alt+1` to `Alt+5` (Search, Music, Timer, Recents, Displays).
 The interface is available in English and French (Settings > General > Language; "System" follows
 Windows). Strings live in `src/i18n/messages/` (web) and `src-tauri/src/i18n/` (Rust); both
 catalogs are type-checked so a missing translation does not compile. Hovering a notch that is playing opens Music;
@@ -171,6 +177,7 @@ src-tauri/src/            Rust core
   audio/                  audio bars: loopback capture loop, FFT band levels (spectrum.rs)
   quick_accent/           Quick Accent: keyboard hook logic (machine.rs), accents per language
   recents/                clipboard history and shelf: list logic (list.rs), clipboard images (image.rs)
+  displays/               screens: DDC/CI capabilities (caps.rs), probe guard, paced writes
   timer/                  timer and Pomodoro: pure logic (machine.rs), deadline watcher, notification
   updates.rs              in-app updates: periodic check, notification, signed install
   appearance.rs           window theme for the light/dark setting
@@ -183,6 +190,7 @@ src/                      React UI (one bundle, two windows)
   widgets/music/          live activity, music panel, progress bar, cover glow color
   widgets/timer/          timer panel, timer live activity and bubble
   widgets/recents/        Recents cards, drag out, drop zone, screenshot peek
+  widgets/displays/       Displays rows, level sliders, input source choice
   settings/               settings window
   shared/                 typed IPC layer, browser preview backend
 ```

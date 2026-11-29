@@ -3,6 +3,7 @@ import {
   ClockCounterClockwise,
   type Icon,
   MagnifyingGlass,
+  Monitor,
   MusicNotesSimple,
   SlidersHorizontal,
   TextAa,
@@ -17,6 +18,7 @@ import type { MessageKey } from "../i18n/messages/en";
 import { useApplyAppearance } from "../shared/appearance";
 import { backend, BACKEND_EVENTS } from "../shared/backend";
 import { useBackendEvent } from "../shared/use-backend-event";
+import { DisplaysSection } from "./sections/displays-section";
 import { GeneralSection } from "./sections/general-section";
 import { MusicSection } from "./sections/music-section";
 import { QuickAccentSection } from "./sections/quick-accent-section";
@@ -29,7 +31,7 @@ import { useUpdateState } from "./use-update-state";
 
 import "./settings.css";
 
-type SectionKey = "general" | "spotlight" | "music" | "timer" | "recents" | "quickAccent" | "updates";
+type SectionKey = "general" | "spotlight" | "music" | "timer" | "recents" | "displays" | "quickAccent" | "updates";
 
 interface NavigationItem {
   key: SectionKey;
@@ -42,6 +44,7 @@ const NAVIGATION: NavigationItem[] = [
   { key: "music", labelKey: "nav.music", icon: MusicNotesSimple },
   { key: "timer", labelKey: "nav.timer", icon: Timer },
   { key: "recents", labelKey: "nav.recents", icon: ClockCounterClockwise },
+  { key: "displays", labelKey: "nav.displays", icon: Monitor },
   { key: "quickAccent", labelKey: "nav.quickAccent", icon: TextAa },
   { key: "general", labelKey: "nav.general", icon: SlidersHorizontal },
   { key: "updates", labelKey: "nav.updates", icon: ArrowsClockwise },
@@ -136,6 +139,7 @@ export function SettingsApp() {
               {section === "music" && <MusicSection snapshot={snapshot} controller={controller} />}
               {section === "timer" && <TimerSection snapshot={snapshot} controller={controller} />}
               {section === "recents" && <RecentsSection snapshot={snapshot} controller={controller} />}
+              {section === "displays" && <DisplaysSection snapshot={snapshot} controller={controller} />}
               {section === "quickAccent" && <QuickAccentSection snapshot={snapshot} controller={controller} />}
               {section === "general" && <GeneralSection snapshot={snapshot} controller={controller} />}
               {section === "updates" && <UpdatesSection snapshot={snapshot} updates={updates} />}

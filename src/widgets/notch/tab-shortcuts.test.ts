@@ -7,6 +7,7 @@ describe("tabForKeyCode", () => {
     expect(tabForKeyCode("Digit1")).toBe("search");
     expect(tabForKeyCode("Digit3")).toBe("timer");
     expect(tabForKeyCode("Numpad4")).toBe("recents");
+    expect(tabForKeyCode("Digit5")).toBe("displays");
   });
 
   test("ignores other keys and digits without a widget", () => {

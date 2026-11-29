@@ -116,6 +116,14 @@ export interface TimerSettings {
   autoContinue: boolean;
 }
 
+export interface DisplaysSettings {
+  enabled: boolean;
+  /** Moving one screen's brightness moves the others (except `unlinked`). */
+  linkBrightness: boolean;
+  /** Monitor ids that keep their own brightness while linked. */
+  unlinked: string[];
+}
+
 export interface RecentsSettings {
   enabled: boolean;
   /** How many items are kept. */
@@ -140,6 +148,7 @@ export interface AppSettings {
   quickAccent: QuickAccentSettings;
   timer: TimerSettings;
   recents: RecentsSettings;
+  displays: DisplaysSettings;
 }
 
 export interface AppStatus {
@@ -187,7 +196,7 @@ export type PlaybackRequest =
   | { type: "previous" }
   | { type: "seek"; positionMs: number };
 
-export type WidgetTab = "search" | "music" | "timer" | "recents";
+export type WidgetTab = "search" | "music" | "timer" | "recents" | "displays";
 
 export type RecentKind = "text" | "image" | "files";
 /** copy: Ctrl+C anywhere; screenshot: a screen capture; shelf: dropped on the notch. */
@@ -280,4 +289,30 @@ export interface NotchOpenedPayload {
   zone?: HoverZone;
   /** Screen behind the notch (Acrylic material), as a PNG data URL. */
   backdrop?: string | null;
+}
+
+/** Mirrors displays/caps.rs. */
+export type DisplayControl = "brightness" | "contrast" | "volume" | "mute" | "input";
+
+/**
+ * probing: being asked what it supports; unsupported: no DDC/CI answer
+ * (off in its menu, a dock, a TV); blocked: set aside after a crash.
+ */
+export type DisplayStatus = "probing" | "ready" | "unsupported" | "blocked";
+
+/** Mirrors displays/mod.rs. Levels are percentages, null when not supported. */
+export interface DisplayView {
+  id: string;
+  /** Model name; empty for most built-in panels. */
+  name: string;
+  internal: boolean;
+  primary: boolean;
+  status: DisplayStatus;
+  brightness: number | null;
+  contrast: number | null;
+  volume: number | null;
+  muted: boolean | null;
+  /** Current input source (MCCS value) and the ones the monitor lists. */
+  input: number | null;
+  inputs: number[];
 }
