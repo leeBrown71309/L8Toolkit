@@ -1,10 +1,21 @@
-import { useState } from "react";
+import { Moon, Sun } from "@phosphor-icons/react";
+import { useEffect, useState } from "react";
 
 import { useI18n } from "../../i18n/i18n-context";
 import type { MessageKey } from "../../i18n/messages/en";
 import { backend } from "../../shared/backend";
-import type { DisplayProfile, DisplaysSettings, DisplayView, ProfileValues, SettingsSnapshot } from "../../shared/types";
+import type {
+  DisplayControl,
+  DisplayPreset,
+  DisplaysSettings,
+  DisplayView,
+  EveningMode,
+  ProfileValues,
+  ScreenValues,
+  SettingsSnapshot,
+} from "../../shared/types";
 import { colorPresetName } from "../../widgets/displays/color-presets";
+import { Level } from "../../widgets/displays/displays-panel";
 import { useDisplays } from "../../widgets/displays/use-displays";
 import { SectionHeader, Select, SettingRow, SettingsGroup, TimeInput, Toggle } from "../components/controls";
 import type { SettingsController } from "../use-settings-controller";
@@ -15,25 +26,22 @@ interface DisplaysSectionProps {
 }
 
 type Translate = ReturnType<typeof useI18n>["t"];
+type Update = (patch: Partial<DisplaysSettings>) => void;
 
 const CONTROL_NAMES: { key: keyof DisplayView; labelKey: MessageKey }[] = [
   { key: "brightness", labelKey: "displaysSettings.control.brightness" },
   { key: "contrast", labelKey: "displaysSettings.control.contrast" },
   { key: "volume", labelKey: "displaysSettings.control.volume" },
 ];
-const BUILT_IN_PROFILES: Record<string, MessageKey> = {
-  day: "displaysSettings.profile.day",
-  evening: "displaysSettings.profile.evening",
-};
-const MAX_PROFILES = 8;
+const MAX_PRESETS = 8;
+/** Evening brightness offered for a screen not set yet. */
+const DEFAULT_EVENING_BRIGHTNESS = 40;
+/** "Keep it as it is" in a color temperature list. */
+const UNCHANGED = -1;
 
-function displayName(display: DisplayView, t: Translate): string {
+function displayName(display: DisplayView | undefined, t: Translate): string {
+  if (!display) return t("displays.unnamed");
   return display.name || t(display.internal ? "displays.builtIn" : "displays.unnamed");
-}
-
-export function profileName(profile: DisplayProfile, t: Translate): string {
-  const builtIn = BUILT_IN_PROFILES[profile.id];
-  return profile.name || (builtIn ? t(builtIn) : profile.id);
 }
 
 function colorPresetLabel(value: number, t: Translate): string {
@@ -44,15 +52,37 @@ function colorPresetLabel(value: number, t: Translate): string {
   return t(name.key === "srgb" ? "displaysSettings.color.srgb" : "displaysSettings.color.native");
 }
 
+/** What the screens show now, as settings to keep. */
+function currentValues(displays: DisplayView[]): ScreenValues {
+  const screens: ScreenValues = {};
+  for (const display of displays) {
+    screens[display.id] = { brightness: display.brightness, contrast: display.contrast, colorPreset: display.colorPreset };
+  }
+  return screens;
+}
+
+/** "Built-in screen 80 % · DELL 40 %, 6 500 K" */
+function summary(screens: ScreenValues, displays: DisplayView[], t: Translate): string {
+  return Object.entries(screens)
+    .map(([id, values]) => {
+      const parts = [values.brightness !== null ? `${values.brightness} %` : null];
+      if (values.colorPreset !== null) parts.push(colorPresetLabel(values.colorPreset, t));
+      const shown = parts.filter(Boolean).join(", ");
+      return shown ? `${displayName(displays.find((display) => display.id === id), t)} ${shown}` : null;
+    })
+    .filter(Boolean)
+    .join(" · ");
+}
+
 /**
  * Everything about screens that would crowd the notch: what each screen
- * supports, color temperature, profiles and the evening/morning schedule.
+ * supports, color temperature, evening mode and presets.
  */
 export function DisplaysSection({ snapshot, controller }: DisplaysSectionProps) {
   const { t } = useI18n();
   const { displays: settings } = snapshot.settings;
   const { displays, setValue } = useDisplays(settings.enabled);
-  const update = (patch: Partial<DisplaysSettings>) =>
+  const update: Update = (patch) =>
     controller.updateSettings((current) => ({ ...current, displays: { ...current.displays, ...patch } }));
   const ready = displays.filter((display) => display.status === "ready");
 
@@ -105,20 +135,15 @@ export function DisplaysSection({ snapshot, controller }: DisplaysSectionProps) 
                 ))}
             </SettingsGroup>
           )}
-          <ProfilesGroup displays={ready} settings={settings} update={update} />
-          <ScheduleGroup settings={settings} update={update} />
+          <EveningGroup displays={ready} evening={settings.evening} update={update} setValue={setValue} />
+          <PresetsGroup displays={ready} presets={settings.presets} update={update} />
         </>
       )}
     </>
   );
 }
 
-interface GroupProps {
-  settings: DisplaysSettings;
-  update: (patch: Partial<DisplaysSettings>) => void;
-}
-
-function ScreensGroup({ displays, settings, update }: GroupProps & { displays: DisplayView[] }) {
+function ScreensGroup({ displays, settings, update }: { displays: DisplayView[]; settings: DisplaysSettings; update: Update }) {
   const { t } = useI18n();
 
   const description = (display: DisplayView): string => {
@@ -178,158 +203,240 @@ function ScreensGroup({ displays, settings, update }: GroupProps & { displays: D
   );
 }
 
-/**
- * Profiles keep the brightness, contrast and color preset of every screen;
- * "Save current settings" fills one in, "Apply" puts it back.
- */
-function ProfilesGroup({ displays, settings, update }: GroupProps & { displays: DisplayView[] }) {
-  const { t } = useI18n();
-  const [draftName, setDraftName] = useState("");
+interface EveningGroupProps {
+  displays: DisplayView[];
+  evening: EveningMode;
+  update: Update;
+  setValue: (id: string, control: DisplayControl, value: number) => void;
+}
 
-  const capture = (profile: DisplayProfile) => {
-    const screens: Record<string, ProfileValues> = {};
-    for (const display of displays) {
-      screens[display.id] = { brightness: display.brightness, contrast: display.contrast, colorPreset: display.colorPreset };
+/**
+ * Evening mode reads as one sentence: "from 20:00 to 07:00 my screens look
+ * like this". Each screen's evening settings are right there; "Try it"
+ * shows them now, and the screens get their own settings back after.
+ */
+function EveningGroup({ displays, evening, update, setValue }: EveningGroupProps) {
+  const { t } = useI18n();
+  const [trying, setTrying] = useState(false);
+  const adjustable = displays.filter((display) => display.brightness !== null || display.colorPresets.length > 1);
+
+  useEffect(() => {
+    backend
+      .displaysEveningActive()
+      .then(setTrying)
+      .catch((error: unknown) => console.error("Cannot read the evening mode", error));
+  }, []);
+
+  const valuesOf = (display: DisplayView): ProfileValues =>
+    evening.screens[display.id] ?? {
+      brightness: display.brightness !== null ? DEFAULT_EVENING_BRIGHTNESS : null,
+      contrast: null,
+      colorPreset: null,
+    };
+  /** Every adjustable screen gets values, so what is shown is what applies. */
+  const filled = (screens: ScreenValues = evening.screens): ScreenValues =>
+    Object.fromEntries(adjustable.map((display) => [display.id, screens[display.id] ?? valuesOf(display)]));
+  const setEvening = (patch: Partial<EveningMode>) => update({ evening: { ...evening, ...patch } });
+
+  const setScreen = (display: DisplayView, patch: Partial<ProfileValues>) => {
+    const next = { ...valuesOf(display), ...patch };
+    setEvening({ screens: { ...filled(), [display.id]: next } });
+    // While trying, a change shows at once.
+    if (trying) {
+      if (patch.brightness !== undefined && patch.brightness !== null) setValue(display.id, "brightness", patch.brightness);
+      if (patch.colorPreset !== undefined && patch.colorPreset !== null) setValue(display.id, "colorPreset", patch.colorPreset);
     }
-    update({ profiles: settings.profiles.map((candidate) => (candidate.id === profile.id ? { ...candidate, screens } : candidate)) });
   };
 
-  const add = () => {
+  const tryEvening = (on: boolean) => {
+    if (on) setEvening({ screens: filled() });
+    setTrying(on);
+    backend.displaysTryEvening(on).catch((error: unknown) => console.error("Cannot try the evening mode", error));
+  };
+
+  return (
+    <SettingsGroup title={t("displaysSettings.evening")}>
+      <SettingRow
+        label={t("displaysSettings.evening.enable")}
+        description={t("displaysSettings.evening.description")}
+        control={
+          <Toggle
+            label={t("displaysSettings.evening.enable")}
+            checked={evening.enabled}
+            onChange={(enabled) => setEvening(enabled ? { enabled, screens: filled() } : { enabled })}
+          />
+        }
+      />
+      {evening.enabled && (
+        <>
+          <SettingRow
+            label={t("displaysSettings.evening.hours")}
+            control={
+              <div className="setting-actions setting-actions--inline">
+                <span className="setting-actions__word">{t("displaysSettings.evening.from")}</span>
+                <TimeInput
+                  label={t("displaysSettings.evening.from")}
+                  minutes={evening.startMinutes}
+                  onChange={(startMinutes) => setEvening({ startMinutes })}
+                />
+                <span className="setting-actions__word">{t("displaysSettings.evening.to")}</span>
+                <TimeInput
+                  label={t("displaysSettings.evening.to")}
+                  minutes={evening.endMinutes}
+                  onChange={(endMinutes) => setEvening({ endMinutes })}
+                />
+              </div>
+            }
+          />
+          {adjustable.length === 0 ? (
+            <SettingRow label={t("displaysSettings.screens.none")} />
+          ) : (
+            adjustable.map((display) => {
+              const values = valuesOf(display);
+              const name = displayName(display, t);
+              return (
+                <SettingRow
+                  key={display.id}
+                  label={name}
+                  description={t("displaysSettings.evening.screen")}
+                  control={
+                    <div className="setting-actions setting-actions--inline">
+                      {values.brightness !== null && (
+                        <span className="evening-level">
+                          <Level
+                            icon={<Sun size={13} weight="bold" />}
+                            label={t("displays.brightness", { name })}
+                            value={values.brightness}
+                            onChange={(brightness) => setScreen(display, { brightness })}
+                          />
+                        </span>
+                      )}
+                      {display.colorPresets.length > 1 && (
+                        <Select<number>
+                          label={t("displaysSettings.color")}
+                          value={values.colorPreset ?? UNCHANGED}
+                          options={[
+                            { value: UNCHANGED, label: t("displaysSettings.evening.colorUnchanged") },
+                            ...display.colorPresets.map((value) => ({ value, label: colorPresetLabel(value, t) })),
+                          ]}
+                          onChange={(value) => setScreen(display, { colorPreset: value === UNCHANGED ? null : value })}
+                        />
+                      )}
+                    </div>
+                  }
+                />
+              );
+            })
+          )}
+          <SettingRow
+            label={t(trying ? "displaysSettings.evening.trying" : "displaysSettings.evening.try")}
+            description={t(trying ? "displaysSettings.evening.trying.description" : "displaysSettings.evening.try.description")}
+            control={
+              <button type="button" className="button" disabled={adjustable.length === 0} onClick={() => tryEvening(!trying)}>
+                {trying ? <Sun size={15} /> : <Moon size={15} />}
+                {t(trying ? "displaysSettings.evening.back" : "displaysSettings.evening.tryButton")}
+              </button>
+            }
+          />
+        </>
+      )}
+    </SettingsGroup>
+  );
+}
+
+/**
+ * Presets keep the current settings of every screen under a name. Each one
+ * says what it holds, so "Apply" never surprises.
+ */
+function PresetsGroup({ displays, presets, update }: { displays: DisplayView[]; presets: DisplayPreset[]; update: Update }) {
+  const { t } = useI18n();
+  const [draftName, setDraftName] = useState("");
+  const canSave = displays.length > 0;
+
+  const create = () => {
     const name = draftName.trim();
-    if (!name || settings.profiles.length >= MAX_PROFILES) return;
-    update({ profiles: [...settings.profiles, { id: `custom-${Date.now().toString(36)}`, name, screens: {} }] });
+    if (!name || !canSave || presets.length >= MAX_PRESETS) return;
+    update({ presets: [...presets, { id: `preset-${Date.now().toString(36)}`, name, screens: currentValues(displays) }] });
     setDraftName("");
   };
 
   return (
-    <SettingsGroup title={t("displaysSettings.profiles")}>
-      {settings.profiles.map((profile) => {
-        const saved = Object.keys(profile.screens).length;
-        const custom = !(profile.id in BUILT_IN_PROFILES);
-        return (
-          <SettingRow
-            key={profile.id}
-            label={profileName(profile, t)}
-            description={saved > 0 ? t("displaysSettings.profile.saved", { count: String(saved) }) : t("displaysSettings.profile.empty")}
-            control={
-              <div className="setting-actions">
-                <button
-                  type="button"
-                  className="button button--small"
-                  disabled={saved === 0}
-                  onClick={() => {
-                    backend.displaysApplyProfile(profile.id).catch((error: unknown) => console.error("Cannot apply the profile", error));
-                  }}
-                >
-                  {t("displaysSettings.profile.apply")}
-                </button>
-                <button type="button" className="button button--small" disabled={displays.length === 0} onClick={() => capture(profile)}>
-                  {t("displaysSettings.profile.capture")}
-                </button>
-                {custom && (
-                  <button
-                    type="button"
-                    className="button button--small"
-                    aria-label={t("displaysSettings.profile.delete", { name: profileName(profile, t) })}
-                    onClick={() => update({ profiles: settings.profiles.filter((candidate) => candidate.id !== profile.id) })}
-                  >
-                    ✕
-                  </button>
-                )}
-              </div>
-            }
-          />
-        );
-      })}
-      {settings.profiles.length < MAX_PROFILES && (
+    <SettingsGroup title={t("displaysSettings.presets")}>
+      {presets.length === 0 && (
+        <SettingRow label={t("displaysSettings.presets.empty")} description={t("displaysSettings.presets.emptyHint")} />
+      )}
+      {presets.map((preset) => (
         <SettingRow
-          label={t("displaysSettings.profile.new")}
+          key={preset.id}
+          label={preset.name}
+          description={summary(preset.screens, displays, t)}
+          control={
+            <div className="setting-actions">
+              <button
+                type="button"
+                className="button button--small"
+                onClick={() => {
+                  backend.displaysApplyPreset(preset.id).catch((error: unknown) => console.error("Cannot apply the preset", error));
+                }}
+              >
+                {t("displaysSettings.presets.apply")}
+              </button>
+              <button
+                type="button"
+                className="button button--small"
+                disabled={!canSave}
+                title={t("displaysSettings.presets.updateHint")}
+                onClick={() =>
+                  update({
+                    presets: presets.map((candidate) =>
+                      candidate.id === preset.id ? { ...candidate, screens: currentValues(displays) } : candidate,
+                    ),
+                  })
+                }
+              >
+                {t("displaysSettings.presets.update")}
+              </button>
+              <button
+                type="button"
+                className="button button--small"
+                aria-label={t("displaysSettings.presets.delete", { name: preset.name })}
+                title={t("displaysSettings.presets.delete", { name: preset.name })}
+                onClick={() => update({ presets: presets.filter((candidate) => candidate.id !== preset.id) })}
+              >
+                ✕
+              </button>
+            </div>
+          }
+        />
+      ))}
+      {presets.length < MAX_PRESETS && (
+        <SettingRow
+          label={t("displaysSettings.presets.new")}
+          description={canSave ? t("displaysSettings.presets.newHint") : t("displaysSettings.screens.none")}
           control={
             <form
               className="setting-actions"
               onSubmit={(event) => {
                 event.preventDefault();
-                add();
+                create();
               }}
             >
               <input
                 className="select"
                 value={draftName}
                 maxLength={32}
-                placeholder={t("displaysSettings.profile.placeholder")}
-                aria-label={t("displaysSettings.profile.new")}
+                placeholder={t("displaysSettings.presets.placeholder")}
+                aria-label={t("displaysSettings.presets.new")}
+                disabled={!canSave}
                 onChange={(event) => setDraftName(event.target.value)}
               />
-              <button type="submit" className="button button--small" disabled={!draftName.trim()}>
-                {t("displaysSettings.profile.add")}
+              <button type="submit" className="button button--small" disabled={!canSave || !draftName.trim()}>
+                {t("displaysSettings.presets.save")}
               </button>
             </form>
           }
         />
       )}
-    </SettingsGroup>
-  );
-}
-
-/** The evening profile from its time until the morning one, and back. */
-function ScheduleGroup({ settings, update }: GroupProps) {
-  const { t } = useI18n();
-  const { schedule } = settings;
-  const setSchedule = (patch: Partial<DisplaysSettings["schedule"]>) => update({ schedule: { ...schedule, ...patch } });
-  const profiles = settings.profiles.map((profile) => ({ value: profile.id, label: profileName(profile, t) }));
-  const off = !schedule.enabled;
-
-  return (
-    <SettingsGroup title={t("displaysSettings.schedule")}>
-      <SettingRow
-        label={t("displaysSettings.schedule.enable")}
-        description={t("displaysSettings.schedule.description")}
-        control={
-          <Toggle label={t("displaysSettings.schedule.enable")} checked={schedule.enabled} onChange={(enabled) => setSchedule({ enabled })} />
-        }
-      />
-      <SettingRow
-        label={t("displaysSettings.schedule.evening")}
-        disabled={off}
-        control={
-          <div className="setting-actions">
-            <TimeInput
-              label={t("displaysSettings.schedule.evening")}
-              minutes={schedule.eveningMinutes}
-              disabled={off}
-              onChange={(eveningMinutes) => setSchedule({ eveningMinutes })}
-            />
-            <Select
-              label={t("displaysSettings.schedule.profile")}
-              value={schedule.eveningProfile}
-              options={profiles}
-              disabled={off}
-              onChange={(eveningProfile) => setSchedule({ eveningProfile })}
-            />
-          </div>
-        }
-      />
-      <SettingRow
-        label={t("displaysSettings.schedule.morning")}
-        disabled={off}
-        control={
-          <div className="setting-actions">
-            <TimeInput
-              label={t("displaysSettings.schedule.morning")}
-              minutes={schedule.morningMinutes}
-              disabled={off}
-              onChange={(morningMinutes) => setSchedule({ morningMinutes })}
-            />
-            <Select
-              label={t("displaysSettings.schedule.profile")}
-              value={schedule.morningProfile}
-              options={profiles}
-              disabled={off}
-              onChange={(morningProfile) => setSchedule({ morningProfile })}
-            />
-          </div>
-        }
-      />
     </SettingsGroup>
   );
 }

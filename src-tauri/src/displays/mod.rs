@@ -1,9 +1,14 @@
 //! Displays: brightness and a few other settings of every connected screen.
 //!
 //! - `caps`: capabilities string parsing and value conversions (pure, tested).
-//! - `schedule`: which of the evening and morning profiles is due (pure, tested).
-//! - this module: the monitor list, the DDC/CI probing, the writes, profiles
-//!   and the evening/morning schedule.
+//! - `schedule`: whether a time falls in the evening (pure, tested).
+//! - this module: the monitor list, the DDC/CI probing, the writes, presets
+//!   and the evening mode.
+//!
+//! Evening mode saves the screens' settings (`displays/before-evening.json`)
+//! before giving them their evening settings, and puts the saved ones back
+//! in the morning: what the user had set comes back exactly, even when the
+//! app was restarted in between.
 //!
 //! Probing a monitor over DDC/CI (its capabilities, then its values) is the
 //! risky part: Microsoft notes that some monitor and driver pairs crash
@@ -34,13 +39,15 @@ use caps::{from_percent, parse_vcp_codes, to_percent, MUTE_OFF, MUTE_ON};
 
 use crate::json_file;
 use crate::platform::{self, DisplayInfo};
-use crate::settings::{DisplayProfile, DisplaysSettings, SettingsStore};
+use crate::settings::{DisplaysSettings, ProfileValues, ScreenValues, SettingsStore};
 use schedule::{period_at, Period};
 
 pub const DISPLAYS_CHANGED_EVENT: &str = "displays:changed";
 const KNOWN_FILE: &str = "monitors.json";
 /// Present only while a monitor is being probed (see the module docs).
 const PROBE_MARKER_FILE: &str = "probing.txt";
+/// The screens' settings saved when evening mode starts, put back after it.
+const BEFORE_EVENING_FILE: &str = "before-evening.json";
 /// Pause between two batches of writes: a dragged slider sends ~12 values a second.
 const WRITE_PACE: Duration = Duration::from_millis(80);
 /// The order controls are offered in.
@@ -49,7 +56,7 @@ const DDC_CONTROLS: [Control; 6] =
 /// Bumped when probing learns more: monitors known by an older version are
 /// probed once again (version 2 added the color presets).
 const KNOWN_VERSION: u32 = 2;
-/// How often the evening/morning schedule looks at the clock.
+/// How often evening mode looks at the clock.
 const SCHEDULE_TICK: Duration = Duration::from_secs(30);
 
 /// Where a screen stands.
@@ -218,60 +225,128 @@ fn publish(app: &AppHandle) {
     }
 }
 
-/// Starts the writer and the evening/morning schedule. Nothing is probed
-/// until the tab is opened, or a scheduled profile has saved values.
+/// Starts the writer and the evening mode watch. Nothing is probed until
+/// the tab is opened, or evening mode is on.
 pub fn start(app: &AppHandle) {
     let handle = app.clone();
     if let Err(error) = thread::Builder::new().name("display-writer".into()).spawn(move || write_loop(&handle)) {
         log::error!("Cannot start the display writer: {error}");
     }
     let handle = app.clone();
-    if let Err(error) = thread::Builder::new().name("display-schedule".into()).spawn(move || schedule_loop(&handle)) {
-        log::error!("Cannot start the display schedule: {error}");
+    if let Err(error) = thread::Builder::new().name("display-evening".into()).spawn(move || evening_loop(&handle)) {
+        log::error!("Cannot start the evening mode: {error}");
     }
 }
 
-/// Applies the evening profile from its time until the morning one, and the
-/// morning profile the rest of the day: when a time comes, and at startup
-/// (a time may have passed while the app was closed).
-fn schedule_loop(app: &AppHandle) {
-    let mut applied: Option<(Period, String)> = None;
+/// Evening mode: when the evening starts the screens take their evening
+/// settings, when it ends they get theirs back. Also at startup, since a
+/// time may have passed while the app was closed; turning the mode off in
+/// the evening puts the settings back at once.
+fn evening_loop(app: &AppHandle) {
+    let mut last: Option<Period> = None;
     loop {
         let settings: DisplaysSettings = app.state::<SettingsStore>().read(|settings| settings.displays.clone());
-        if settings.enabled && settings.schedule.enabled {
-            let schedule = &settings.schedule;
-            let period = period_at(platform::local_minutes_of_day(), schedule.morning_minutes, schedule.evening_minutes);
-            let profile_id = match period {
-                Period::Morning => &schedule.morning_profile,
-                Period::Evening => &schedule.evening_profile,
-            };
-            let due = (period, profile_id.clone());
-            if applied.as_ref() != Some(&due) {
-                log::info!("Displays: applying the {:?} profile", period);
-                apply_profile(app, profile_id);
-                applied = Some(due);
+        let evening = &settings.evening;
+        if settings.enabled && evening.enabled {
+            let period = period_at(platform::local_minutes_of_day(), evening.end_minutes, evening.start_minutes);
+            if last != Some(period) {
+                match period {
+                    Period::Evening => start_evening(app, &evening.screens),
+                    Period::Morning => end_evening(app),
+                }
+                last = Some(period);
             }
         } else {
-            applied = None;
+            if last == Some(Period::Evening) {
+                end_evening(app);
+            }
+            last = None;
         }
         thread::sleep(SCHEDULE_TICK);
     }
 }
 
-/// Puts back the settings a profile saved, on the screens connected now.
-/// Lists the screens first when the tab was never opened.
-pub fn apply_profile(app: &AppHandle, profile_id: &str) {
-    let profile: Option<DisplayProfile> = app
-        .state::<SettingsStore>()
-        .read(|settings| settings.displays.profiles.iter().find(|profile| profile.id == profile_id).cloned());
-    let Some(profile) = profile.filter(|profile| !profile.screens.is_empty()) else {
-        return;
-    };
+/// Saves the screens' settings (unless already saved: the app restarted in
+/// the evening), then gives them their evening settings.
+pub fn start_evening(app: &AppHandle, evening: &ScreenValues) {
     let service = app.state::<DisplaysService>();
-    let needs_listing = service.lock().monitors.iter().all(|monitor| monitor.status != DisplayStatus::Ready);
-    if needs_listing {
+    ensure_listed(app);
+    let saved = service.directory.join(BEFORE_EVENING_FILE);
+    if !saved.exists() {
+        let current = current_values(&service);
+        if let Err(error) = json_file::write_atomically(&saved, &current) {
+            log::warn!("Displays: cannot save the settings before evening mode: {error}");
+        }
+    }
+    log::info!("Displays: evening mode on");
+    apply_values(app, evening);
+}
+
+/// Puts back the settings saved when evening mode started.
+pub fn end_evening(app: &AppHandle) {
+    let service = app.state::<DisplaysService>();
+    let saved = service.directory.join(BEFORE_EVENING_FILE);
+    if !saved.exists() {
+        return;
+    }
+    let before: ScreenValues = json_file::read_or_default(&saved);
+    ensure_listed(app);
+    log::info!("Displays: evening mode off, settings put back");
+    apply_values(app, &before);
+    if let Err(error) = fs::remove_file(&saved) {
+        log::warn!("Displays: cannot remove the saved settings: {error}");
+    }
+}
+
+/// True while the screens wear their evening settings.
+pub fn evening_active(app: &AppHandle) -> bool {
+    app.state::<DisplaysService>().directory.join(BEFORE_EVENING_FILE).exists()
+}
+
+/// Applies a preset's settings to the screens connected now.
+pub fn apply_preset(app: &AppHandle, preset_id: &str) {
+    let screens = app
+        .state::<SettingsStore>()
+        .read(|settings| settings.displays.presets.iter().find(|preset| preset.id == preset_id).map(|preset| preset.screens.clone()));
+    if let Some(screens) = screens {
+        ensure_listed(app);
+        apply_values(app, &screens);
+    }
+}
+
+/// Lists and reads the screens when that was never done (the tab was not opened).
+fn ensure_listed(app: &AppHandle) {
+    let service = app.state::<DisplaysService>();
+    let listed = service.lock().monitors.iter().any(|monitor| monitor.status == DisplayStatus::Ready);
+    if !listed {
         refresh_now(app);
     }
+}
+
+/// What the ready screens show now, as settings that can be put back.
+fn current_values(service: &DisplaysService) -> ScreenValues {
+    service
+        .lock()
+        .monitors
+        .iter()
+        .filter(|monitor| monitor.status == DisplayStatus::Ready)
+        .map(|monitor| {
+            let level = |control: Control| {
+                monitor.controls.contains(&control).then(|| monitor.values.get(&control).map(|&value| value.min(100) as u8)).flatten()
+            };
+            let values = ProfileValues {
+                brightness: level(Control::Brightness),
+                contrast: level(Control::Contrast),
+                color_preset: choice(monitor, Control::ColorPreset),
+            };
+            (monitor.info.id.clone(), values)
+        })
+        .collect()
+}
+
+/// Sends saved settings to the screens connected now that support them.
+fn apply_values(app: &AppHandle, screens: &ScreenValues) {
+    let service = app.state::<DisplaysService>();
     let ready: Vec<(String, Vec<Control>)> = service
         .lock()
         .monitors
@@ -280,7 +355,7 @@ pub fn apply_profile(app: &AppHandle, profile_id: &str) {
         .map(|monitor| (monitor.info.id.clone(), monitor.controls.clone()))
         .collect();
     for (id, controls) in ready {
-        let Some(values) = profile.screens.get(&id) else { continue };
+        let Some(values) = screens.get(&id) else { continue };
         let wanted = [
             (Control::Brightness, values.brightness),
             (Control::Contrast, values.contrast),

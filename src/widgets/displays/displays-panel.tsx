@@ -271,7 +271,7 @@ function InputChoice({ display, onSetValue }: { display: DisplayView; onSetValue
   );
 }
 
-interface LevelProps {
+export interface LevelProps {
   icon: ReactNode;
   label: string;
   value: number;
@@ -279,7 +279,7 @@ interface LevelProps {
 }
 
 /** A 0-100 % slider; keeps the dragged value while settings arrive meanwhile. */
-function Level({ icon, label, value, onChange }: LevelProps) {
+export function Level({ icon, label, value, onChange }: LevelProps) {
   const [draft, setDraft] = useState<number | null>(null);
   const shown = draft ?? value;
   const handleInput = (event: ChangeEvent<HTMLInputElement>) => {

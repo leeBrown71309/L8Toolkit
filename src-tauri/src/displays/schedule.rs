@@ -1,5 +1,5 @@
-//! Evening and morning profiles: which one should be in force at a given
-//! time. Pure, so it is unit tested without a clock.
+//! Evening mode: whether a given time falls in the evening. Pure, so it is
+//! unit tested without a clock.
 
 const MINUTES_PER_DAY: u32 = 24 * 60;
 

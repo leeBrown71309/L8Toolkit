@@ -244,11 +244,30 @@ pub fn displays_turn_off() {
     displays::turn_off();
 }
 
-/// Puts back the settings a display profile saved (in the background: the
-/// screens may have to be listed first).
+/// Applies a display preset (in the background: the screens may have to be
+/// listed first).
 #[tauri::command]
-pub fn displays_apply_profile(app: AppHandle, id: String) {
-    std::thread::spawn(move || displays::apply_profile(&app, &id));
+pub fn displays_apply_preset(app: AppHandle, id: String) {
+    std::thread::spawn(move || displays::apply_preset(&app, &id));
+}
+
+/// Evening mode on now ("Try it") or back to the saved settings.
+#[tauri::command]
+pub fn displays_try_evening(app: AppHandle, on: bool) {
+    std::thread::spawn(move || {
+        if on {
+            let evening = app.state::<SettingsStore>().read(|settings| settings.displays.evening.screens.clone());
+            displays::start_evening(&app, &evening);
+        } else {
+            displays::end_evening(&app);
+        }
+    });
+}
+
+/// True while the screens wear their evening settings.
+#[tauri::command]
+pub fn displays_evening_active(app: AppHandle) -> bool {
+    displays::evening_active(&app)
 }
 
 /// Probes again a monitor set aside after a crash.

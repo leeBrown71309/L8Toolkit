@@ -102,11 +102,8 @@ const DEFAULT_SETTINGS: AppSettings = {
     enabled: true,
     linkBrightness: false,
     unlinked: [],
-    profiles: [
-      { id: "day", name: "", screens: {} },
-      { id: "evening", name: "", screens: {} },
-    ],
-    schedule: { enabled: false, eveningMinutes: 1200, eveningProfile: "evening", morningMinutes: 420, morningProfile: "day" },
+    presets: [],
+    evening: { enabled: false, startMinutes: 1200, endMinutes: 420, screens: {} },
   },
 };
 
@@ -258,6 +255,7 @@ export function createPreviewBackend(): Backend {
   const timer = createPreviewTimer(() => snapshot.settings.timer, emit);
   const recents = createPreviewRecents(emit);
   const displays = createPreviewDisplays(emit);
+  let eveningActive = false;
 
   (window as unknown as { l8Preview: unknown }).l8Preview = { emit, setMedia, previewTrack, setRemoteAudio, setUpdateState, timer, recents, displays };
 
@@ -319,7 +317,11 @@ export function createPreviewBackend(): Backend {
     displaysSet: async (id, control, value) => displays.set(id, control, value),
     displaysTurnOff: async () => console.info("[preview] screens off"),
     displaysRetry: async (id) => displays.retry(id),
-    displaysApplyProfile: async (id) => console.info("[preview] apply display profile", id),
+    displaysApplyPreset: async (id) => console.info("[preview] apply display preset", id),
+    displaysTryEvening: async (on) => {
+      eveningActive = on;
+    },
+    displaysEveningActive: async () => eveningActive,
     recentsCopy: async (id) => recents.copy(id),
     recentsOpen: async (id) => console.info("[preview] open recent", id),
     recentsDrag: async (id) => console.info("[preview] drag recent", id),

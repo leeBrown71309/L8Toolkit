@@ -83,7 +83,10 @@ export interface Backend {
   displaysSet(id: string, control: DisplayControl, value: number): Promise<void>;
   displaysTurnOff(): Promise<void>;
   displaysRetry(id: string): Promise<void>;
-  displaysApplyProfile(id: string): Promise<void>;
+  displaysApplyPreset(id: string): Promise<void>;
+  /** Evening settings now ("Try it"), or back to the saved ones. */
+  displaysTryEvening(on: boolean): Promise<void>;
+  displaysEveningActive(): Promise<boolean>;
   /** Puts an item back on the clipboard (and moves it to the top). */
   recentsCopy(id: string): Promise<void>;
   recentsOpen(id: string): Promise<void>;
@@ -132,7 +135,9 @@ const tauriBackend: Backend = {
   displaysSet: (id, control, value) => invoke("displays_set", { id, control, value }),
   displaysTurnOff: () => invoke("displays_turn_off"),
   displaysRetry: (id) => invoke("displays_retry", { id }),
-  displaysApplyProfile: (id) => invoke("displays_apply_profile", { id }),
+  displaysApplyPreset: (id) => invoke("displays_apply_preset", { id }),
+  displaysTryEvening: (on) => invoke("displays_try_evening", { on }),
+  displaysEveningActive: () => invoke("displays_evening_active"),
   recentsCopy: (id) => invoke("recents_copy", { id }),
   recentsOpen: (id) => invoke("recents_open", { id }),
   recentsDrag: (id) => invoke("recents_drag", { id }),

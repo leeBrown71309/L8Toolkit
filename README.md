@@ -53,9 +53,9 @@ Widgets:
   only probed when the tab opens, what they support is remembered, and a monitor that brought
   Windows down while probed is set aside until retried in Settings › Displays
   (`src-tauri/src/displays/`, `platform/win32/displays.rs`). A "Link" pill gives every screen one
-  brightness. Settings › Displays adds the monitors' color temperature presets, profiles (Day,
-  Evening and your own: save the current settings, apply them later) and an evening/morning
-  schedule that switches profiles by the clock.
+  brightness. Settings › Displays adds the monitors' color temperature presets, an evening mode (from one
+  time to another the screens take their evening settings, then get the previous ones back) and
+  named presets of the current settings.
 
 When music plays and a timer runs at the same time, the activity you looked at last takes the
 notch and the other one moves to a small bubble beside it, with its progress as a ring. Resting the

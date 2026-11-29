@@ -181,49 +181,30 @@ pub struct DisplaysSettings {
     pub link_brightness: bool,
     /// Monitor ids kept on their own slider while brightness is linked.
     pub unlinked: Vec<String>,
-    pub profiles: Vec<DisplayProfile>,
-    pub schedule: DisplaySchedule,
+    /// Named sets of screen settings, applied in one click.
+    pub presets: Vec<DisplayPreset>,
+    pub evening: EveningMode,
 }
 
 impl Default for DisplaysSettings {
     fn default() -> Self {
-        Self {
-            enabled: true,
-            link_brightness: false,
-            unlinked: Vec::new(),
-            profiles: vec![DisplayProfile::named(DAY_PROFILE_ID), DisplayProfile::named(EVENING_PROFILE_ID)],
-            schedule: DisplaySchedule::default(),
-        }
+        Self { enabled: true, link_brightness: false, unlinked: Vec::new(), presets: Vec::new(), evening: EveningMode::default() }
     }
 }
 
-/// Built-in profiles; their name is translated while left empty.
-pub const DAY_PROFILE_ID: &str = "day";
-pub const EVENING_PROFILE_ID: &str = "evening";
-pub const MAX_DISPLAY_PROFILES: usize = 8;
+pub const MAX_DISPLAY_PRESETS: usize = 8;
 const MINUTES_PER_DAY: u32 = 24 * 60;
 
-/// Saved settings of the screens, applied in one go ("Day", "Evening"...).
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+/// Settings of every screen, by monitor id.
+pub type ScreenValues = std::collections::BTreeMap<String, ProfileValues>;
+
+/// A named set of screen settings ("Movie", "Reading").
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
-pub struct DisplayProfile {
+pub struct DisplayPreset {
     pub id: String,
-    /// Empty for the built-in profiles (the UI shows a translated name).
     pub name: String,
-    /// Values per monitor id; empty until "Save current settings".
-    pub screens: std::collections::BTreeMap<String, ProfileValues>,
-}
-
-impl Default for DisplayProfile {
-    fn default() -> Self {
-        Self::named("")
-    }
-}
-
-impl DisplayProfile {
-    fn named(id: &str) -> Self {
-        Self { id: id.to_string(), name: String::new(), screens: std::collections::BTreeMap::new() }
-    }
+    pub screens: ScreenValues,
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
@@ -234,41 +215,39 @@ pub struct ProfileValues {
     pub color_preset: Option<u8>,
 }
 
-/// Evening and morning profiles applied at set times (minutes after midnight).
+/// Evening mode: from `start_minutes` to `end_minutes` (after midnight) the
+/// screens take `screens`, then get back the settings they had before.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
-pub struct DisplaySchedule {
+pub struct EveningMode {
     pub enabled: bool,
-    pub evening_minutes: u32,
-    pub evening_profile: String,
-    pub morning_minutes: u32,
-    pub morning_profile: String,
+    pub start_minutes: u32,
+    pub end_minutes: u32,
+    pub screens: ScreenValues,
 }
 
-impl Default for DisplaySchedule {
+impl Default for EveningMode {
     fn default() -> Self {
-        Self {
-            enabled: false,
-            evening_minutes: 20 * 60,
-            evening_profile: EVENING_PROFILE_ID.to_string(),
-            morning_minutes: 7 * 60,
-            morning_profile: DAY_PROFILE_ID.to_string(),
-        }
+        Self { enabled: false, start_minutes: 20 * 60, end_minutes: 7 * 60, screens: ScreenValues::new() }
     }
 }
 
 impl DisplaysSettings {
     pub fn sanitized(mut self) -> Self {
-        self.profiles.retain(|profile| !profile.id.is_empty());
-        self.profiles.truncate(MAX_DISPLAY_PROFILES);
-        for profile in &mut self.profiles {
-            for values in profile.screens.values_mut() {
+        self.presets.retain(|preset| !preset.id.is_empty());
+        self.presets.truncate(MAX_DISPLAY_PRESETS);
+        let clamp = |screens: &mut ScreenValues| {
+            for values in screens.values_mut() {
                 values.brightness = values.brightness.map(|level| level.min(100));
                 values.contrast = values.contrast.map(|level| level.min(100));
             }
+        };
+        for preset in &mut self.presets {
+            clamp(&mut preset.screens);
         }
-        self.schedule.evening_minutes %= MINUTES_PER_DAY;
-        self.schedule.morning_minutes %= MINUTES_PER_DAY;
+        clamp(&mut self.evening.screens);
+        self.evening.start_minutes %= MINUTES_PER_DAY;
+        self.evening.end_minutes %= MINUTES_PER_DAY;
         self
     }
 }

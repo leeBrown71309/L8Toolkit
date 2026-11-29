@@ -122,17 +122,18 @@ export interface DisplaysSettings {
   linkBrightness: boolean;
   /** Monitor ids that keep their own brightness while linked. */
   unlinked: string[];
-  profiles: DisplayProfile[];
-  schedule: DisplaySchedule;
+  /** Named sets of screen settings, applied in one click. */
+  presets: DisplayPreset[];
+  evening: EveningMode;
 }
 
-/** Saved settings of the screens ("day", "evening" are built in). */
-export interface DisplayProfile {
+/** Settings of every screen, by monitor id. */
+export type ScreenValues = Record<string, ProfileValues>;
+
+export interface DisplayPreset {
   id: string;
-  /** Empty for built-in profiles: the UI shows a translated name. */
   name: string;
-  /** Values per monitor id; empty until saved. */
-  screens: Record<string, ProfileValues>;
+  screens: ScreenValues;
 }
 
 export interface ProfileValues {
@@ -141,13 +142,15 @@ export interface ProfileValues {
   colorPreset: number | null;
 }
 
-/** Evening and morning profiles applied at set times (minutes after midnight). */
-export interface DisplaySchedule {
+/**
+ * From `startMinutes` to `endMinutes` (after midnight) the screens take
+ * `screens`, then get back the settings they had before.
+ */
+export interface EveningMode {
   enabled: boolean;
-  eveningMinutes: number;
-  eveningProfile: string;
-  morningMinutes: number;
-  morningProfile: string;
+  startMinutes: number;
+  endMinutes: number;
+  screens: ScreenValues;
 }
 
 export interface RecentsSettings {

@@ -359,6 +359,23 @@
   gap: 6px;
 }
 
+/* A sentence-like row: "From 20:00 to 07:00". */
+.setting-actions--inline {
+  flex-wrap: nowrap;
+  align-items: center;
+}
+
+.setting-actions__word {
+  font-size: 12.5px;
+  color: var(--text-3);
+}
+
+/* The notch's level slider, reused for evening brightness. */
+.evening-level {
+  display: block;
+  width: 200px;
+}
+
 .button--small {
   height: 28px;
   padding: 0 11px;
