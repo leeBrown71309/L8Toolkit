@@ -47,12 +47,15 @@ Widgets:
   nothing, so texts that look like a password, an API key or a token are masked too
   (`recents/secret.rs`). WebView2 refuses file drops, so the shelf uses a native drop window laid
   over the notch while a drag comes in (`platform/win32/drop_zone.rs`).
-- **Displays**: brightness of every screen from the notch (`Alt+5`), plus contrast, the monitor's
+- **Displays**: brightness of every screen from the notch, plus contrast, the monitor's
   speakers and its input source behind "⋯" when the monitor supports them. External monitors are
   driven over DDC/CI (on in their own menu), a laptop panel through Windows (WMI). Monitors are
   only probed when the tab opens, what they support is remembered, and a monitor that brought
   Windows down while probed is set aside until retried in Settings › Displays
-  (`src-tauri/src/displays/`, `platform/win32/displays.rs`).
+  (`src-tauri/src/displays/`, `platform/win32/displays.rs`). A "Link" pill gives every screen one
+  brightness. Settings › Displays adds the monitors' color temperature presets, profiles (Day,
+  Evening and your own: save the current settings, apply them later) and an evening/morning
+  schedule that switches profiles by the clock.
 
 When music plays and a timer runs at the same time, the activity you looked at last takes the
 notch and the other one moves to a small bubble beside it, with its progress as a ring. Resting the

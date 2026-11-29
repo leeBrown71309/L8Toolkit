@@ -46,5 +46,6 @@ export function useDisplays(enabled: boolean): DisplaysState {
 function applyValue(display: DisplayView, control: DisplayControl, value: number): DisplayView {
   if (control === "mute") return { ...display, muted: value !== 0 };
   if (control === "input") return { ...display, input: value };
+  if (control === "colorPreset") return { ...display, colorPreset: value };
   return { ...display, [control]: value };
 }

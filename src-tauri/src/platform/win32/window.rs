@@ -76,6 +76,13 @@ pub fn force_foreground(handle: isize) {
     }
 }
 
+/// Minutes since local midnight (wall clock, daylight saving included).
+pub fn local_minutes_of_day() -> u32 {
+    // SAFETY: plain query of the local time.
+    let now = unsafe { windows::Win32::System::SystemInformation::GetLocalTime() };
+    u32::from(now.wHour) * 60 + u32::from(now.wMinute)
+}
+
 /// The primary mouse button is held right now (a drag may be under way).
 pub fn left_button_down() -> bool {
     use windows::Win32::UI::Input::KeyboardAndMouse::{GetAsyncKeyState, VK_LBUTTON, VK_RBUTTON};

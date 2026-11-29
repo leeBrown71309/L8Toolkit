@@ -181,11 +181,95 @@ pub struct DisplaysSettings {
     pub link_brightness: bool,
     /// Monitor ids kept on their own slider while brightness is linked.
     pub unlinked: Vec<String>,
+    pub profiles: Vec<DisplayProfile>,
+    pub schedule: DisplaySchedule,
 }
 
 impl Default for DisplaysSettings {
     fn default() -> Self {
-        Self { enabled: true, link_brightness: false, unlinked: Vec::new() }
+        Self {
+            enabled: true,
+            link_brightness: false,
+            unlinked: Vec::new(),
+            profiles: vec![DisplayProfile::named(DAY_PROFILE_ID), DisplayProfile::named(EVENING_PROFILE_ID)],
+            schedule: DisplaySchedule::default(),
+        }
+    }
+}
+
+/// Built-in profiles; their name is translated while left empty.
+pub const DAY_PROFILE_ID: &str = "day";
+pub const EVENING_PROFILE_ID: &str = "evening";
+pub const MAX_DISPLAY_PROFILES: usize = 8;
+const MINUTES_PER_DAY: u32 = 24 * 60;
+
+/// Saved settings of the screens, applied in one go ("Day", "Evening"...).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct DisplayProfile {
+    pub id: String,
+    /// Empty for the built-in profiles (the UI shows a translated name).
+    pub name: String,
+    /// Values per monitor id; empty until "Save current settings".
+    pub screens: std::collections::BTreeMap<String, ProfileValues>,
+}
+
+impl Default for DisplayProfile {
+    fn default() -> Self {
+        Self::named("")
+    }
+}
+
+impl DisplayProfile {
+    fn named(id: &str) -> Self {
+        Self { id: id.to_string(), name: String::new(), screens: std::collections::BTreeMap::new() }
+    }
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct ProfileValues {
+    pub brightness: Option<u8>,
+    pub contrast: Option<u8>,
+    pub color_preset: Option<u8>,
+}
+
+/// Evening and morning profiles applied at set times (minutes after midnight).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct DisplaySchedule {
+    pub enabled: bool,
+    pub evening_minutes: u32,
+    pub evening_profile: String,
+    pub morning_minutes: u32,
+    pub morning_profile: String,
+}
+
+impl Default for DisplaySchedule {
+    fn default() -> Self {
+        Self {
+            enabled: false,
+            evening_minutes: 20 * 60,
+            evening_profile: EVENING_PROFILE_ID.to_string(),
+            morning_minutes: 7 * 60,
+            morning_profile: DAY_PROFILE_ID.to_string(),
+        }
+    }
+}
+
+impl DisplaysSettings {
+    pub fn sanitized(mut self) -> Self {
+        self.profiles.retain(|profile| !profile.id.is_empty());
+        self.profiles.truncate(MAX_DISPLAY_PROFILES);
+        for profile in &mut self.profiles {
+            for values in profile.screens.values_mut() {
+                values.brightness = values.brightness.map(|level| level.min(100));
+                values.contrast = values.contrast.map(|level| level.min(100));
+            }
+        }
+        self.schedule.evening_minutes %= MINUTES_PER_DAY;
+        self.schedule.morning_minutes %= MINUTES_PER_DAY;
+        self
     }
 }
 

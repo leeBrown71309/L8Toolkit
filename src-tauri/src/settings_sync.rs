@@ -63,6 +63,7 @@ pub fn apply(app: &AppHandle, requested: AppSettings) -> Result<SettingsSnapshot
     next.spotlight.hotkey = next.spotlight.hotkey.trim().to_string();
     next.timer = next.timer.sanitized();
     next.recents = next.recents.sanitized();
+    next.displays = next.displays.sanitized();
 
     apply_spotlight_shortcut(app, &previous, &mut next);
 

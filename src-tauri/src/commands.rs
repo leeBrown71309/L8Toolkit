@@ -244,6 +244,13 @@ pub fn displays_turn_off() {
     displays::turn_off();
 }
 
+/// Puts back the settings a display profile saved (in the background: the
+/// screens may have to be listed first).
+#[tauri::command]
+pub fn displays_apply_profile(app: AppHandle, id: String) {
+    std::thread::spawn(move || displays::apply_profile(&app, &id));
+}
+
 /// Probes again a monitor set aside after a crash.
 #[tauri::command]
 pub fn displays_retry(app: AppHandle, id: String) {

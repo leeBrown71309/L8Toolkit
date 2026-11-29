@@ -98,7 +98,16 @@ const DEFAULT_SETTINGS: AppSettings = {
     autoContinue: true,
   },
   recents: { enabled: true, limit: 10, screenshotPeek: true, keepPasswordManagerItems: true },
-  displays: { enabled: true, linkBrightness: false, unlinked: [] },
+  displays: {
+    enabled: true,
+    linkBrightness: false,
+    unlinked: [],
+    profiles: [
+      { id: "day", name: "", screens: {} },
+      { id: "evening", name: "", screens: {} },
+    ],
+    schedule: { enabled: false, eveningMinutes: 1200, eveningProfile: "evening", morningMinutes: 420, morningProfile: "day" },
+  },
 };
 
 function previewResult(kind: ResultKind, title: string, subtitle: string, matchIndices: number[] = []): SearchResult {
@@ -310,6 +319,7 @@ export function createPreviewBackend(): Backend {
     displaysSet: async (id, control, value) => displays.set(id, control, value),
     displaysTurnOff: async () => console.info("[preview] screens off"),
     displaysRetry: async (id) => displays.retry(id),
+    displaysApplyProfile: async (id) => console.info("[preview] apply display profile", id),
     recentsCopy: async (id) => recents.copy(id),
     recentsOpen: async (id) => console.info("[preview] open recent", id),
     recentsDrag: async (id) => console.info("[preview] drag recent", id),

@@ -1,7 +1,9 @@
 //! Displays: brightness and a few other settings of every connected screen.
 //!
 //! - `caps`: capabilities string parsing and value conversions (pure, tested).
-//! - this module: the monitor list, the DDC/CI probing and the writes.
+//! - `schedule`: which of the evening and morning profiles is due (pure, tested).
+//! - this module: the monitor list, the DDC/CI probing, the writes, profiles
+//!   and the evening/morning schedule.
 //!
 //! Probing a monitor over DDC/CI (its capabilities, then its values) is the
 //! risky part: Microsoft notes that some monitor and driver pairs crash
@@ -15,6 +17,7 @@
 //! is slow and monitors store their settings in memory that wears out.
 
 mod caps;
+mod schedule;
 
 use std::collections::{BTreeMap, HashMap};
 use std::fs;
@@ -31,7 +34,8 @@ use caps::{from_percent, parse_vcp_codes, to_percent, MUTE_OFF, MUTE_ON};
 
 use crate::json_file;
 use crate::platform::{self, DisplayInfo};
-use crate::settings::SettingsStore;
+use crate::settings::{DisplayProfile, DisplaysSettings, SettingsStore};
+use schedule::{period_at, Period};
 
 pub const DISPLAYS_CHANGED_EVENT: &str = "displays:changed";
 const KNOWN_FILE: &str = "monitors.json";
@@ -40,7 +44,13 @@ const PROBE_MARKER_FILE: &str = "probing.txt";
 /// Pause between two batches of writes: a dragged slider sends ~12 values a second.
 const WRITE_PACE: Duration = Duration::from_millis(80);
 /// The order controls are offered in.
-const DDC_CONTROLS: [Control; 5] = [Control::Brightness, Control::Contrast, Control::Volume, Control::Mute, Control::Input];
+const DDC_CONTROLS: [Control; 6] =
+    [Control::Brightness, Control::Contrast, Control::Volume, Control::Mute, Control::Input, Control::ColorPreset];
+/// Bumped when probing learns more: monitors known by an older version are
+/// probed once again (version 2 added the color presets).
+const KNOWN_VERSION: u32 = 2;
+/// How often the evening/morning schedule looks at the clock.
+const SCHEDULE_TICK: Duration = Duration::from_secs(30);
 
 /// Where a screen stands.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
@@ -72,6 +82,9 @@ pub struct DisplayView {
     /// Current input source (MCCS value), and the ones the monitor lists.
     pub input: Option<u8>,
     pub inputs: Vec<u8>,
+    /// Current color preset (MCCS value), and the ones the monitor lists.
+    pub color_preset: Option<u8>,
+    pub color_presets: Vec<u8>,
 }
 
 /// What a monitor supports, remembered across starts.
@@ -80,8 +93,11 @@ pub struct DisplayView {
 struct KnownMonitor {
     controls: Vec<Control>,
     inputs: Vec<u8>,
+    color_presets: Vec<u8>,
     /// The system went down while probing it.
     blocked: bool,
+    /// `KNOWN_VERSION` when it was probed.
+    version: u32,
 }
 
 /// A connected screen and what was last read from it.
@@ -95,6 +111,7 @@ struct Monitor {
     values: HashMap<Control, u32>,
     controls: Vec<Control>,
     inputs: Vec<u8>,
+    color_presets: Vec<u8>,
 }
 
 #[derive(Default)]
@@ -182,13 +199,16 @@ fn view(monitor: &Monitor) -> DisplayView {
             .contains(&Control::Mute)
             .then(|| monitor.values.get(&Control::Mute).map(|&value| value == MUTE_ON))
             .flatten(),
-        input: monitor
-            .controls
-            .contains(&Control::Input)
-            .then(|| monitor.values.get(&Control::Input).map(|&value| (value & 0xFF) as u8))
-            .flatten(),
+        input: choice(monitor, Control::Input),
         inputs: monitor.inputs.clone(),
+        color_preset: choice(monitor, Control::ColorPreset),
+        color_presets: monitor.color_presets.clone(),
     }
+}
+
+/// A choice setting's current value (the low byte: some monitors set more).
+fn choice(monitor: &Monitor, control: Control) -> Option<u8> {
+    monitor.controls.contains(&control).then(|| monitor.values.get(&control).map(|&value| (value & 0xFF) as u8)).flatten()
 }
 
 fn publish(app: &AppHandle) {
@@ -198,12 +218,81 @@ fn publish(app: &AppHandle) {
     }
 }
 
-/// Starts the writer thread. Nothing is probed until the tab is opened.
+/// Starts the writer and the evening/morning schedule. Nothing is probed
+/// until the tab is opened, or a scheduled profile has saved values.
 pub fn start(app: &AppHandle) {
     let handle = app.clone();
     if let Err(error) = thread::Builder::new().name("display-writer".into()).spawn(move || write_loop(&handle)) {
         log::error!("Cannot start the display writer: {error}");
     }
+    let handle = app.clone();
+    if let Err(error) = thread::Builder::new().name("display-schedule".into()).spawn(move || schedule_loop(&handle)) {
+        log::error!("Cannot start the display schedule: {error}");
+    }
+}
+
+/// Applies the evening profile from its time until the morning one, and the
+/// morning profile the rest of the day: when a time comes, and at startup
+/// (a time may have passed while the app was closed).
+fn schedule_loop(app: &AppHandle) {
+    let mut applied: Option<(Period, String)> = None;
+    loop {
+        let settings: DisplaysSettings = app.state::<SettingsStore>().read(|settings| settings.displays.clone());
+        if settings.enabled && settings.schedule.enabled {
+            let schedule = &settings.schedule;
+            let period = period_at(platform::local_minutes_of_day(), schedule.morning_minutes, schedule.evening_minutes);
+            let profile_id = match period {
+                Period::Morning => &schedule.morning_profile,
+                Period::Evening => &schedule.evening_profile,
+            };
+            let due = (period, profile_id.clone());
+            if applied.as_ref() != Some(&due) {
+                log::info!("Displays: applying the {:?} profile", period);
+                apply_profile(app, profile_id);
+                applied = Some(due);
+            }
+        } else {
+            applied = None;
+        }
+        thread::sleep(SCHEDULE_TICK);
+    }
+}
+
+/// Puts back the settings a profile saved, on the screens connected now.
+/// Lists the screens first when the tab was never opened.
+pub fn apply_profile(app: &AppHandle, profile_id: &str) {
+    let profile: Option<DisplayProfile> = app
+        .state::<SettingsStore>()
+        .read(|settings| settings.displays.profiles.iter().find(|profile| profile.id == profile_id).cloned());
+    let Some(profile) = profile.filter(|profile| !profile.screens.is_empty()) else {
+        return;
+    };
+    let service = app.state::<DisplaysService>();
+    let needs_listing = service.lock().monitors.iter().all(|monitor| monitor.status != DisplayStatus::Ready);
+    if needs_listing {
+        refresh_now(app);
+    }
+    let ready: Vec<(String, Vec<Control>)> = service
+        .lock()
+        .monitors
+        .iter()
+        .filter(|monitor| monitor.status == DisplayStatus::Ready)
+        .map(|monitor| (monitor.info.id.clone(), monitor.controls.clone()))
+        .collect();
+    for (id, controls) in ready {
+        let Some(values) = profile.screens.get(&id) else { continue };
+        let wanted = [
+            (Control::Brightness, values.brightness),
+            (Control::Contrast, values.contrast),
+            (Control::ColorPreset, values.color_preset),
+        ];
+        for (control, value) in wanted {
+            if let (Some(value), true) = (value, controls.contains(&control)) {
+                set(app, &id, control, u32::from(value));
+            }
+        }
+    }
+    publish(app);
 }
 
 /// Lists the screens again and reads their settings, in the background.
@@ -252,6 +341,7 @@ fn refresh_now(app: &AppHandle) {
                     values: kept.map(|monitor| monitor.values.clone()).unwrap_or_default(),
                     controls: kept.map(|monitor| monitor.controls.clone()).unwrap_or_default(),
                     inputs: kept.map(|monitor| monitor.inputs.clone()).unwrap_or_default(),
+                    color_presets: kept.map(|monitor| monitor.color_presets.clone()).unwrap_or_default(),
                     info,
                 }
             })
@@ -294,11 +384,16 @@ fn read_internal(mut monitor: Monitor) -> Monitor {
 /// reads its current values, under the probe marker.
 fn read_external(service: &DisplaysService, mut monitor: Monitor) -> Monitor {
     let gdi_name = monitor.info.gdi_name.clone();
-    let known = service.lock().known.get(&monitor.info.id).cloned().filter(|known| !known.controls.is_empty());
+    let known = service
+        .lock()
+        .known
+        .get(&monitor.info.id)
+        .cloned()
+        .filter(|known| !known.controls.is_empty() && known.version >= KNOWN_VERSION);
     service.set_marker(Some(&monitor.info.id));
 
-    let (controls, inputs) = match known {
-        Some(known) => (known.controls, known.inputs),
+    let (controls, inputs, color_presets) = match known {
+        Some(known) => (known.controls, known.inputs, known.color_presets),
         None => discover(&gdi_name),
     };
     monitor.maximums.clear();
@@ -325,7 +420,13 @@ fn read_external(service: &DisplaysService, mut monitor: Monitor) -> Monitor {
         let mut state = service.lock();
         state.known.insert(
             monitor.info.id.clone(),
-            KnownMonitor { controls: answered.clone(), inputs: inputs.clone(), blocked: false },
+            KnownMonitor {
+                controls: answered.clone(),
+                inputs: inputs.clone(),
+                color_presets: color_presets.clone(),
+                blocked: false,
+                version: KNOWN_VERSION,
+            },
         );
         let known = state.known.clone();
         drop(state);
@@ -333,27 +434,34 @@ fn read_external(service: &DisplaysService, mut monitor: Monitor) -> Monitor {
     }
     monitor.controls = answered;
     monitor.inputs = inputs;
+    monitor.color_presets = color_presets;
     monitor
 }
 
-/// The controls a monitor lists in its capabilities; when it does not answer
-/// that request, brightness and contrast are tried directly.
-fn discover(gdi_name: &str) -> (Vec<Control>, Vec<u8>) {
+/// The controls a monitor lists in its capabilities, with the input sources
+/// and color presets it offers; when it does not answer that request,
+/// brightness and contrast are tried directly.
+fn discover(gdi_name: &str) -> (Vec<Control>, Vec<u8>, Vec<u8>) {
     match platform::ddc_capabilities(gdi_name) {
         Ok(capabilities) => {
             let codes = parse_vcp_codes(&capabilities);
-            let inputs = codes.get(&Control::Input.vcp_code()).cloned().unwrap_or_default();
-            // A monitor listing fewer than two inputs has nothing to switch to.
+            let listed = |control: Control| codes.get(&control.vcp_code()).cloned().unwrap_or_default();
+            let (inputs, color_presets) = (listed(Control::Input), listed(Control::ColorPreset));
+            // A choice with fewer than two listed values has nothing to switch to.
             let controls = DDC_CONTROLS
                 .into_iter()
                 .filter(|control| codes.contains_key(&control.vcp_code()))
-                .filter(|control| *control != Control::Input || inputs.len() > 1)
+                .filter(|control| match control {
+                    Control::Input => inputs.len() > 1,
+                    Control::ColorPreset => color_presets.len() > 1,
+                    _ => true,
+                })
                 .collect();
-            (controls, inputs)
+            (controls, inputs, color_presets)
         }
         Err(error) => {
             log::info!("Displays: {error}; trying brightness and contrast directly");
-            (vec![Control::Brightness, Control::Contrast], Vec::new())
+            (vec![Control::Brightness, Control::Contrast], Vec::new(), Vec::new())
         }
     }
 }

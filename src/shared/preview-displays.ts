@@ -21,6 +21,8 @@ export function createPreviewDisplays(emit: Emit) {
       muted: null,
       input: null,
       inputs: [],
+      colorPreset: null,
+      colorPresets: [],
     },
     {
       id: "dell",
@@ -34,6 +36,8 @@ export function createPreviewDisplays(emit: Emit) {
       muted: false,
       input: 0x0f,
       inputs: [0x0f, 0x11, 0x1b],
+      colorPreset: 0x05,
+      colorPresets: [0x01, 0x04, 0x05, 0x08, 0x0b],
     },
     {
       id: "tv",
@@ -47,6 +51,8 @@ export function createPreviewDisplays(emit: Emit) {
       muted: null,
       input: null,
       inputs: [],
+      colorPreset: null,
+      colorPresets: [],
     },
   ];
   const publish = () => emit("displays:changed", displays);
@@ -62,6 +68,7 @@ export function createPreviewDisplays(emit: Emit) {
     set: (id: string, control: DisplayControl, value: number) => {
       if (control === "mute") update(id, { muted: value !== 0 });
       else if (control === "input") update(id, { input: value });
+      else if (control === "colorPreset") update(id, { colorPreset: value });
       else update(id, { [control]: value });
     },
     retry: (id: string) => {

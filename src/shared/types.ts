@@ -122,6 +122,32 @@ export interface DisplaysSettings {
   linkBrightness: boolean;
   /** Monitor ids that keep their own brightness while linked. */
   unlinked: string[];
+  profiles: DisplayProfile[];
+  schedule: DisplaySchedule;
+}
+
+/** Saved settings of the screens ("day", "evening" are built in). */
+export interface DisplayProfile {
+  id: string;
+  /** Empty for built-in profiles: the UI shows a translated name. */
+  name: string;
+  /** Values per monitor id; empty until saved. */
+  screens: Record<string, ProfileValues>;
+}
+
+export interface ProfileValues {
+  brightness: number | null;
+  contrast: number | null;
+  colorPreset: number | null;
+}
+
+/** Evening and morning profiles applied at set times (minutes after midnight). */
+export interface DisplaySchedule {
+  enabled: boolean;
+  eveningMinutes: number;
+  eveningProfile: string;
+  morningMinutes: number;
+  morningProfile: string;
 }
 
 export interface RecentsSettings {
@@ -292,7 +318,7 @@ export interface NotchOpenedPayload {
 }
 
 /** Mirrors displays/caps.rs. */
-export type DisplayControl = "brightness" | "contrast" | "volume" | "mute" | "input";
+export type DisplayControl = "brightness" | "contrast" | "volume" | "mute" | "input" | "colorPreset";
 
 /**
  * probing: being asked what it supports; unsupported: no DDC/CI answer
@@ -315,4 +341,7 @@ export interface DisplayView {
   /** Current input source (MCCS value) and the ones the monitor lists. */
   input: number | null;
   inputs: number[];
+  /** Current color preset (MCCS value) and the ones the monitor lists. */
+  colorPreset: number | null;
+  colorPresets: number[];
 }

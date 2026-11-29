@@ -558,6 +558,12 @@ export function NotchApp() {
                 settings={displaysSettings}
                 isActive={mode === "open" && activeTab === "displays"}
                 onSetValue={displays.setValue}
+                onToggleLink={() => {
+                  const current = settings?.settings;
+                  if (!current) return;
+                  const next = { ...current, displays: { ...current.displays, linkBrightness: !current.displays.linkBrightness } };
+                  backend.updateSettings(next).catch((error: unknown) => console.error("Cannot link the brightness", error));
+                }}
                 onClose={close}
                 onEngaged={markEngaged}
               />

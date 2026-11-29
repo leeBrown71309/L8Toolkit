@@ -9,6 +9,8 @@ use serde::{Deserialize, Serialize};
 /// MCCS (VESA Monitor Control Command Set) codes the widget uses.
 pub const BRIGHTNESS: u8 = 0x10;
 pub const CONTRAST: u8 = 0x12;
+/// "Select color preset": sRGB, native, 5000 K, 6500 K...
+pub const COLOR_PRESET: u8 = 0x14;
 pub const INPUT_SOURCE: u8 = 0x60;
 pub const VOLUME: u8 = 0x62;
 pub const AUDIO_MUTE: u8 = 0x8D;
@@ -25,6 +27,7 @@ pub enum Control {
     Volume,
     Mute,
     Input,
+    ColorPreset,
 }
 
 impl Control {
@@ -35,6 +38,7 @@ impl Control {
             Control::Volume => VOLUME,
             Control::Mute => AUDIO_MUTE,
             Control::Input => INPUT_SOURCE,
+            Control::ColorPreset => COLOR_PRESET,
         }
     }
 

@@ -2,6 +2,7 @@ import {
   CircleHalf,
   DotsThree,
   Laptop,
+  LinkSimple,
   Monitor,
   Moon,
   SpeakerHigh,
@@ -22,6 +23,8 @@ interface DisplaysPanelProps {
   settings: DisplaysSettings;
   isActive: boolean;
   onSetValue: (id: string, control: DisplayControl, value: number) => void;
+  /** Turns linked brightness on or off (a setting, kept at hand here). */
+  onToggleLink: () => void;
   onClose: (restoreFocus: boolean) => void;
   onEngaged: () => void;
 }
@@ -31,7 +34,7 @@ interface DisplaysPanelProps {
  * volume and the input source stay behind "⋯", only for screens that have
  * them; everything else lives in Settings › Displays.
  */
-export function DisplaysPanel({ displays, settings, isActive, onSetValue, onClose, onEngaged }: DisplaysPanelProps) {
+export function DisplaysPanel({ displays, settings, isActive, onSetValue, onToggleLink, onClose, onEngaged }: DisplaysPanelProps) {
   const { t } = useI18n();
   const rootRef = useRef<HTMLDivElement>(null);
   const [expanded, setExpanded] = useState<string | null>(null);
@@ -44,6 +47,8 @@ export function DisplaysPanel({ displays, settings, isActive, onSetValue, onClos
     backend.displaysRefresh().catch((error: unknown) => console.error("Cannot refresh the displays", error));
   }, [isActive]);
 
+  // Linking only means something with two screens whose brightness can change.
+  const canLink = displays.filter((display) => display.status === "ready" && display.brightness !== null).length > 1;
   const linked = settings.linkBrightness
     ? displays.filter((display) => display.brightness !== null && !settings.unlinked.includes(display.id)).map(({ id }) => id)
     : [];
@@ -65,9 +70,24 @@ export function DisplaysPanel({ displays, settings, isActive, onSetValue, onClos
   return (
     <div ref={rootRef} className="displays" tabIndex={-1} onKeyDown={handleKeyDown}>
       <div className="displays__bar">
+        {canLink && (
+          <button
+            type="button"
+            className="displays__pill"
+            aria-pressed={settings.linkBrightness}
+            title={t("displays.link.hint")}
+            onClick={() => {
+              onEngaged();
+              onToggleLink();
+            }}
+          >
+            <LinkSimple size={12} weight="bold" />
+            {t("displays.link")}
+          </button>
+        )}
         <button
           type="button"
-          className="displays__sleep"
+          className="displays__pill displays__pill--end"
           onClick={() => {
             onEngaged();
             backend.displaysTurnOff().catch((error: unknown) => console.error("Cannot turn the screens off", error));

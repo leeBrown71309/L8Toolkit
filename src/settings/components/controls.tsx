@@ -98,6 +98,62 @@ export function Stepper({ label, value, min, max, unit, disabled = false, decrea
   );
 }
 
+interface SelectProps<T extends string | number> {
+  label: string;
+  value: T;
+  options: { value: T; label: string }[];
+  disabled?: boolean;
+  onChange: (value: T) => void;
+}
+
+/** A drop-down list, for choices too many for a segmented control. */
+export function Select<T extends string | number>({ label, value, options, disabled = false, onChange }: SelectProps<T>) {
+  return (
+    <select
+      className="select"
+      aria-label={label}
+      value={String(value)}
+      disabled={disabled}
+      onChange={(event) => {
+        const chosen = options.find((option) => String(option.value) === event.target.value);
+        if (chosen) onChange(chosen.value);
+      }}
+    >
+      {options.map((option) => (
+        <option key={String(option.value)} value={String(option.value)}>
+          {option.label}
+        </option>
+      ))}
+    </select>
+  );
+}
+
+interface TimeInputProps {
+  label: string;
+  /** Minutes after midnight. */
+  minutes: number;
+  disabled?: boolean;
+  onChange: (minutes: number) => void;
+}
+
+/** A time of day ("20:00"), shown in the system's 12 or 24-hour format. */
+export function TimeInput({ label, minutes, disabled = false, onChange }: TimeInputProps) {
+  const value = `${String(Math.floor(minutes / 60)).padStart(2, "0")}:${String(minutes % 60).padStart(2, "0")}`;
+  return (
+    <input
+      type="time"
+      className="select select--time"
+      aria-label={label}
+      value={value}
+      disabled={disabled}
+      onChange={(event) => {
+        const [hours = Number.NaN, mins = Number.NaN] = event.target.value.split(":").map(Number);
+        if (Number.isFinite(hours) && Number.isFinite(mins)) onChange(hours * 60 + mins);
+      }}
+    />
+  );
+}
+
 interface SettingsGroupProps {
   title: string;
   children: ReactNode;

@@ -151,6 +151,12 @@ pub fn unprotect_for_user(_bytes: &[u8]) -> Result<Vec<u8>, String> {
     unsupported()
 }
 
+/// UTC here: other platforms are not supported yet.
+pub fn local_minutes_of_day() -> u32 {
+    let seconds = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |elapsed| elapsed.as_secs());
+    ((seconds / 60) % (24 * 60)) as u32
+}
+
 pub fn list_displays() -> Result<Vec<DisplayInfo>, String> {
     Err(UNSUPPORTED.to_string())
 }

@@ -127,6 +127,7 @@ pub fn run() {
             commands::displays_set,
             commands::displays_turn_off,
             commands::displays_retry,
+            commands::displays_apply_profile,
             commands::settings_window_ready,
             commands::get_settings,
             commands::update_settings,
