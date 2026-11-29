@@ -116,6 +116,43 @@ export interface TimerSettings {
   autoContinue: boolean;
 }
 
+export interface DisplaysSettings {
+  enabled: boolean;
+  /** Moving one screen's brightness moves the others (except `unlinked`). */
+  linkBrightness: boolean;
+  /** Monitor ids that keep their own brightness while linked. */
+  unlinked: string[];
+  /** Named sets of screen settings, applied in one click. */
+  presets: DisplayPreset[];
+  evening: EveningMode;
+}
+
+/** Settings of every screen, by monitor id. */
+export type ScreenValues = Record<string, ProfileValues>;
+
+export interface DisplayPreset {
+  id: string;
+  name: string;
+  screens: ScreenValues;
+}
+
+export interface ProfileValues {
+  brightness: number | null;
+  contrast: number | null;
+  colorPreset: number | null;
+}
+
+/**
+ * From `startMinutes` to `endMinutes` (after midnight) the screens take
+ * `screens`, then get back the settings they had before.
+ */
+export interface EveningMode {
+  enabled: boolean;
+  startMinutes: number;
+  endMinutes: number;
+  screens: ScreenValues;
+}
+
 export interface RecentsSettings {
   enabled: boolean;
   /** How many items are kept. */
@@ -140,6 +177,7 @@ export interface AppSettings {
   quickAccent: QuickAccentSettings;
   timer: TimerSettings;
   recents: RecentsSettings;
+  displays: DisplaysSettings;
 }
 
 export interface AppStatus {
@@ -187,7 +225,7 @@ export type PlaybackRequest =
   | { type: "previous" }
   | { type: "seek"; positionMs: number };
 
-export type WidgetTab = "search" | "music" | "timer" | "recents";
+export type WidgetTab = "search" | "music" | "timer" | "recents" | "displays";
 
 export type RecentKind = "text" | "image" | "files";
 /** copy: Ctrl+C anywhere; screenshot: a screen capture; shelf: dropped on the notch. */
@@ -210,15 +248,16 @@ export interface RecentView {
   preview: string | null;
   textLength: number;
   files: RecentFile[];
-  /** Small PNG data URL for images. */
+  /** Small PNG data URL: the image, or the first file's Windows thumbnail. */
   thumbnail: string | null;
   imageSize: [number, number] | null;
   /** Copied from a password manager: never shown in clear. */
   sensitive: boolean;
   sourceApp: string | null;
+  /** Kept at the head of the list until unpinned. */
+  pinned: boolean;
 }
 
-/** Files dragged over the notch window (Tauri drag and drop). */
 /** Files dragged over the notch (Rust keeps the dropped ones itself). */
 export type FileDragEvent = { type: "enter" | "leave" | "drop" };
 
@@ -279,4 +318,33 @@ export interface NotchOpenedPayload {
   zone?: HoverZone;
   /** Screen behind the notch (Acrylic material), as a PNG data URL. */
   backdrop?: string | null;
+}
+
+/** Mirrors displays/caps.rs. */
+export type DisplayControl = "brightness" | "contrast" | "volume" | "mute" | "input" | "colorPreset";
+
+/**
+ * probing: being asked what it supports; unsupported: no DDC/CI answer
+ * (off in its menu, a dock, a TV); blocked: set aside after a crash.
+ */
+export type DisplayStatus = "probing" | "ready" | "unsupported" | "blocked";
+
+/** Mirrors displays/mod.rs. Levels are percentages, null when not supported. */
+export interface DisplayView {
+  id: string;
+  /** Model name; empty for most built-in panels. */
+  name: string;
+  internal: boolean;
+  primary: boolean;
+  status: DisplayStatus;
+  brightness: number | null;
+  contrast: number | null;
+  volume: number | null;
+  muted: boolean | null;
+  /** Current input source (MCCS value) and the ones the monitor lists. */
+  input: number | null;
+  inputs: number[];
+  /** Current color preset (MCCS value) and the ones the monitor lists. */
+  colorPreset: number | null;
+  colorPresets: number[];
 }

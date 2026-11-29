@@ -19,6 +19,7 @@ export const RECENTS_SHORTCUTS: RecentsShortcut[] = [
   { keys: [{ symbol: "↵" }], descriptionKey: "recentsSettings.shortcut.copy" },
   { keys: [{ symbol: "Ctrl" }, { symbol: "↵" }], descriptionKey: "recentsSettings.shortcut.open" },
   { keys: [{ name: "keys.delete" }], descriptionKey: "recentsSettings.shortcut.remove" },
+  { keys: [{ symbol: "Ctrl" }, { symbol: "P" }], descriptionKey: "recentsSettings.shortcut.pin" },
 ];
 
 export function shortcutKeyLabel(key: ShortcutKey, t: (key: MessageKey) => string): string {

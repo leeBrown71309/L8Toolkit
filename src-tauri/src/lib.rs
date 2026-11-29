@@ -8,6 +8,7 @@ mod audio;
 mod autostart;
 mod backdrop;
 mod commands;
+mod displays;
 mod fullscreen_pause;
 mod hotkey;
 mod i18n;
@@ -51,6 +52,7 @@ use crate::usage::UsageStore;
 const SETTINGS_FILE_NAME: &str = "settings.json";
 const USAGE_FILE_NAME: &str = "usage.json";
 const RECENTS_FOLDER_NAME: &str = "recents";
+const DISPLAYS_FOLDER_NAME: &str = "displays";
 const TOGGLE_SEARCH_ARGUMENT: &str = "--toggle-search";
 
 pub fn run() {
@@ -119,6 +121,15 @@ pub fn run() {
             commands::recents_drag,
             commands::recents_remove,
             commands::recents_clear,
+            commands::recents_pin,
+            commands::displays_list,
+            commands::displays_refresh,
+            commands::displays_set,
+            commands::displays_turn_off,
+            commands::displays_retry,
+            commands::displays_apply_preset,
+            commands::displays_try_evening,
+            commands::displays_evening_active,
             commands::settings_window_ready,
             commands::get_settings,
             commands::update_settings,
@@ -156,6 +167,7 @@ fn setup(app: &AppHandle) -> Result<(), Box<dyn Error>> {
     app.manage(QuickAccentService::default());
     app.manage(TimerService::default());
     app.manage(RecentsService::load(data_dir.join(RECENTS_FOLDER_NAME)));
+    app.manage(displays::DisplaysService::load(data_dir.join(DISPLAYS_FOLDER_NAME)));
 
     tray::create(app)?;
     notch::initialize(app)?;
@@ -168,6 +180,7 @@ fn setup(app: &AppHandle) -> Result<(), Box<dyn Error>> {
     updates::spawn_periodic_check(app);
     timer::start_watcher(app);
     recents::start(app);
+    displays::start(app);
     log::info!("L8 Toolkit {} ready", app.package_info().version);
     Ok(())
 }

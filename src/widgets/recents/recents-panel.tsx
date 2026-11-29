@@ -6,11 +6,13 @@ import {
   DownloadSimple,
   File,
   LockSimple,
+  PushPin,
+  PushPinSlash,
   TextT,
   Tray,
   X,
 } from "@phosphor-icons/react";
-import { useCallback, useEffect, useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
+import { Fragment, useCallback, useEffect, useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
 
 import { useI18n } from "../../i18n/i18n-context";
 import { backend, describeError } from "../../shared/backend";
@@ -38,7 +40,8 @@ interface RecentsPanelProps {
 
 /**
  * The Recents tab: what was copied, captured or dropped on the notch lately.
- * Click copies an item again, dragging it drops it into any app.
+ * Click copies an item again, dragging it drops it into any app. Pinned
+ * items lead the strip, set apart by a thin divider.
  */
 export function RecentsPanel({ items, isActive, dropActive, onClose, onEngaged }: RecentsPanelProps) {
   const { t } = useI18n();
@@ -49,22 +52,41 @@ export function RecentsPanel({ items, isActive, dropActive, onClose, onEngaged }
   const [error, setError] = useState<string | null>(null);
   // Removing the last card must not leave the selection past the end.
   const selected = Math.max(0, Math.min(selectedIndex, items.length - 1));
+  const pinnedCount = items.filter((item) => item.pinned).length;
+  /** A card being pinned or unpinned: the selection follows it to its new place. */
+  const followRef = useRef<string | null>(null);
 
   useEffect(() => {
     if (isActive) rootRef.current?.focus({ preventScroll: true });
   }, [isActive]);
 
-  // A new item arrives on the left: selection and scroll go back there.
-  const firstId = items[0]?.id;
+  // A new item arrives right after the pinned ones: the selection goes there.
+  const newestId = items.find((item) => !item.pinned)?.id;
   useEffect(() => {
-    setSelected(0);
-    stripRef.current?.scrollTo({ left: 0 });
-  }, [firstId]);
+    setSelected(pinnedCount);
+    // Only the arrival matters here, not every pin change.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [newestId]);
+
+  // Declared after the effect above so it wins when a pin moves a card.
+  useEffect(() => {
+    const followed = followRef.current;
+    if (!followed) return;
+    const index = items.findIndex((item) => item.id === followed);
+    if (index >= 0) {
+      followRef.current = null;
+      setSelected(index);
+    }
+  }, [items]);
 
   // The selected card stays in view, whether it moved by key or by click.
+  const selectedId = items[selected]?.id;
   useEffect(() => {
-    stripRef.current?.children[selected]?.scrollIntoView({ block: "nearest", inline: "nearest" });
-  }, [selected]);
+    if (!selectedId) return;
+    stripRef.current
+      ?.querySelector(`#recent-${CSS.escape(selectedId)}`)
+      ?.scrollIntoView({ block: "nearest", inline: "nearest" });
+  }, [selectedId]);
 
   // The strip only scrolls sideways: a plain mouse wheel scrolls it too
   // (no Shift needed). Native listener, React's wheel events are passive.
@@ -105,6 +127,13 @@ export function RecentsPanel({ items, isActive, dropActive, onClose, onEngaged }
   const open = useCallback((id: string) => run(backend.recentsOpen(id)), [run]);
   const remove = useCallback((id: string) => run(backend.recentsRemove(id)), [run]);
   const startDrag = useCallback((id: string) => run(backend.recentsDrag(id)), [run]);
+  const togglePin = useCallback(
+    (item: RecentView) => {
+      followRef.current = item.id;
+      run(backend.recentsPin(item.id, !item.pinned));
+    },
+    [run],
+  );
 
   const handleKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
     onEngaged();
@@ -135,6 +164,10 @@ export function RecentsPanel({ items, isActive, dropActive, onClose, onEngaged }
     } else if (event.key === "Delete") {
       event.preventDefault();
       remove(current.id);
+    } else if (event.ctrlKey && event.key.toLowerCase() === "p") {
+      // Also keeps WebView2 from opening the print dialog.
+      event.preventDefault();
+      togglePin(current);
     }
   };
 
@@ -143,9 +176,17 @@ export function RecentsPanel({ items, isActive, dropActive, onClose, onEngaged }
       {/* Kept bare on purpose: the keyboard shortcuts are listed in Settings › Recents. */}
       {items.length > 0 && (
         <div className="recents__bar">
-          <button type="button" className="recents__clear" onClick={() => run(backend.recentsClear())}>
-            {t("recents.clear")}
-          </button>
+          {/* Pinned items survive "Clear all": nothing to clear when only they are left. */}
+          {items.length > pinnedCount && (
+            <button
+              type="button"
+              className="recents__clear"
+              title={pinnedCount > 0 ? t("recents.clear.keepsPinned") : undefined}
+              onClick={() => run(backend.recentsClear())}
+            >
+              {t("recents.clear")}
+            </button>
+          )}
         </div>
       )}
       {items.length === 0 ? (
@@ -159,19 +200,22 @@ export function RecentsPanel({ items, isActive, dropActive, onClose, onEngaged }
           aria-activedescendant={items[selected] ? `recent-${items[selected].id}` : undefined}
         >
           {items.map((item, index) => (
-            <RecentCard
-              key={item.id}
-              item={item}
-              selected={index === selected}
-              copied={copiedId === item.id}
-              onCopy={() => {
-                setSelected(index);
-                copy(item.id);
-              }}
-              onOpen={() => open(item.id)}
-              onRemove={() => remove(item.id)}
-              onDragStart={() => startDrag(item.id)}
-            />
+            <Fragment key={item.id}>
+              {index === pinnedCount && pinnedCount > 0 && <span className="recents__divider" aria-hidden="true" />}
+              <RecentCard
+                item={item}
+                selected={index === selected}
+                copied={copiedId === item.id}
+                onCopy={() => {
+                  setSelected(index);
+                  copy(item.id);
+                }}
+                onOpen={() => open(item.id)}
+                onRemove={() => remove(item.id)}
+                onTogglePin={() => togglePin(item)}
+                onDragStart={() => startDrag(item.id)}
+              />
+            </Fragment>
           ))}
         </div>
       )}
@@ -198,10 +242,11 @@ interface RecentCardProps {
   onCopy: () => void;
   onOpen: () => void;
   onRemove: () => void;
+  onTogglePin: () => void;
   onDragStart: () => void;
 }
 
-function RecentCard({ item, selected, copied, onCopy, onOpen, onRemove, onDragStart }: RecentCardProps) {
+function RecentCard({ item, selected, copied, onCopy, onOpen, onRemove, onTogglePin, onDragStart }: RecentCardProps) {
   const { t } = useI18n();
   const press = useRef<{ x: number; y: number; dragged: boolean } | null>(null);
   const age = relativeAge(item.createdAtMs);
@@ -241,6 +286,7 @@ function RecentCard({ item, selected, copied, onCopy, onOpen, onRemove, onDragSt
       title={t("recents.cardHint")}
       data-kind={item.kind}
       data-preview={preview}
+      data-pinned={item.pinned}
       data-missing={missing}
       onPointerDown={handlePointerDown}
       onPointerMove={handlePointerMove}
@@ -253,6 +299,11 @@ function RecentCard({ item, selected, copied, onCopy, onOpen, onRemove, onDragSt
         <CardContent item={item} />
       </div>
       <div className="recent-card__meta">
+        {item.pinned && (
+          <span className="recent-card__pin-mark" aria-label={t("recents.pinned")}>
+            <PushPin size={11} weight="fill" />
+          </span>
+        )}
         <OriginIcon item={item} />
         <span className="recent-card__meta-text">
           {item.sensitive && item.sourceApp
@@ -263,6 +314,16 @@ function RecentCard({ item, selected, copied, onCopy, onOpen, onRemove, onDragSt
         </span>
       </div>
       <div className="recent-card__actions">
+        <button
+          type="button"
+          className="recent-card__action"
+          aria-label={t(item.pinned ? "recents.unpin" : "recents.pin")}
+          aria-pressed={item.pinned}
+          title={`${t(item.pinned ? "recents.unpin" : "recents.pin")} (Ctrl+P)`}
+          onClick={onTogglePin}
+        >
+          {item.pinned ? <PushPinSlash size={13} weight="bold" /> : <PushPin size={13} weight="bold" />}
+        </button>
         {item.kind !== "text" && !missing && (
           <button type="button" className="recent-card__action" aria-label={t("recents.open")} title={`${t("recents.open")} (Ctrl+Enter)`} onClick={onOpen}>
             <ArrowSquareOut size={13} weight="bold" />

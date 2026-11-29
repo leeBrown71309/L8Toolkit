@@ -1,4 +1,4 @@
-import { ClockCounterClockwise, GearSix, type Icon, MagnifyingGlass, MusicNotesSimple, Timer } from "@phosphor-icons/react";
+import { ClockCounterClockwise, GearSix, type Icon, MagnifyingGlass, Monitor, MusicNotesSimple, Timer } from "@phosphor-icons/react";
 import { useLayoutEffect, useRef, useState } from "react";
 
 import { useI18n } from "../../i18n/i18n-context";
@@ -14,6 +14,7 @@ const TAB_META: Record<WidgetTab, { labelKey: MessageKey; icon: Icon }> = {
   music: { labelKey: "widget.music", icon: MusicNotesSimple },
   timer: { labelKey: "widget.timer", icon: Timer },
   recents: { labelKey: "widget.recents", icon: ClockCounterClockwise },
+  displays: { labelKey: "widget.displays", icon: Monitor },
 };
 
 interface IndicatorBox {
@@ -83,7 +84,7 @@ export function WidgetHeader({ tabs, active, musicPlaying, timerRunning, onSelec
               data-active={isActive}
               data-running={tab === "timer" && timerRunning}
               aria-current={isActive ? "page" : undefined}
-              title={t("widget.switchHint", { widget: label, number: String(tabNumber(tab)) })}
+              title={t("widget.switchHint", { widget: label, number: String(tabNumber(tab, tabs)) })}
               onClick={() => onSelect(tab)}
             >
               {showEqualizer ? <Equalizer playing className="widget-tab__equalizer" /> : <Glyph size={13} weight="bold" />}

@@ -3,6 +3,7 @@
 mod apps;
 mod clipboard;
 mod com;
+mod displays;
 mod drop_zone;
 mod file_actions;
 mod folder_watch;
@@ -23,6 +24,9 @@ pub use clipboard::{
     write_clipboard_image, write_clipboard_text,
 };
 pub use com::enter_com;
+pub use displays::{
+    ddc_capabilities, ddc_get, ddc_set, internal_brightness, list_displays, set_internal_brightness, turn_off_displays,
+};
 pub use drop_zone::{hide_drop_zone, raise_drop_zone, show_drop_zone, start_drop_zone};
 pub use file_actions::{copy_files_to_clipboard, move_to_recycle_bin, open_in_terminal, open_with_dialog, show_properties};
 pub use folder_watch::watch_folders;
@@ -38,6 +42,6 @@ pub use screen::{capture_screen_rgba, desktop_wallpaper_path};
 pub use shell::{lock_workstation, reveal_in_file_manager, shell_open};
 pub use system_colors::{system_accent_color, system_prefers_light};
 pub use window::{
-    cursor_position, force_foreground, left_button_down, foreground_window, foreground_window_class, fullscreen_foreground_rect,
+    cursor_position, force_foreground, local_minutes_of_day, left_button_down, foreground_window, foreground_window_class, fullscreen_foreground_rect,
     restore_foreground, show_without_activation,
 };

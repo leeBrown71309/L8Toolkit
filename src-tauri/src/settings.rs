@@ -142,6 +142,7 @@ pub struct AppSettings {
     pub quick_accent: QuickAccentSettings,
     pub timer: TimerSettings,
     pub recents: RecentsSettings,
+    pub displays: DisplaysSettings,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -168,6 +169,85 @@ pub const RECENTS_MAX_LIMIT: u32 = 50;
 impl RecentsSettings {
     pub fn sanitized(mut self) -> Self {
         self.limit = self.limit.clamp(RECENTS_MIN_LIMIT, RECENTS_MAX_LIMIT);
+        self
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct DisplaysSettings {
+    pub enabled: bool,
+    /// One brightness slider drives every screen (except `unlinked` ones).
+    pub link_brightness: bool,
+    /// Monitor ids kept on their own slider while brightness is linked.
+    pub unlinked: Vec<String>,
+    /// Named sets of screen settings, applied in one click.
+    pub presets: Vec<DisplayPreset>,
+    pub evening: EveningMode,
+}
+
+impl Default for DisplaysSettings {
+    fn default() -> Self {
+        Self { enabled: true, link_brightness: false, unlinked: Vec::new(), presets: Vec::new(), evening: EveningMode::default() }
+    }
+}
+
+pub const MAX_DISPLAY_PRESETS: usize = 8;
+const MINUTES_PER_DAY: u32 = 24 * 60;
+
+/// Settings of every screen, by monitor id.
+pub type ScreenValues = std::collections::BTreeMap<String, ProfileValues>;
+
+/// A named set of screen settings ("Movie", "Reading").
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct DisplayPreset {
+    pub id: String,
+    pub name: String,
+    pub screens: ScreenValues,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct ProfileValues {
+    pub brightness: Option<u8>,
+    pub contrast: Option<u8>,
+    pub color_preset: Option<u8>,
+}
+
+/// Evening mode: from `start_minutes` to `end_minutes` (after midnight) the
+/// screens take `screens`, then get back the settings they had before.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct EveningMode {
+    pub enabled: bool,
+    pub start_minutes: u32,
+    pub end_minutes: u32,
+    pub screens: ScreenValues,
+}
+
+impl Default for EveningMode {
+    fn default() -> Self {
+        Self { enabled: false, start_minutes: 20 * 60, end_minutes: 7 * 60, screens: ScreenValues::new() }
+    }
+}
+
+impl DisplaysSettings {
+    pub fn sanitized(mut self) -> Self {
+        self.presets.retain(|preset| !preset.id.is_empty());
+        self.presets.truncate(MAX_DISPLAY_PRESETS);
+        let clamp = |screens: &mut ScreenValues| {
+            for values in screens.values_mut() {
+                values.brightness = values.brightness.map(|level| level.min(100));
+                values.contrast = values.contrast.map(|level| level.min(100));
+            }
+        };
+        for preset in &mut self.presets {
+            clamp(&mut preset.screens);
+        }
+        clamp(&mut self.evening.screens);
+        self.evening.start_minutes %= MINUTES_PER_DAY;
+        self.evening.end_minutes %= MINUTES_PER_DAY;
         self
     }
 }
@@ -245,6 +325,7 @@ impl Default for AppSettings {
             quick_accent: QuickAccentSettings::default(),
             timer: TimerSettings::default(),
             recents: RecentsSettings::default(),
+            displays: DisplaysSettings::default(),
         }
     }
 }

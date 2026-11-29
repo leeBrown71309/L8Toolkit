@@ -38,13 +38,24 @@ Widgets:
 
 - **Recents**: the last texts, images, screenshots and files copied (10 by default, kept across
   restarts), plus files dropped on the notch (a shelf: drag a file onto the notch, switch windows,
-  drag it out later). Click an item to copy it again, drag it into any app, or open it. Files with a
-  Windows thumbnail (photos, videos) show it on their card. A new screenshot briefly shows in the notch. Copies from password managers (Bitwarden, 1Password,
-  KeePass...) are kept but never shown in clear, and are encrypted with DPAPI on disk; a setting
-  leaves them out entirely (`src-tauri/src/recents/`). Browser extensions copy through the browser,
-  which marks nothing, so texts that look like a password, an API key or a token are masked too
-  (`recents/secret.rs`). WebView2 refuses file drops, so the shelf uses a native drop window laid over
-  the notch while a drag comes in (`platform/win32/drop_zone.rs`).
+  drag it out later). Click an item to copy it again, drag it into any app, or open it. Pin one
+  (`Ctrl+P`) to keep it at the head of the list: it never moves and never leaves, even on "Clear
+  all". Files with a Windows thumbnail (photos, videos) show it on their card. A new screenshot
+  briefly shows in the notch. Copies from password managers (Bitwarden, 1Password, KeePass...) are
+  kept but never shown in clear, and are encrypted with DPAPI on disk; a setting leaves them out
+  entirely (`src-tauri/src/recents/`). Browser extensions copy through the browser, which marks
+  nothing, so texts that look like a password, an API key or a token are masked too
+  (`recents/secret.rs`). WebView2 refuses file drops, so the shelf uses a native drop window laid
+  over the notch while a drag comes in (`platform/win32/drop_zone.rs`).
+- **Displays**: brightness of every screen from the notch, plus contrast, the monitor's
+  speakers and its input source behind "⋯" when the monitor supports them. External monitors are
+  driven over DDC/CI (on in their own menu), a laptop panel through Windows (WMI). Monitors are
+  only probed when the tab opens, what they support is remembered, and a monitor that brought
+  Windows down while probed is set aside until retried in Settings › Displays
+  (`src-tauri/src/displays/`, `platform/win32/displays.rs`). A "Link" pill gives every screen one
+  brightness. Settings › Displays adds the monitors' color temperature presets, an evening mode (from one
+  time to another the screens take their evening settings, then get the previous ones back) and
+  named presets of the current settings.
 
 When music plays and a timer runs at the same time, the activity you looked at last takes the
 notch and the other one moves to a small bubble beside it, with its progress as a ring. Resting the
@@ -54,7 +65,7 @@ While a fullscreen app (a game, a video) has the focus, the search shortcut is r
 Quick Accent lets every key through, so playing never opens the notch by accident (Settings ›
 General › Games and fullscreen, `src-tauri/src/fullscreen_pause.rs`).
 
-Switch widgets with the tabs, `Alt+←` / `Alt+→`, or `Alt+1` to `Alt+4` (Search, Music, Timer, Recents).
+Switch widgets with the tabs, `Alt+←` / `Alt+→`, or `Alt+1`, `Alt+2`… for the tabs in their order (turned-off widgets are skipped).
 The interface is available in English and French (Settings > General > Language; "System" follows
 Windows). Strings live in `src/i18n/messages/` (web) and `src-tauri/src/i18n/` (Rust); both
 catalogs are type-checked so a missing translation does not compile. Hovering a notch that is playing opens Music;
@@ -62,7 +73,7 @@ the keyboard shortcut opens Search. In Music: `Space` play/pause, `←` `→` se
 previous/next, click the cover or the app name to bring the player to the front. In Timer: `Space`
 or `Enter` start/pause, `↑` `↓` adjust (or add/remove a minute while running), `Delete` stops,
 `Ctrl+→` skips to the next Pomodoro phase. In Recents: `←` `→` select (`Home` / `End` jump to the
-ends, the mouse wheel scrolls), `Enter` copies, `Ctrl+Enter` opens, `Delete` removes; Settings › Recents lists
+ends, the mouse wheel scrolls), `Enter` copies, `Ctrl+Enter` opens, `Delete` removes, `Ctrl+P` pins; Settings › Recents lists
 them.
 
 ## Install
@@ -169,6 +180,7 @@ src-tauri/src/            Rust core
   audio/                  audio bars: loopback capture loop, FFT band levels (spectrum.rs)
   quick_accent/           Quick Accent: keyboard hook logic (machine.rs), accents per language
   recents/                clipboard history and shelf: list logic (list.rs), clipboard images (image.rs)
+  displays/               screens: DDC/CI capabilities (caps.rs), probe guard, paced writes
   timer/                  timer and Pomodoro: pure logic (machine.rs), deadline watcher, notification
   updates.rs              in-app updates: periodic check, notification, signed install
   appearance.rs           window theme for the light/dark setting
@@ -181,6 +193,7 @@ src/                      React UI (one bundle, two windows)
   widgets/music/          live activity, music panel, progress bar, cover glow color
   widgets/timer/          timer panel, timer live activity and bubble
   widgets/recents/        Recents cards, drag out, drop zone, screenshot peek
+  widgets/displays/       Displays rows, level sliders, input source choice
   settings/               settings window
   shared/                 typed IPC layer, browser preview backend
 ```

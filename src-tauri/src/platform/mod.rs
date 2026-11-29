@@ -95,6 +95,20 @@ pub enum DropZoneEvent {
 
 pub type DropZoneHandler = Box<dyn Fn(DropZoneEvent) + Send + 'static>;
 
+/// A screen in use.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct DisplayInfo {
+    /// Stable identity of the monitor (its device path).
+    pub id: String,
+    /// Where Windows shows it now (`\\.\DISPLAY1`): changes with the setup.
+    pub gdi_name: String,
+    /// Model name from the EDID ("DELL U2723QE"); empty for most built-in panels.
+    pub name: String,
+    /// A laptop's own panel (no DDC/CI, brightness through WMI).
+    pub internal: bool,
+    pub primary: bool,
+}
+
 /// Called with the index of the watched folder where something changed.
 pub type FolderChangeHandler = Box<dyn Fn(usize) + Send + 'static>;
 

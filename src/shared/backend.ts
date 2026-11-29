@@ -3,21 +3,23 @@ import { listen } from "@tauri-apps/api/event";
 
 import { createPreviewBackend } from "./preview-backend";
 import type {
+  AccentLanguage,
+  AccentPreviewRow,
   ActionOutcome,
   AppSettings,
+  DisplayControl,
+  DisplayView,
   ExecuteAction,
   NotchSnapshot,
   NowPlaying,
   PlaybackRequest,
+  RecentView,
   SearchResult,
   SearchSection,
   SettingsSnapshot,
-  UpdateState,
-  AccentLanguage,
-  AccentPreviewRow,
   TimerRequest,
   TimerSnapshot,
-  RecentView,
+  UpdateState,
 } from "./types";
 
 export const BACKEND_EVENTS = {
@@ -34,6 +36,7 @@ export const BACKEND_EVENTS = {
   /** A countdown or a Pomodoro phase ended. */
   timerFinished: "timer:finished",
   recentsChanged: "recents:changed",
+  displaysChanged: "displays:changed",
   /** A screen capture was just added to Recents. */
   recentsScreenshot: "recents:screenshot",
   /** Files dragged over the notch: enter, leave or drop (FileDragEvent). */
@@ -73,6 +76,17 @@ export interface Backend {
   notchSetLayout(bubble: boolean): Promise<void>;
   /** Files are dragged onto the idle notch: open it to receive them. */
   recentsList(): Promise<RecentView[]>;
+  displaysList(): Promise<DisplayView[]>;
+  /** Lists the screens again and reads their settings; `displays:changed` brings the result. */
+  displaysRefresh(): Promise<void>;
+  /** A percentage for levels, 0/1 for mute, the MCCS value for the input source. */
+  displaysSet(id: string, control: DisplayControl, value: number): Promise<void>;
+  displaysTurnOff(): Promise<void>;
+  displaysRetry(id: string): Promise<void>;
+  displaysApplyPreset(id: string): Promise<void>;
+  /** Evening settings now ("Try it"), or back to the saved ones. */
+  displaysTryEvening(on: boolean): Promise<void>;
+  displaysEveningActive(): Promise<boolean>;
   /** Puts an item back on the clipboard (and moves it to the top). */
   recentsCopy(id: string): Promise<void>;
   recentsOpen(id: string): Promise<void>;
@@ -80,6 +94,7 @@ export interface Backend {
   recentsDrag(id: string): Promise<void>;
   recentsRemove(id: string): Promise<void>;
   recentsClear(): Promise<void>;
+  recentsPin(id: string, pinned: boolean): Promise<void>;
   /** Files dropped on the notch (the shelf). */
   /** Files dragged over this window. */
   getSettings(): Promise<SettingsSnapshot>;
@@ -115,11 +130,20 @@ const tauriBackend: Backend = {
   timerCommand: (request) => invoke("timer_command", { request }),
   notchSetLayout: (bubble) => invoke("notch_set_layout", { bubble }),
   recentsList: () => invoke("recents_list"),
+  displaysList: () => invoke("displays_list"),
+  displaysRefresh: () => invoke("displays_refresh"),
+  displaysSet: (id, control, value) => invoke("displays_set", { id, control, value }),
+  displaysTurnOff: () => invoke("displays_turn_off"),
+  displaysRetry: (id) => invoke("displays_retry", { id }),
+  displaysApplyPreset: (id) => invoke("displays_apply_preset", { id }),
+  displaysTryEvening: (on) => invoke("displays_try_evening", { on }),
+  displaysEveningActive: () => invoke("displays_evening_active"),
   recentsCopy: (id) => invoke("recents_copy", { id }),
   recentsOpen: (id) => invoke("recents_open", { id }),
   recentsDrag: (id) => invoke("recents_drag", { id }),
   recentsRemove: (id) => invoke("recents_remove", { id }),
   recentsClear: () => invoke("recents_clear"),
+  recentsPin: (id, pinned) => invoke("recents_pin", { id, pinned }),
   getSettings: () => invoke("get_settings"),
   updateSettings: (settings) => invoke("update_settings", { settings }),
   rebuildIndex: () => invoke("rebuild_index"),

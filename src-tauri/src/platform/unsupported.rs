@@ -1,7 +1,7 @@
 //! Placeholder implementations for platforms that are not supported yet.
 //! They fail loudly (returning errors) instead of silently doing nothing.
 
-use super::{DropZoneHandler, FolderChangeHandler, HookEvent, InstalledApp, PressedModifiers, MediaArtwork, MediaCommand, MediaSnapshot, ScreenRect, ShellVerb};
+use super::{DisplayInfo, DropZoneHandler, FolderChangeHandler, HookEvent, InstalledApp, PressedModifiers, MediaArtwork, MediaCommand, MediaSnapshot, ScreenRect, ShellVerb};
 
 const UNSUPPORTED: &str = "This feature is not implemented on this platform yet";
 
@@ -149,6 +149,40 @@ pub fn protect_for_user(_bytes: &[u8]) -> Result<Vec<u8>, String> {
 
 pub fn unprotect_for_user(_bytes: &[u8]) -> Result<Vec<u8>, String> {
     unsupported()
+}
+
+/// UTC here: other platforms are not supported yet.
+pub fn local_minutes_of_day() -> u32 {
+    let seconds = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |elapsed| elapsed.as_secs());
+    ((seconds / 60) % (24 * 60)) as u32
+}
+
+pub fn list_displays() -> Result<Vec<DisplayInfo>, String> {
+    Err(UNSUPPORTED.to_string())
+}
+
+pub fn ddc_capabilities(_gdi_name: &str) -> Result<String, String> {
+    Err(UNSUPPORTED.to_string())
+}
+
+pub fn ddc_get(_gdi_name: &str, _code: u8) -> Result<(u32, u32), String> {
+    Err(UNSUPPORTED.to_string())
+}
+
+pub fn ddc_set(_gdi_name: &str, _code: u8, _value: u32) -> Result<(), String> {
+    Err(UNSUPPORTED.to_string())
+}
+
+pub fn internal_brightness() -> Result<Option<u8>, String> {
+    Ok(None)
+}
+
+pub fn set_internal_brightness(_percent: u8) -> Result<(), String> {
+    Err(UNSUPPORTED.to_string())
+}
+
+pub fn turn_off_displays() -> Result<(), String> {
+    Err(UNSUPPORTED.to_string())
 }
 
 pub fn watch_folders(_folders: Vec<std::path::PathBuf>, _handler: FolderChangeHandler) -> Result<(), String> {
