@@ -19,6 +19,7 @@ function item(partial: Partial<RecentView> & Pick<RecentView, "id" | "kind">): R
     imageSize: null,
     sensitive: false,
     sourceApp: null,
+    pinned: false,
     ...partial,
   };
 }
@@ -85,26 +86,42 @@ export function createPreviewRecents(emit: (event: string, payload: unknown) => 
   ];
 
   const publish = () => emit("recents:changed", items);
+  /** Same order as Rust: pinned items first, a new one right after them. */
+  const pinnedCount = () => items.filter((candidate) => candidate.pinned).length;
+  const addOnTop = (added: RecentView) => {
+    const pins = pinnedCount();
+    items = [...items.slice(0, pins), added, ...items.slice(pins)];
+  };
 
   return {
     list: () => items,
     copy: (id: string) => {
       const found = items.find((candidate) => candidate.id === id);
       if (!found) return;
-      items = [{ ...found, createdAtMs: Date.now() }, ...items.filter((candidate) => candidate.id !== id)];
+      if (found.pinned) return;
+      items = items.filter((candidate) => candidate.id !== id);
+      addOnTop({ ...found, createdAtMs: Date.now() });
       publish();
     },
     remove: (id: string) => {
       items = items.filter((candidate) => candidate.id !== id);
       publish();
     },
+    pin: (id: string, pinned: boolean) => {
+      const found = items.find((candidate) => candidate.id === id);
+      if (!found || found.pinned === pinned) return;
+      items = items.filter((candidate) => candidate.id !== id);
+      const pins = pinnedCount();
+      items = [...items.slice(0, pins), { ...found, pinned }, ...items.slice(pins)];
+      publish();
+    },
     clear: () => {
-      items = [];
+      items = items.filter((candidate) => candidate.pinned);
       publish();
     },
     addFiles: (paths: string[]) => {
       const files = paths.map((path) => ({ path, name: path.split("\\").pop() ?? path, exists: true }));
-      items = [item({ id: `drop-${Date.now()}`, kind: "files", origin: "shelf", files }), ...items];
+      addOnTop(item({ id: `drop-${Date.now()}`, kind: "files", origin: "shelf", files }));
       publish();
     },
     /** Simulates Win+Shift+S. */
@@ -116,7 +133,7 @@ export function createPreviewRecents(emit: (event: string, payload: unknown) => 
         thumbnail: sampleThumbnail("#f97316", "#ec4899"),
         imageSize: [1280, 720],
       });
-      items = [shot, ...items];
+      addOnTop(shot);
       publish();
       emit("recents:screenshot", shot);
     },

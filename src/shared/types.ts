@@ -210,15 +210,16 @@ export interface RecentView {
   preview: string | null;
   textLength: number;
   files: RecentFile[];
-  /** Small PNG data URL for images. */
+  /** Small PNG data URL: the image, or the first file's Windows thumbnail. */
   thumbnail: string | null;
   imageSize: [number, number] | null;
   /** Copied from a password manager: never shown in clear. */
   sensitive: boolean;
   sourceApp: string | null;
+  /** Kept at the head of the list until unpinned. */
+  pinned: boolean;
 }
 
-/** Files dragged over the notch window (Tauri drag and drop). */
 /** Files dragged over the notch (Rust keeps the dropped ones itself). */
 export type FileDragEvent = { type: "enter" | "leave" | "drop" };
 

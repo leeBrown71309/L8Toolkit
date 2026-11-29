@@ -1,4 +1,6 @@
-//! The Recents list itself, pure: newest first, no duplicates, bounded.
+//! The Recents list itself, pure: pinned items first (in the order they
+//! were pinned, never moved nor pushed out), then the others newest first,
+//! no duplicates, bounded.
 
 use serde::{Deserialize, Serialize};
 
@@ -58,6 +60,13 @@ pub struct RecentItem {
     pub source_app: Option<String>,
     /// Identifies the content, to move a repeated copy up instead of adding it twice.
     pub fingerprint: u64,
+    /// Kept at the head of the list, out of the limit, until unpinned.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub pinned: bool,
+}
+
+fn is_false(value: &bool) -> bool {
+    !*value
 }
 
 /// FNV-1a: stable across versions (unlike the std hasher), so fingerprints
@@ -75,8 +84,16 @@ pub struct RecentList {
 }
 
 impl RecentList {
-    pub fn new(items: Vec<RecentItem>) -> Self {
+    /// Pinned items go first whatever the saved order (a stable sort keeps
+    /// the order inside each group).
+    pub fn new(mut items: Vec<RecentItem>) -> Self {
+        items.sort_by_key(|item| !item.pinned);
         RecentList { items }
+    }
+
+    /// Where unpinned items start: right after the pinned ones.
+    fn pinned_count(&self) -> usize {
+        self.items.iter().take_while(|item| item.pinned).count()
     }
 
     pub fn items(&self) -> &[RecentItem] {
@@ -87,19 +104,26 @@ impl RecentList {
         self.items.iter().find(|item| item.id == id)
     }
 
-    /// Adds `item` on top. The same content already in the list is replaced
-    /// (it moves up). Returns what left the list, so its files can be deleted.
+    /// Adds `item` on top of the unpinned ones. The same content already in
+    /// the list is replaced (it moves up), unless it is pinned: the pinned
+    /// copy stays where it is and `item` is not added. Returns what left the
+    /// list (or never entered it), so its files can be deleted.
     pub fn push(&mut self, item: RecentItem, limit: usize) -> Vec<RecentItem> {
         let mut removed: Vec<RecentItem> = Vec::new();
         if let Some(index) = self.items.iter().position(|existing| existing.fingerprint == item.fingerprint) {
+            if self.items[index].pinned {
+                return vec![item];
+            }
             removed.push(self.items.remove(index));
         }
-        self.items.insert(0, item);
+        let top = self.pinned_count();
+        self.items.insert(top, item);
         removed.extend(self.trim(limit));
         removed
     }
 
-    /// Moves the item with this content to the top. False when absent.
+    /// Moves the item with this content to the top (a pinned one keeps its
+    /// place). False when absent.
     pub fn promote_fingerprint(&mut self, fingerprint: u64, now_ms: u64) -> bool {
         match self.items.iter().position(|item| item.fingerprint == fingerprint) {
             Some(index) => {
@@ -110,7 +134,7 @@ impl RecentList {
         }
     }
 
-    /// Moves an item to the top (copied again from Recents).
+    /// Moves an item to the top (copied again from Recents); a pinned one keeps its place.
     pub fn promote(&mut self, id: &str, now_ms: u64) -> bool {
         match self.items.iter().position(|item| item.id == id) {
             Some(index) => {
@@ -122,9 +146,29 @@ impl RecentList {
     }
 
     fn move_to_top(&mut self, index: usize, now_ms: u64) {
+        if self.items[index].pinned {
+            return;
+        }
         let mut item = self.items.remove(index);
         item.created_at_ms = now_ms;
-        self.items.insert(0, item);
+        let top = self.pinned_count();
+        self.items.insert(top, item);
+    }
+
+    /// Pins an item (after the pinned ones) or unpins it (on top of the
+    /// others). False when absent or already in that state.
+    pub fn set_pinned(&mut self, id: &str, pinned: bool) -> bool {
+        let Some(index) = self.items.iter().position(|item| item.id == id) else {
+            return false;
+        };
+        if self.items[index].pinned == pinned {
+            return false;
+        }
+        let mut item = self.items.remove(index);
+        item.pinned = pinned;
+        let place = self.pinned_count();
+        self.items.insert(place, item);
+        true
     }
 
     pub fn remove(&mut self, id: &str) -> Option<RecentItem> {
@@ -139,12 +183,13 @@ impl RecentList {
         removed
     }
 
-    /// Keeps the `limit` newest items.
+    /// Keeps every pinned item and the `limit` newest others.
     pub fn trim(&mut self, limit: usize) -> Vec<RecentItem> {
-        if self.items.len() <= limit {
+        let keep = self.pinned_count() + limit;
+        if self.items.len() <= keep {
             return Vec::new();
         }
-        self.items.split_off(limit)
+        self.items.split_off(keep)
     }
 }
 
@@ -165,6 +210,7 @@ mod tests {
             sensitive: false,
             source_app: None,
             fingerprint: fingerprint(RecentKind::Text, content.as_bytes()),
+            pinned: false,
         }
     }
 
@@ -200,6 +246,55 @@ mod tests {
         assert!(!list.promote("missing", 1));
         assert!(list.promote_fingerprint(fingerprint(RecentKind::Text, b"a"), 5));
         assert_eq!(ids(&list), ["1", "2"]);
+    }
+
+    #[test]
+    fn pinned_items_stay_first_in_pin_order_and_out_of_the_limit() {
+        let mut list = RecentList::default();
+        for (index, content) in ["a", "b", "c"].iter().enumerate() {
+            list.push(text(&index.to_string(), content), 10);
+        }
+        assert_eq!(ids(&list), ["2", "1", "0"]);
+        assert!(list.set_pinned("0", true));
+        assert!(list.set_pinned("1", true));
+        assert_eq!(ids(&list), ["0", "1", "2"], "pinned in the order they were pinned");
+
+        let removed = list.push(text("3", "d"), 1);
+        assert_eq!(ids(&list), ["0", "1", "3"], "new items go after the pins; the limit spares them");
+        assert_eq!(removed.len(), 1);
+    }
+
+    #[test]
+    fn pinned_items_never_move() {
+        let mut list = RecentList::new(vec![text("1", "a"), text("2", "b")]);
+        list.set_pinned("2", true);
+        assert!(list.promote("2", 50));
+        assert!(list.promote_fingerprint(fingerprint(RecentKind::Text, b"b"), 60));
+        assert_eq!(ids(&list), ["2", "1"]);
+        assert_eq!(list.items()[0].created_at_ms, 0, "a pinned item keeps its time");
+
+        let duplicate = list.push(text("3", "b"), 10);
+        assert_eq!(ids(&list), ["2", "1"], "copying a pinned content again does not add it");
+        assert_eq!(duplicate[0].id, "3", "the new copy is handed back so its files can go");
+    }
+
+    #[test]
+    fn unpinning_puts_the_item_on_top_of_the_others() {
+        let mut list = RecentList::new(vec![text("1", "a"), text("2", "b"), text("3", "c")]);
+        list.set_pinned("3", true);
+        list.set_pinned("1", true);
+        assert!(list.set_pinned("3", false));
+        assert_eq!(ids(&list), ["1", "3", "2"]);
+        assert!(!list.set_pinned("3", false), "already unpinned");
+        assert!(!list.set_pinned("missing", true));
+    }
+
+    #[test]
+    fn a_saved_list_is_put_back_in_order() {
+        let mut pinned = text("p", "p");
+        pinned.pinned = true;
+        let list = RecentList::new(vec![text("1", "a"), pinned, text("2", "b")]);
+        assert_eq!(ids(&list), ["p", "1", "2"]);
     }
 
     #[test]

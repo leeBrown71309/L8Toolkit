@@ -119,6 +119,7 @@ pub fn run() {
             commands::recents_drag,
             commands::recents_remove,
             commands::recents_clear,
+            commands::recents_pin,
             commands::settings_window_ready,
             commands::get_settings,
             commands::update_settings,

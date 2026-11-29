@@ -80,6 +80,7 @@ export interface Backend {
   recentsDrag(id: string): Promise<void>;
   recentsRemove(id: string): Promise<void>;
   recentsClear(): Promise<void>;
+  recentsPin(id: string, pinned: boolean): Promise<void>;
   /** Files dropped on the notch (the shelf). */
   /** Files dragged over this window. */
   getSettings(): Promise<SettingsSnapshot>;
@@ -120,6 +121,7 @@ const tauriBackend: Backend = {
   recentsDrag: (id) => invoke("recents_drag", { id }),
   recentsRemove: (id) => invoke("recents_remove", { id }),
   recentsClear: () => invoke("recents_clear"),
+  recentsPin: (id, pinned) => invoke("recents_pin", { id, pinned }),
   getSettings: () => invoke("get_settings"),
   updateSettings: (settings) => invoke("update_settings", { settings }),
   rebuildIndex: () => invoke("rebuild_index"),

@@ -216,6 +216,12 @@ pub fn recents_remove(app: AppHandle, id: String) {
     recents::remove(&app, &id);
 }
 
+/// Pins an item at the head of Recents, or unpins it.
+#[tauri::command]
+pub fn recents_pin(app: AppHandle, id: String, pinned: bool) {
+    recents::set_pinned(&app, &id, pinned);
+}
+
 #[tauri::command]
 pub fn recents_clear(app: AppHandle) {
     recents::clear(&app);

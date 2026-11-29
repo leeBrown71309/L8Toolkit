@@ -307,6 +307,7 @@ export function createPreviewBackend(): Backend {
     recentsDrag: async (id) => console.info("[preview] drag recent", id),
     recentsRemove: async (id) => recents.remove(id),
     recentsClear: async () => recents.clear(),
+    recentsPin: async (id, pinned) => recents.pin(id, pinned),
     getSettings: async () => snapshot,
     updateSettings: async (settings) => {
       snapshot = { ...snapshot, settings };

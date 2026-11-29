@@ -74,6 +74,8 @@ pub struct RecentView {
     pub sensitive: bool,
     /// The app that copied, readable ("Bitwarden").
     pub source_app: Option<String>,
+    /// Kept at the head of the list until unpinned.
+    pub pinned: bool,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -171,6 +173,7 @@ impl RecentsService {
             },
             image_size: item.image.as_ref().map(|image| [image.width, image.height]),
             sensitive: item.sensitive,
+            pinned: item.pinned,
             source_app: item.source_app.as_deref().map(readable_app_name),
         }
     }
@@ -375,6 +378,7 @@ fn on_clipboard(app: &AppHandle, change: ClipboardChange) {
         sensitive,
         source_app: change.source_app,
         fingerprint: print,
+        pinned: false,
     };
     let view = service.add(item, limit);
     publish(app);
@@ -413,6 +417,7 @@ pub fn add_files(app: &AppHandle, paths: Vec<String>) {
         sensitive: false,
         source_app: None,
         fingerprint: print,
+        pinned: false,
     };
     service.add(item, settings(app).limit as usize);
     publish(app);
@@ -498,9 +503,19 @@ pub fn remove(app: &AppHandle, id: &str) {
     publish(app);
 }
 
+/// Removes every item except the pinned ones (removing one of those is
+/// always a deliberate click on it).
 pub fn clear(app: &AppHandle) {
     let service = app.state::<RecentsService>();
-    service.update(|list| list.remove_where(|_| true));
+    service.update(|list| list.remove_where(|item| !item.pinned));
+    publish(app);
+}
+
+/// Pins or unpins an item. Unpinning can push the oldest unpinned item out.
+pub fn set_pinned(app: &AppHandle, id: &str, pinned: bool) {
+    let limit = settings(app).limit as usize;
+    let service = app.state::<RecentsService>();
+    service.update(|list| if list.set_pinned(id, pinned) { list.trim(limit) } else { Vec::new() });
     publish(app);
 }
 
