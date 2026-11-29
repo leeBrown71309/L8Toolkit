@@ -84,7 +84,7 @@ export function WidgetHeader({ tabs, active, musicPlaying, timerRunning, onSelec
               data-active={isActive}
               data-running={tab === "timer" && timerRunning}
               aria-current={isActive ? "page" : undefined}
-              title={t("widget.switchHint", { widget: label, number: String(tabNumber(tab)) })}
+              title={t("widget.switchHint", { widget: label, number: String(tabNumber(tab, tabs)) })}
               onClick={() => onSelect(tab)}
             >
               {showEqualizer ? <Equalizer playing className="widget-tab__equalizer" /> : <Glyph size={13} weight="bold" />}

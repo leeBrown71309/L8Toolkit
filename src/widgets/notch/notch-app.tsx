@@ -317,7 +317,7 @@ export function NotchApp() {
   }, [close]);
 
   // Widget switching from anywhere in the panel: Alt+Left / Alt+Right cycle
-  // through the tools, Alt+1 to Alt+4 jump to one. Captured before the
+  // through the tools, Alt+1, Alt+2... jump to the tabs in their order. Captured before the
   // widgets so neither the search field nor the music keys swallow it.
   useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {
@@ -326,7 +326,7 @@ export function NotchApp() {
       // Ctrl+Alt is AltGr on European keyboards: it types characters.
       const altOnly = event.altKey && !event.ctrlKey && !event.metaKey;
       const cycle = altOnly && (event.key === "ArrowLeft" || event.key === "ArrowRight");
-      const direct = altOnly && !event.shiftKey ? tabForKeyCode(event.code) : undefined;
+      const direct = altOnly && !event.shiftKey ? tabForKeyCode(event.code, available) : undefined;
       let next: WidgetTab | undefined;
       if (cycle && available.length > 1) {
         const index = available.indexOf(tabRef.current);
