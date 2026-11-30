@@ -1,0 +1,816 @@
+/*
+ * The status area: one silhouette that morphs between a pill, a pill with a
+ * tongue under one item, and a panel. Its geometry lives in registered
+ * custom properties (see status-geometry.ts) so the browser interpolates
+ * them; every layer derives its clip from the same values, which keeps the
+ * pill, tongue, fillets and shoulders in sync. The window never resizes.
+ *
+ * Like the idle notch, the pill and its tongue are black whatever the theme.
+ * The panel cross-fades into the notch's material.
+ */
+@property --pill-l { syntax: "<length>"; inherits: true; initial-value: 240px; }
+@property --pill-w { syntax: "<length>"; inherits: true; initial-value: 200px; }
+@property --pill-r { syntax: "<length>"; inherits: true; initial-value: 12px; }
+@property --tongue-l { syntax: "<length>"; inherits: true; initial-value: 380px; }
+@property --tongue-w { syntax: "<length>"; inherits: true; initial-value: 28px; }
+@property --tongue-h { syntax: "<length>"; inherits: true; initial-value: 0px; }
+@property --tongue-r { syntax: "<length>"; inherits: true; initial-value: 12px; }
+@property --fillet { syntax: "<length>"; inherits: true; initial-value: 0px; }
+
+.status-stage {
+  --shoulder: 8px;
+  --status-ink: #f3f2ef;
+  --status-ink-dim: rgb(243 242 239 / 0.6);
+  --status-hover: rgb(255 255 255 / 0.1);
+  --status-current: rgb(255 255 255 / 0.15);
+
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+  font-family: var(--font-sans);
+  color: var(--status-ink);
+  user-select: none;
+  -webkit-user-select: none;
+
+  /* Folding is quick and plain: the user is done, get out of the way. */
+  --morph: 170ms var(--ease-out);
+  transition:
+    --pill-l var(--morph),
+    --pill-w var(--morph),
+    --pill-r var(--morph),
+    --tongue-l var(--morph),
+    --tongue-w var(--morph),
+    --tongue-h var(--morph),
+    --tongue-r var(--morph),
+    --fillet var(--morph);
+}
+
+/* The tongue drops under an item, then glides from item to item. One curve
+   for every horizontal value keeps the tongue inside the pill's edge. */
+.status-stage[data-mode="hover"] {
+  --morph: 240ms var(--ease-out);
+  transition:
+    --pill-l var(--morph),
+    --pill-w var(--morph),
+    --pill-r var(--morph),
+    --tongue-l var(--morph),
+    --tongue-w var(--morph),
+    --tongue-h 220ms var(--ease-out),
+    --tongue-r var(--morph),
+    --fillet var(--morph);
+}
+
+/* The panel pours down from the pill, like the notch opening. No overshoot:
+   the fillets must meet the panel's edge exactly. */
+.status-stage[data-mode="panel"] {
+  --morph: 340ms var(--ease-drawer);
+  --status-ink: var(--text-1);
+  --status-ink-dim: var(--text-3);
+  --status-hover: var(--fill-3);
+  --status-current: var(--fill-4);
+}
+
+/* ---------- Shape ---------- */
+
+.status-shape {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.status-layer {
+  position: absolute;
+  inset: 0;
+  background: var(--bezel-black);
+  transition: opacity 160ms var(--ease-out);
+}
+
+.status-layer--pill {
+  clip-path: inset(
+    0 calc(100% - var(--pill-l) - var(--pill-w)) calc(100% - var(--pill-h)) var(--pill-l)
+    round 0 0 var(--pill-r) var(--pill-r)
+  );
+}
+
+/* Starts half a pixel inside the pill so no seam shows between them. */
+.status-layer--tongue {
+  clip-path: inset(
+    calc(var(--pill-h) - 0.5px) calc(100% - var(--tongue-l) - var(--tongue-w))
+    calc(100% - var(--pill-h) - var(--tongue-h)) var(--tongue-l)
+    round 0 0 var(--tongue-r) var(--tongue-r)
+  );
+}
+
+/* The panel's material: one clip for the whole open shape. */
+.status-layer--surface {
+  background: none;
+  opacity: 0;
+  overflow: hidden;
+  clip-path: inset(
+    0 calc(100% - var(--pill-l) - var(--pill-w)) calc(100% - var(--pill-h) - var(--tongue-h)) var(--pill-l)
+    round 0 0 var(--tongue-r) var(--tongue-r)
+  );
+}
+
+.status-surface {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(to bottom, var(--notch-surface-top), var(--notch-surface) 120px);
+}
+
+.status-surface::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  opacity: var(--grain-opacity);
+  mix-blend-mode: screen;
+}
+
+.status-backdrop {
+  position: absolute;
+  background-repeat: no-repeat;
+  background-size: cover;
+  background-position: center;
+  filter: blur(var(--backdrop-blur, 40px)) saturate(var(--backdrop-saturation, 1.4));
+  transform: scale(1.06);
+}
+
+/* Opening cross-fades the black into the material; closing fades it back
+   first, so the shape never shows through. */
+.status-stage[data-mode="panel"] .status-layer--surface {
+  opacity: 1;
+  transition: opacity 200ms var(--ease-out);
+}
+
+.status-stage[data-mode="panel"] .status-layer:not(.status-layer--surface),
+.status-stage[data-mode="panel"] .status-fillet {
+  opacity: 0;
+  transition: opacity 160ms var(--ease-out) 120ms;
+}
+
+/* Concave fillets joining the pill to the top edge of the screen. */
+.status-shoulder {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: var(--shoulder);
+  height: var(--shoulder);
+  color: var(--bezel-black);
+  transition: color 160ms var(--ease-out);
+}
+
+.status-stage[data-mode="panel"] .status-shoulder {
+  color: var(--notch-surface-top);
+  transition: color 260ms var(--ease-out) 40ms;
+}
+
+.status-shoulder--left {
+  transform: translateX(calc(var(--pill-l) - var(--shoulder) + 0.5px));
+  background: radial-gradient(circle at 0 100%, transparent calc(var(--shoulder) - 0.75px), currentColor var(--shoulder));
+}
+
+.status-shoulder--right {
+  transform: translateX(calc(var(--pill-l) + var(--pill-w) - 0.5px));
+  background: radial-gradient(circle at 100% 100%, transparent calc(var(--shoulder) - 0.75px), currentColor var(--shoulder));
+}
+
+/* Concave fillets joining the tongue to the pill's bottom edge. */
+.status-fillet {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: var(--fillet);
+  height: var(--fillet);
+  transition: opacity 160ms var(--ease-out);
+}
+
+.status-fillet--left {
+  transform: translate(calc(var(--tongue-l) - var(--fillet) + 0.5px), var(--pill-h));
+  background: radial-gradient(circle at 0 100%, transparent calc(var(--fillet) - 0.75px), var(--bezel-black) var(--fillet));
+}
+
+.status-fillet--right {
+  transform: translate(calc(var(--tongue-l) + var(--tongue-w) - 0.5px), var(--pill-h));
+  background: radial-gradient(circle at 100% 100%, transparent calc(var(--fillet) - 0.75px), var(--bezel-black) var(--fillet));
+}
+
+.status-shadow {
+  position: absolute;
+  top: 0;
+  left: var(--pill-l);
+  width: var(--pill-w);
+  height: calc(var(--pill-h) + var(--tongue-h));
+  border-radius: 0 0 var(--tongue-r) var(--tongue-r);
+  box-shadow:
+    0 24px 50px -18px var(--drop-shadow),
+    0 8px 20px -8px var(--drop-shadow);
+  opacity: 0;
+  transition: opacity 140ms var(--ease-out);
+}
+
+.status-stage[data-mode="panel"] .status-shadow {
+  opacity: 1;
+  transition-duration: 260ms;
+}
+
+/* ---------- Pill ---------- */
+
+.status-row {
+  position: absolute;
+  top: 0;
+  right: 12px;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  height: var(--pill-h);
+  padding: 0 9px;
+}
+
+.status-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 22px;
+  padding: 0 7px;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--status-ink);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 550;
+  letter-spacing: 0.01em;
+  cursor: default;
+  transition:
+    background-color 140ms var(--ease-out),
+    color 200ms var(--ease-out),
+    transform 140ms var(--ease-out);
+}
+
+.status-item:hover {
+  background: var(--status-hover);
+}
+
+.status-item[data-current] {
+  background: var(--status-current);
+}
+
+.status-item:active {
+  transform: scale(0.95);
+}
+
+.status-item:focus-visible {
+  outline: 1.5px solid var(--accent);
+  outline-offset: 1px;
+}
+
+.status-item__text {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.status-item__text--clock {
+  display: inline-flex;
+  gap: 6px;
+}
+
+.status-item__date {
+  color: var(--status-ink-dim);
+}
+
+/* While the panel is open, the top bar names it. */
+.status-title {
+  position: absolute;
+  top: 0;
+  left: 0;
+  height: var(--pill-h);
+  line-height: var(--pill-h);
+  padding-left: 16px;
+  transform: translateX(var(--pill-l));
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--text-1);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 120ms var(--ease-out);
+}
+
+.status-stage[data-mode="panel"] .status-title {
+  opacity: 1;
+  transition: opacity 220ms var(--ease-out) 120ms;
+}
+
+/* ---------- Tongue ---------- */
+
+/* Its natural size is measured (it sets the tongue's); it rides the
+   tongue's centre with a transform, so it never re-lays out while gliding. */
+.status-summary {
+  position: absolute;
+  top: var(--pill-h);
+  left: 0;
+  width: max-content;
+  max-width: 400px;
+  padding: 5px 14px 9px;
+  transform: translateX(calc(var(--tongue-l) + var(--tongue-w) / 2)) translateX(-50%);
+  font-size: 12px;
+  color: var(--status-ink);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 90ms var(--ease-out);
+}
+
+.status-stage[data-mode="hover"] .status-summary {
+  opacity: 1;
+  pointer-events: auto;
+  transition: opacity 160ms var(--ease-out) 60ms;
+}
+
+/* A new item's line blurs in over the old one's place: one object changing,
+   not two swapping. */
+.status-summary__content {
+  transition:
+    opacity 160ms var(--ease-out),
+    filter 160ms var(--ease-out);
+
+  @starting-style {
+    opacity: 0;
+    filter: blur(3px);
+  }
+}
+
+.status-summary__line {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  white-space: nowrap;
+  color: var(--status-ink-dim);
+}
+
+.status-summary__line strong {
+  color: var(--status-ink);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.status-summary__line--capitalized::first-letter {
+  text-transform: uppercase;
+}
+
+.status-summary__line--capitalized {
+  display: inline-block;
+  color: var(--status-ink);
+}
+
+.status-summary__dot {
+  width: 3px;
+  height: 3px;
+  border-radius: 50%;
+  background: currentColor;
+  opacity: 0.7;
+}
+
+/* ---------- Panel ---------- */
+
+/* A window-sized layer cut by the open shape's own clip: the content is
+   revealed by the shape as it pours down, never drawn outside it. */
+.status-panel {
+  position: absolute;
+  inset: 0;
+  clip-path: inset(
+    0 calc(100% - var(--pill-l) - var(--pill-w)) calc(100% - var(--pill-h) - var(--tongue-h)) var(--pill-l)
+    round 0 0 var(--tongue-r) var(--tongue-r)
+  );
+  pointer-events: none;
+  color: var(--text-1);
+  opacity: 0;
+  visibility: hidden;
+  transition:
+    opacity 110ms var(--ease-out),
+    visibility 0s linear 110ms;
+}
+
+.status-stage[data-mode="panel"] .status-panel {
+  opacity: 1;
+  visibility: visible;
+  transition:
+    opacity 220ms var(--ease-out) 90ms,
+    visibility 0s;
+}
+
+/* Anchored where the panel's right edge ends up (it grows leftward). */
+.status-panel__frame {
+  position: absolute;
+  top: var(--pill-h);
+  right: 12px;
+  pointer-events: auto;
+}
+
+.status-panel__content {
+  transition:
+    opacity 200ms var(--ease-out),
+    transform 260ms var(--ease-out);
+
+  @starting-style {
+    opacity: 0;
+    transform: translateY(-6px);
+  }
+}
+
+.status-panel__body {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 10px 16px 14px;
+  max-height: 560px;
+  overflow-y: auto;
+  scrollbar-width: thin;
+}
+
+.status-section {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.status-section__title {
+  margin: 0;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--text-3);
+}
+
+.status-note {
+  margin: 0;
+  padding: 7px 10px;
+  border-radius: var(--radius-row);
+  background: var(--fill-2);
+  font-size: 12px;
+  color: var(--text-2);
+}
+
+.status-meter {
+  height: 6px;
+  border-radius: 3px;
+  background: var(--fill-4);
+  overflow: hidden;
+}
+
+.status-meter__fill {
+  display: block;
+  height: 100%;
+  background: var(--text-1);
+  transform-origin: left center;
+  transition: transform 500ms var(--ease-out);
+}
+
+.status-meter[data-tone="charging"] .status-meter__fill { background: #34c77b; }
+.status-meter[data-tone="low"] .status-meter__fill { background: #ef5a4c; }
+.status-meter[data-tone="saver"] .status-meter__fill { background: #e9b949; }
+
+.status-segmented {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(var(--count), 1fr);
+  padding: 3px;
+  border-radius: 10px;
+  background: var(--fill-2);
+}
+
+.status-segmented__thumb {
+  position: absolute;
+  top: 3px;
+  bottom: 3px;
+  left: 3px;
+  width: calc((100% - 6px) / var(--count));
+  border-radius: 7px;
+  background: var(--ink-4);
+  box-shadow: 0 1px 2px var(--keycap-shade), inset 0 1px 0 var(--highlight);
+  transform: translateX(calc(var(--index) * 100%));
+  transition: transform 260ms var(--ease-out);
+}
+
+.status-segmented__option {
+  position: relative;
+  height: 28px;
+  padding: 0 6px;
+  border: 0;
+  background: none;
+  color: var(--text-2);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 550;
+  white-space: nowrap;
+  cursor: default;
+  transition: color 160ms var(--ease-out), transform 140ms var(--ease-out);
+}
+
+.status-segmented__option[aria-checked="true"] {
+  color: var(--text-1);
+}
+
+.status-segmented__option:active {
+  transform: scale(0.97);
+}
+
+.status-link {
+  display: inline-flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  height: 32px;
+  /* The text lines up with the panel's content; the hover fill spills past it. */
+  margin: 0 -10px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: var(--radius-row);
+  background: none;
+  color: var(--text-2);
+  font: inherit;
+  font-size: 12px;
+  cursor: default;
+  transition: background-color 140ms var(--ease-out), color 140ms var(--ease-out);
+}
+
+.status-link:hover {
+  background: var(--fill-2);
+  color: var(--text-1);
+}
+
+.status-icon-button {
+  display: inline-grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  color: var(--text-2);
+  cursor: default;
+  transition: background-color 140ms var(--ease-out), transform 140ms var(--ease-out);
+}
+
+.status-icon-button:hover {
+  background: var(--fill-3);
+  color: var(--text-1);
+}
+
+.status-icon-button:active {
+  transform: scale(0.94);
+}
+
+/* ---------- Battery ---------- */
+
+.battery-glyph {
+  --battery-w: 21px;
+  --battery-h: 10px;
+  display: inline-flex;
+  align-items: center;
+  gap: 1px;
+}
+
+.battery-glyph[data-size="large"] {
+  --battery-w: 44px;
+  --battery-h: 21px;
+}
+
+.battery-glyph__body {
+  position: relative;
+  width: var(--battery-w);
+  height: var(--battery-h);
+  padding: 1.5px;
+  border: 1px solid currentColor;
+  border-radius: calc(var(--battery-h) * 0.3);
+  opacity: 0.95;
+}
+
+.battery-glyph[data-size="large"] .battery-glyph__body {
+  padding: 2.5px;
+  border-width: 1.5px;
+}
+
+.battery-glyph__fill {
+  display: block;
+  height: 100%;
+  border-radius: calc(var(--battery-h) * 0.16);
+  background: currentColor;
+  transform-origin: left center;
+  transition: transform 500ms var(--ease-out), background-color 300ms var(--ease-out);
+}
+
+.battery-glyph[data-tone="charging"] .battery-glyph__fill { background: #34c77b; }
+.battery-glyph[data-tone="low"] .battery-glyph__fill { background: #ef5a4c; }
+.battery-glyph[data-tone="saver"] .battery-glyph__fill { background: #e9b949; }
+
+.battery-glyph__bolt {
+  position: absolute;
+  inset: 0;
+  margin: auto;
+  width: 70%;
+  height: 120%;
+  color: var(--status-ink);
+  filter: drop-shadow(0 0 1px rgb(0 0 0 / 0.6));
+}
+
+.battery-glyph__nub {
+  width: calc(var(--battery-h) * 0.16);
+  height: calc(var(--battery-h) * 0.4);
+  border-radius: 0 1px 1px 0;
+  background: currentColor;
+  opacity: 0.7;
+}
+
+.battery-hero {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding-top: 4px;
+}
+
+.battery-hero__text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.battery-hero__value {
+  font-size: 26px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.1;
+}
+
+.battery-hero__caption {
+  font-size: 12.5px;
+  color: var(--text-2);
+}
+
+/* ---------- Clock ---------- */
+
+.clock-hero {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: baseline;
+  row-gap: 2px;
+  padding-top: 4px;
+}
+
+.clock-hero__time {
+  font-size: 30px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.1;
+}
+
+.clock-hero__date {
+  grid-column: 1 / -1;
+  font-size: 12.5px;
+  color: var(--text-2);
+}
+
+.clock-hero__date::first-letter {
+  text-transform: uppercase;
+}
+
+.clock-hero__week {
+  grid-row: 1;
+  grid-column: 2;
+  font-size: 11.5px;
+  color: var(--text-3);
+}
+
+.calendar {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  overflow: hidden;
+}
+
+.calendar__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.calendar__month {
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.calendar__month::first-letter {
+  text-transform: uppercase;
+}
+
+.calendar__nav {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.calendar__today {
+  height: 24px;
+  margin-right: 4px;
+  padding: 0 9px;
+  border: 0;
+  border-radius: 12px;
+  background: var(--accent-soft);
+  color: var(--accent-strong);
+  font: inherit;
+  font-size: 11.5px;
+  font-weight: 600;
+  cursor: default;
+  transition: transform 140ms var(--ease-out);
+
+  @starting-style {
+    opacity: 0;
+    transform: scale(0.9);
+  }
+}
+
+.calendar__today:active {
+  transform: scale(0.96);
+}
+
+.calendar__weekdays,
+.calendar__week {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+}
+
+.calendar__weekdays span {
+  display: grid;
+  place-items: center;
+  height: 22px;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--text-3);
+  text-transform: uppercase;
+}
+
+.calendar__grid {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  transition:
+    opacity 200ms var(--ease-out),
+    transform 260ms var(--ease-out);
+
+  @starting-style {
+    opacity: 0;
+  }
+}
+
+.calendar__grid[data-direction="forward"] {
+  @starting-style {
+    transform: translateX(14px);
+  }
+}
+
+.calendar__grid[data-direction="back"] {
+  @starting-style {
+    transform: translateX(-14px);
+  }
+}
+
+.calendar__day {
+  display: grid;
+  place-items: center;
+  height: 32px;
+  border-radius: 9px;
+  font-size: 12.5px;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-1);
+}
+
+.calendar__day[data-outside] {
+  color: var(--text-4);
+}
+
+.calendar__day[data-today] {
+  background: var(--accent);
+  color: var(--accent-ink);
+  font-weight: 650;
+}
+
+/* ---------- Motion preferences ---------- */
+
+@media (prefers-reduced-motion: reduce) {
+  .status-stage,
+  .status-stage[data-mode] {
+    transition: none;
+  }
+
+  .status-panel__content,
+  .calendar__grid,
+  .status-segmented__thumb {
+    transition: opacity 160ms var(--ease-out);
+
+    @starting-style {
+      transform: none;
+    }
+  }
+}

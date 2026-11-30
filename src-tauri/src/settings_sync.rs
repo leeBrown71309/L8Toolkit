@@ -17,6 +17,7 @@ use crate::quick_accent::QuickAccentService;
 use crate::recents;
 use crate::settings::{AppSettings, SettingsStore};
 use crate::status::{self, AppStatus};
+use crate::status_area;
 use crate::timer;
 use crate::tray;
 
@@ -66,6 +67,7 @@ pub fn apply(app: &AppHandle, requested: AppSettings) -> Result<SettingsSnapshot
     next.recents = next.recents.sanitized();
     next.displays = next.displays.sanitized();
     next.dock = next.dock.sanitized();
+    next.status_area = next.status_area.sanitized();
 
     apply_spotlight_shortcut(app, &previous, &mut next);
 
@@ -106,6 +108,9 @@ pub fn apply(app: &AppHandle, requested: AppSettings) -> Result<SettingsSnapshot
     notch::sync_idle_visibility(app);
     if next.dock != previous.dock {
         dock::settings_changed(app, &previous.dock);
+    }
+    if next.status_area != previous.status_area {
+        status_area::settings_changed(app, &previous.status_area);
     }
 
     let index_changed = next.spotlight.index_files != previous.spotlight.index_files

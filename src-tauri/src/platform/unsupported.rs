@@ -347,6 +347,14 @@ pub fn battery_status() -> Option<crate::platform::BatteryStatus> {
     None
 }
 
+pub fn power_status() -> Option<crate::platform::PowerStatus> {
+    None
+}
+
+pub fn set_power_mode(_mode: crate::platform::PowerMode) -> Result<(), String> {
+    Err(UNSUPPORTED.to_string())
+}
+
 pub fn memory_load() -> Option<u8> {
     None
 }

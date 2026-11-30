@@ -15,6 +15,7 @@ mod keyboard;
 mod locale;
 mod loopback;
 mod media;
+mod power;
 mod process;
 mod screen;
 mod shell;
@@ -50,6 +51,7 @@ pub use keyboard::{caps_lock_on, install_keyboard_hook, pressed_modifiers, type_
 pub use locale::system_primary_language;
 pub use loopback::LoopbackCapture;
 pub use media::MediaSessions;
+pub use power::{power_status, set_power_mode};
 pub use screen::{capture_screen_rgba, desktop_wallpaper_path};
 pub use shell::{lock_workstation, reveal_in_file_manager, shell_open};
 pub use system_colors::{system_accent_color, system_prefers_light};

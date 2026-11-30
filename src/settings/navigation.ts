@@ -9,6 +9,7 @@ import {
   Sparkle,
   TextAa,
   Timer,
+  WifiHigh,
 } from "@phosphor-icons/react";
 import type { ComponentType } from "react";
 
@@ -26,6 +27,7 @@ export type SectionKey =
   | "recents"
   | "displays"
   | "quickAccent"
+  | "statusArea"
   | "dock"
   | "updates";
 
@@ -61,6 +63,7 @@ export const NAVIGATION_GROUPS: NavigationGroup[] = [
       { key: "recents", labelKey: "nav.recents", icon: ClockCounterClockwise },
       { key: "displays", labelKey: "nav.displays", icon: Monitor },
       { key: "quickAccent", labelKey: "nav.quickAccent", icon: TextAa },
+      { key: "statusArea", labelKey: "nav.statusArea", icon: WifiHigh },
     ],
   },
   {

@@ -1,6 +1,7 @@
 import { createPreviewDisplays } from "./preview-displays";
 import { createPreviewDock } from "./preview-dock";
 import { createPreviewRecents } from "./preview-recents";
+import { createPreviewStatusArea } from "./preview-status-area";
 import { createPreviewTimer } from "./preview-timer";
 import type { Backend, Unlisten } from "./backend";
 import type {
@@ -112,6 +113,7 @@ const DEFAULT_SETTINGS: AppSettings = {
     wheelVolume: true,
     animation: { magnification: "medium", wave: true, speed: "normal", bounce: true, hideDelayMs: 500 },
   },
+  statusArea: { enabled: true, items: ["tray", "network", "sound", "battery", "clock"], batteryPercent: true, clockDate: false },
   displays: {
     enabled: true,
     linkBrightness: false,
@@ -270,9 +272,10 @@ export function createPreviewBackend(): Backend {
   const recents = createPreviewRecents(emit);
   const displays = createPreviewDisplays(emit);
   const dock = createPreviewDock(emit);
+  const status = createPreviewStatusArea(emit);
   let eveningActive = false;
 
-  (window as unknown as { l8Preview: unknown }).l8Preview = { emit, setMedia, previewTrack, setRemoteAudio, setUpdateState, timer, recents, displays, dock };
+  (window as unknown as { l8Preview: unknown }).l8Preview = { emit, setMedia, previewTrack, setRemoteAudio, setUpdateState, timer, recents, displays, dock, status };
 
   return {
     search: async (query) => previewSearch(query),
@@ -347,6 +350,11 @@ export function createPreviewBackend(): Backend {
     dockTaskView: async () => console.info("[preview] Task View"),
     dockVolume: async (steps) => console.info("[preview] volume", steps),
     dockSetWidth: async () => undefined,
+    statusAreaState: () => status.snapshot(),
+    statusAreaReady: async () => undefined,
+    statusAreaLayout: async () => undefined,
+    statusAreaSetPowerMode: (mode) => status.setPowerMode(mode),
+    statusAreaOpenSystemPage: async (page) => console.info("[preview] Windows settings", page),
     recentsList: async () => recents.list(),
     displaysList: async () => displays.list(),
     displaysRefresh: async () => displays.refresh(),

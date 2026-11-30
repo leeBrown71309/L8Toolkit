@@ -11,16 +11,20 @@ import type {
   DisplayView,
   DockMenuAction,
   DockSnapshot,
+  DrawnRect,
   ExecuteAction,
   NotchSnapshot,
   NowPlaying,
   PlaybackRequest,
+  PowerMode,
   PreviewSlot,
   RecentView,
   SearchResult,
   SearchSection,
   SettingsSnapshot,
   StartAction,
+  StatusAreaSnapshot,
+  SystemPage,
   TimerRequest,
   TimerSnapshot,
   UpdateState,
@@ -57,6 +61,12 @@ export const BACKEND_EVENTS = {
   dockPopoverContent: "dock-popover:content",
   /** The popover window is on screen (its generation). */
   dockPopoverShown: "dock-popover:shown",
+  /** The power state changed (PowerStatus | null). */
+  statusPower: "status-area:power",
+  /** The pointer came onto the status pill ([x, y] in CSS px) or left it (null). */
+  statusHover: "status-area:hover",
+  /** A press elsewhere: the status panel folds back. */
+  statusDismiss: "status-area:dismiss",
 } as const;
 
 export type Unlisten = () => void;
@@ -123,6 +133,13 @@ export interface Backend {
   dockVolume(steps: number): Promise<void>;
   /** The width of the dock's bar, in CSS pixels (Rust adds the room around it). */
   dockSetWidth(width: number): Promise<void>;
+  statusAreaState(): Promise<StatusAreaSnapshot>;
+  /** The status area's page has drawn itself: Rust can show its window. */
+  statusAreaReady(): Promise<void>;
+  /** What the status area draws (the pointer is "on" it only there) and whether its panel is open. */
+  statusAreaLayout(rects: DrawnRect[], panelOpen: boolean): Promise<void>;
+  statusAreaSetPowerMode(mode: PowerMode): Promise<void>;
+  statusAreaOpenSystemPage(page: SystemPage): Promise<void>;
   /** Files are dragged onto the idle notch: open it to receive them. */
   recentsList(): Promise<RecentView[]>;
   displaysList(): Promise<DisplayView[]>;
@@ -199,6 +216,11 @@ const tauriBackend: Backend = {
   dockTaskView: () => invoke("dock_task_view"),
   dockVolume: (steps) => invoke("dock_volume", { steps }),
   dockSetWidth: (width) => invoke("dock_set_width", { width }),
+  statusAreaState: () => invoke("status_area_state"),
+  statusAreaReady: () => invoke("status_area_ready"),
+  statusAreaLayout: (rects, panelOpen) => invoke("status_area_layout", { rects, panelOpen }),
+  statusAreaSetPowerMode: (mode) => invoke("status_area_set_power_mode", { mode }),
+  statusAreaOpenSystemPage: (page) => invoke("status_area_open_system_page", { page }),
   recentsList: () => invoke("recents_list"),
   displaysList: () => invoke("displays_list"),
   displaysRefresh: () => invoke("displays_refresh"),

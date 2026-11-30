@@ -155,6 +155,38 @@ pub struct BatteryStatus {
     pub charging: bool,
 }
 
+/// A battery's charge, as the status area shows it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct BatteryDetails {
+    pub percent: u8,
+    pub charging: bool,
+    /// Windows' estimate of the time left on battery; None on mains or while
+    /// it is still measuring.
+    pub seconds_left: Option<u32>,
+}
+
+/// Windows' power mode (its three-step slider).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum PowerMode {
+    Efficiency,
+    Balanced,
+    Performance,
+}
+
+/// Everything the status area shows about power.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PowerStatus {
+    /// None on a PC without a battery.
+    pub battery: Option<BatteryDetails>,
+    pub on_mains: bool,
+    pub saver_on: bool,
+    /// None where Windows has no power modes.
+    pub mode: Option<PowerMode>,
+}
+
 /// Windows' virtual desktops: their names (None: Windows' default
 /// "Desktop N") in order, and which one is shown.
 #[derive(Debug, Clone, PartialEq, Eq)]

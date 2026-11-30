@@ -20,6 +20,7 @@ use crate::search::{SearchResult, SearchSection, SearchService};
 use crate::settings::{AppSettings, SettingsStore};
 use crate::settings_sync::{self, SettingsSnapshot};
 use crate::settings_window;
+use crate::status_area::{self, DrawnRect, StatusAreaSnapshot, SystemPage};
 use crate::timer::{self, TimerRequest, TimerService, TimerSnapshot};
 use crate::updates::{self, UpdateService, UpdateState};
 use crate::usage::UsageStore;
@@ -315,6 +316,35 @@ pub fn dock_ready(app: AppHandle) {
 #[tauri::command]
 pub fn dock_set_width(app: AppHandle, width: f64) {
     dock::set_width(&app, width);
+}
+
+/// What the status area shows when its page loads (then events keep it current).
+#[tauri::command]
+pub fn status_area_state(app: AppHandle) -> StatusAreaSnapshot {
+    status_area::snapshot(&app)
+}
+
+/// The status area's page has drawn itself: its window can be shown.
+#[tauri::command]
+pub fn status_area_ready(app: AppHandle) {
+    status_area::page_ready(&app);
+}
+
+/// What the status area draws (CSS px rectangles) and whether its panel is open.
+#[tauri::command]
+pub fn status_area_layout(app: AppHandle, rects: Vec<DrawnRect>, panel_open: bool) {
+    status_area::set_layout(&app, rects, panel_open);
+}
+
+#[tauri::command]
+pub fn status_area_set_power_mode(app: AppHandle, mode: platform::PowerMode) -> Result<(), String> {
+    status_area::set_power_mode(&app, mode)
+}
+
+/// A link from a panel to the matching page of Windows' Settings.
+#[tauri::command]
+pub fn status_area_open_system_page(page: SystemPage) -> Result<(), String> {
+    status_area::open_system_page(page)
 }
 
 #[tauri::command]

@@ -219,6 +219,50 @@ impl DockSettings {
     }
 }
 
+/// An item of the status area, the pill in the top-right corner.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum StatusItem {
+    /// The icons other apps keep in the notification area.
+    Tray,
+    Network,
+    Sound,
+    Battery,
+    Clock,
+}
+
+impl StatusItem {
+    pub const ALL: [StatusItem; 5] =
+        [StatusItem::Tray, StatusItem::Network, StatusItem::Sound, StatusItem::Battery, StatusItem::Clock];
+}
+
+/// The status area: the taskbar's system items in a pill at the top right.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct StatusAreaSettings {
+    pub enabled: bool,
+    /// The items shown, left to right.
+    pub items: Vec<StatusItem>,
+    /// The charge in numbers beside the battery icon.
+    pub battery_percent: bool,
+    /// The date beside the time.
+    pub clock_date: bool,
+}
+
+impl Default for StatusAreaSettings {
+    fn default() -> Self {
+        Self { enabled: false, items: StatusItem::ALL.to_vec(), battery_percent: true, clock_date: false }
+    }
+}
+
+impl StatusAreaSettings {
+    pub fn sanitized(mut self) -> Self {
+        let mut seen = std::collections::HashSet::new();
+        self.items.retain(|item| seen.insert(*item));
+        self
+    }
+}
+
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
 pub struct MusicSettings {
@@ -317,6 +361,7 @@ pub struct AppSettings {
     pub recents: RecentsSettings,
     pub displays: DisplaysSettings,
     pub dock: DockSettings,
+    pub status_area: StatusAreaSettings,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -509,6 +554,7 @@ impl Default for AppSettings {
             recents: RecentsSettings::default(),
             displays: DisplaysSettings::default(),
             dock: DockSettings::default(),
+            status_area: StatusAreaSettings::default(),
         }
     }
 }
@@ -667,6 +713,20 @@ mod tests {
         assert_eq!(parsed.appearance.theme, ThemeMode::Dark);
         assert_eq!(parsed.appearance.material, Material::Solid);
         assert_eq!(parsed.appearance.accent, AccentColor::Ember);
+    }
+
+    #[test]
+    fn status_area_starts_off_with_every_item_and_drops_duplicates() {
+        let parsed: AppSettings = serde_json::from_str("{}").unwrap();
+        assert!(!parsed.status_area.enabled, "an update must not put a pill on the screen by itself");
+        assert_eq!(parsed.status_area.items, StatusItem::ALL.to_vec());
+        let status = StatusAreaSettings {
+            items: vec![StatusItem::Clock, StatusItem::Sound, StatusItem::Clock],
+            ..StatusAreaSettings::default()
+        };
+        assert_eq!(status.sanitized().items, vec![StatusItem::Clock, StatusItem::Sound]);
+        let json = serde_json::to_string(&StatusItem::Tray).unwrap();
+        assert_eq!(json, "\"tray\"");
     }
 
     #[test]

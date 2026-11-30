@@ -9,6 +9,7 @@ import { useBackendEvent } from "../shared/use-backend-event";
 import { SettingsNav } from "./components/settings-nav";
 import { isSectionKey, type SectionKey } from "./navigation";
 import { DockAnimationsSection } from "./sections/dock-animations-section";
+import { StatusAreaSection } from "./sections/status-area-section";
 import { DockAppearanceSection } from "./sections/dock-appearance-section";
 import { DockSection } from "./sections/dock-section";
 import { NotchAppearanceSection } from "./sections/notch-appearance-section";
@@ -102,6 +103,7 @@ export function SettingsApp() {
               {section === "displays" && <DisplaysSection snapshot={snapshot} controller={controller} />}
               {section === "quickAccent" && <QuickAccentSection snapshot={snapshot} controller={controller} />}
               {section === "notchAppearance" && <NotchAppearanceSection snapshot={snapshot} controller={controller} />}
+              {section === "statusArea" && <StatusAreaSection snapshot={snapshot} controller={controller} />}
               {section === "dock" && <DockSection snapshot={snapshot} controller={controller} />}
               {section === "dockAppearance" && <DockAppearanceSection snapshot={snapshot} controller={controller} />}
               {section === "dockAnimations" && <DockAnimationsSection snapshot={snapshot} controller={controller} />}

@@ -108,6 +108,53 @@ export interface DockSettings {
   animation: DockAnimation;
 }
 
+/** An item of the status area, the pill in the top-right corner. */
+export type StatusItem = "tray" | "network" | "sound" | "battery" | "clock";
+
+export interface StatusAreaSettings {
+  enabled: boolean;
+  /** The items shown, left to right. */
+  items: StatusItem[];
+  /** The charge in numbers beside the battery icon. */
+  batteryPercent: boolean;
+  /** The date beside the time. */
+  clockDate: boolean;
+}
+
+export interface BatteryDetails {
+  percent: number;
+  charging: boolean;
+  /** Windows' estimate of the time left on battery; null on mains or while it measures. */
+  secondsLeft: number | null;
+}
+
+/** Windows' power mode (its three-step slider). */
+export type PowerMode = "efficiency" | "balanced" | "performance";
+
+export interface PowerStatus {
+  /** null on a PC without a battery. */
+  battery: BatteryDetails | null;
+  onMains: boolean;
+  saverOn: boolean;
+  /** null where Windows has no power modes. */
+  mode: PowerMode | null;
+}
+
+export interface StatusAreaSnapshot {
+  power: PowerStatus | null;
+}
+
+/** A rectangle the status area draws, in CSS px from its window's top left. */
+export interface DrawnRect {
+  left: number;
+  top: number;
+  right: number;
+  bottom: number;
+}
+
+/** A Windows Settings page the status panels link to. */
+export type SystemPage = "power" | "network" | "sound" | "dateTime" | "notifications";
+
 export interface DockWindow {
   handle: number;
   title: string;
@@ -395,6 +442,7 @@ export interface AppSettings {
   recents: RecentsSettings;
   displays: DisplaysSettings;
   dock: DockSettings;
+  statusArea: StatusAreaSettings;
 }
 
 export interface AppStatus {
