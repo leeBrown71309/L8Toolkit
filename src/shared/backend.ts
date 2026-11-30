@@ -9,14 +9,18 @@ import type {
   AppSettings,
   DisplayControl,
   DisplayView,
+  DockMenuAction,
+  DockSnapshot,
   ExecuteAction,
   NotchSnapshot,
   NowPlaying,
   PlaybackRequest,
+  PreviewSlot,
   RecentView,
   SearchResult,
   SearchSection,
   SettingsSnapshot,
+  StartAction,
   TimerRequest,
   TimerSnapshot,
   UpdateState,
@@ -43,6 +47,16 @@ export const BACKEND_EVENTS = {
   fileDrag: "notch:file-drag",
   /** Asks the settings window to show a section (the tray's "Install update"). */
   settingsNavigate: "settings:navigate",
+  /** The dock's apps changed (DockApp[]). */
+  dockApps: "dock:apps",
+  /** The auto-hidden dock comes in (true) or goes away (false). */
+  dockReveal: "dock:reveal",
+  /** The pointer came onto the dock (true) or left it (false). */
+  dockHover: "dock:hover",
+  /** What the dock's popover shows: [generation, PopoverContent | null]. */
+  dockPopoverContent: "dock-popover:content",
+  /** The popover window is on screen (its generation). */
+  dockPopoverShown: "dock-popover:shown",
 } as const;
 
 export type Unlisten = () => void;
@@ -72,8 +86,43 @@ export interface Backend {
   quickAccentPreview(languages: AccentLanguage[]): Promise<AccentPreviewRow[]>;
   timerState(): Promise<TimerSnapshot>;
   timerCommand(request: TimerRequest): Promise<TimerSnapshot>;
-  /** The folded notch shows a second activity in a bubble (its hover zone). */
-  notchSetLayout(bubble: boolean): Promise<void>;
+  /** The folded notch's geometry, for Rust's hover zones (`idleWidth` in CSS pixels). */
+  notchSetLayout(bubble: boolean, idleWidth: number): Promise<void>;
+  dockState(): Promise<DockSnapshot>;
+  /** Brings the app forward, or minimises it when it is in front. */
+  dockActivate(id: string): Promise<void>;
+  /** The Start button: L8's Start panel above it, or Windows' Start menu. */
+  dockOpenStart(anchorX: number): Promise<void>;
+  /** Every installed app, by name. */
+  startAllApps(): Promise<SearchResult[]>;
+  /** The dock's page has drawn itself: Rust can show its window. */
+  dockReady(): Promise<void>;
+  /** Right-click on an app of the dock, or beside it (null); `anchorX`: the icon's centre (CSS px). */
+  dockContextMenu(id: string | null, anchorX: number): Promise<void>;
+  /** The pointer rests on a running app: its window previews above it. */
+  dockShowPreviews(id: string, anchorX: number): Promise<void>;
+  dockPopoverReady(): Promise<void>;
+  /** The popover's laid-out size, and where its live previews go (CSS px). */
+  dockPopoverLayout(generation: number, width: number, height: number, slots: PreviewSlot[]): Promise<void>;
+  dockPopoverClose(restoreFocus: boolean): Promise<void>;
+  dockPopoverAction(action: DockMenuAction): Promise<void>;
+  /** A jump list item, by category and position. */
+  dockPopoverJump(category: number, item: number): Promise<void>;
+  /** A window picked in the previews: brought forward, or closed. */
+  dockPreviewWindow(handle: number, close: boolean): Promise<void>;
+  /** Right-click on the dock's Start button: the Win+X links above it. */
+  dockStartMenu(anchorX: number): Promise<void>;
+  dockStartAction(action: StartAction): Promise<void>;
+  /** The desktops button: the list of virtual desktops above it. */
+  dockDesktops(anchorX: number): Promise<void>;
+  dockSwitchDesktop(index: number): Promise<void>;
+  dockNewDesktop(): Promise<void>;
+  /** Windows' Task View. */
+  dockTaskView(): Promise<void>;
+  /** The wheel over the dock: `steps` volume steps, up when positive. */
+  dockVolume(steps: number): Promise<void>;
+  /** The width of the dock's bar, in CSS pixels (Rust adds the room around it). */
+  dockSetWidth(width: number): Promise<void>;
   /** Files are dragged onto the idle notch: open it to receive them. */
   recentsList(): Promise<RecentView[]>;
   displaysList(): Promise<DisplayView[]>;
@@ -128,7 +177,28 @@ const tauriBackend: Backend = {
   quickAccentPreview: (languages) => invoke("quick_accent_preview", { languages }),
   timerState: () => invoke("timer_state"),
   timerCommand: (request) => invoke("timer_command", { request }),
-  notchSetLayout: (bubble) => invoke("notch_set_layout", { bubble }),
+  notchSetLayout: (bubble, idleWidth) => invoke("notch_set_layout", { bubble, idleWidth }),
+  dockState: () => invoke("dock_state"),
+  dockActivate: (id) => invoke("dock_activate", { id }),
+  dockOpenStart: (anchorX) => invoke("dock_open_start", { anchorX }),
+  startAllApps: () => invoke("start_all_apps"),
+  dockReady: () => invoke("dock_ready"),
+  dockContextMenu: (id, anchorX) => invoke("dock_context_menu", { id, anchorX }),
+  dockShowPreviews: (id, anchorX) => invoke("dock_show_previews", { id, anchorX }),
+  dockPopoverReady: () => invoke("dock_popover_ready"),
+  dockPopoverLayout: (generation, width, height, slots) => invoke("dock_popover_layout", { generation, width, height, slots }),
+  dockPopoverClose: (restoreFocus) => invoke("dock_popover_close", { restoreFocus }),
+  dockPopoverAction: (action) => invoke("dock_popover_action", { action }),
+  dockPopoverJump: (category, item) => invoke("dock_popover_jump", { category, item }),
+  dockPreviewWindow: (handle, close) => invoke("dock_preview_window", { handle, close }),
+  dockStartMenu: (anchorX) => invoke("dock_start_menu", { anchorX }),
+  dockStartAction: (action) => invoke("dock_start_action", { action }),
+  dockDesktops: (anchorX) => invoke("dock_desktops", { anchorX }),
+  dockSwitchDesktop: (index) => invoke("dock_switch_desktop", { index }),
+  dockNewDesktop: () => invoke("dock_new_desktop"),
+  dockTaskView: () => invoke("dock_task_view"),
+  dockVolume: (steps) => invoke("dock_volume", { steps }),
+  dockSetWidth: (width) => invoke("dock_set_width", { width }),
   recentsList: () => invoke("recents_list"),
   displaysList: () => invoke("displays_list"),
   displaysRefresh: () => invoke("displays_refresh"),

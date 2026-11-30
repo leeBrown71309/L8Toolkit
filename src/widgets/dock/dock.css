@@ -1,0 +1,466 @@
+/*
+ * The dock is the notch turned upside down: a bar resting on the bottom edge
+ * of the screen, flowing into it through two concave shoulders, with the
+ * same materials and themes as the open notch.
+ *
+ * The whole outline (bar, rounded top corners, shoulders) is one CSS
+ * `shape()` built from registered properties, so the browser interpolates
+ * it: the dock pours up out of the screen edge when it comes in, sinks back
+ * into it when it goes away, and widens or narrows as apps come and go.
+ * Sizes: keep in sync with dock-sizes.ts and dock/geometry.rs.
+ */
+
+@property --dock-w {
+  syntax: "<length>";
+  inherits: true;
+  initial-value: 320px;
+}
+
+@property --dock-h {
+  syntax: "<length>";
+  inherits: true;
+  initial-value: 58px;
+}
+
+@property --dock-r {
+  syntax: "<length>";
+  inherits: true;
+  initial-value: 20px;
+}
+
+@property --dock-shoulder {
+  syntax: "<length>";
+  inherits: true;
+  initial-value: 16px;
+}
+
+.dock-stage {
+  --bar-h: 58px;
+  --item: 46px;
+  --icon: 32px;
+  /* --grow, --lift, --speed and --dock-ease-in come from the dock's animation
+     settings (dock-animation.ts); these are their defaults. */
+  --lift: 8px;
+  --grow: 0.3;
+  --speed: 1;
+  --dock-ease-in: var(--ease-liquid);
+  --dock-shadow: rgb(0 0 0 / 0.5);
+
+  /* --dock-w-target is written by dock-app.tsx from the row's width. */
+  --dock-w: var(--dock-w-target, 320px);
+  --dock-h: var(--bar-h);
+  --dock-r: 20px;
+  --dock-shoulder: 16px;
+
+  position: fixed;
+  inset: 0;
+  user-select: none;
+  /* Coming in: the height pours up like a drawer, the width settles with a
+     hint of overshoot, as the notch opens. */
+  transition:
+    --dock-w calc(460ms * var(--speed)) var(--dock-ease-in),
+    --dock-h calc(380ms * var(--speed)) var(--ease-drawer),
+    --dock-r calc(380ms * var(--speed)) var(--ease-drawer),
+    --dock-shoulder calc(380ms * var(--speed)) var(--ease-drawer);
+}
+
+html[data-theme="light"] .dock-stage {
+  --dock-shadow: rgb(0 0 0 / 0.18);
+}
+
+/* Going away: quick and plain, the dock sinks into the screen edge. */
+.dock-stage[data-revealed="false"] {
+  --dock-w: calc(var(--dock-w-target, 320px) * 0.62);
+  --dock-h: 0px;
+  --dock-r: 0px;
+  --dock-shoulder: 0px;
+  transition:
+    --dock-w calc(260ms * var(--speed)) var(--ease-out),
+    --dock-h calc(220ms * var(--speed)) var(--ease-out),
+    --dock-r calc(200ms * var(--speed)) var(--ease-out),
+    --dock-shoulder calc(200ms * var(--speed)) var(--ease-out);
+}
+
+/* ---------- The shape ---------- */
+
+.dock-shape {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  filter: drop-shadow(0 -6px 16px var(--dock-shadow));
+}
+
+/*
+ * Bottom-left shoulder, up the left side, rounded top corners, down the
+ * right side, bottom-right shoulder. Corner and shoulder radii never exceed
+ * what the current height allows, so the outline stays clean mid-morph.
+ */
+.dock-clip {
+  --cw: var(--dock-w);
+  --ch: var(--dock-h);
+  --cr: min(var(--dock-r), var(--dock-h) / 2);
+  --cs: min(var(--dock-shoulder), var(--dock-h));
+  --left: calc(50% - var(--cw) / 2);
+  --right: calc(50% + var(--cw) / 2);
+
+  position: absolute;
+  inset: 0;
+  clip-path: shape(
+    from calc(var(--left) - var(--cs)) 100%,
+    arc to var(--left) calc(100% - var(--cs)) of var(--cs) ccw,
+    line to var(--left) calc(100% - var(--ch) + var(--cr)),
+    arc to calc(var(--left) + var(--cr)) calc(100% - var(--ch)) of var(--cr) cw,
+    line to calc(var(--right) - var(--cr)) calc(100% - var(--ch)),
+    arc to var(--right) calc(100% - var(--ch) + var(--cr)) of var(--cr) cw,
+    line to var(--right) calc(100% - var(--cs)),
+    arc to calc(var(--right) + var(--cs)) 100% of var(--cs) ccw,
+    close
+  );
+}
+
+/* Older engines: the bar without its shoulders. */
+@supports not (clip-path: shape(from 0 0, line to 1px 1px)) {
+  .dock-clip {
+    clip-path: inset(calc(100% - var(--ch)) calc(50% - var(--cw) / 2) 0 round var(--cr) var(--cr) 0 0);
+  }
+}
+
+/* 1px rim, 1px larger than the body: light catches the top edge, as it
+   catches the notch's lower edge. */
+.dock-rim {
+  --cw: calc(var(--dock-w) + 2px);
+  --ch: calc(var(--dock-h) + 1px);
+  --cr: min(calc(var(--dock-r) + 1px), var(--dock-h) / 2 + 1px);
+
+  background: linear-gradient(to bottom, var(--notch-rim) 0, transparent 70%);
+  transition: opacity 300ms var(--ease-out) 60ms;
+}
+
+/* Sunk into the edge, the rim would linger as a 1px line on the screen. */
+.dock-stage[data-revealed="false"] .dock-rim {
+  opacity: 0;
+  transition: opacity 120ms ease-out;
+}
+
+/* The active app lights the rim above it, in the accent. */
+.dock-rim__light {
+  position: absolute;
+  top: calc(100% - var(--dock-h) - 6px);
+  left: 50%;
+  width: 150px;
+  height: 30px;
+  margin-left: -75px;
+  background: radial-gradient(ellipse 50% 50% at 50% 30%, var(--accent), transparent 72%);
+  opacity: 0;
+  transform: translateX(var(--active-x, 0px));
+  transition:
+    transform 420ms var(--ease-drawer),
+    opacity 300ms var(--ease-out);
+}
+
+.dock-stage[data-has-active="true"] .dock-rim__light {
+  opacity: 1;
+}
+
+.dock-body {
+  overflow: hidden;
+}
+
+/* Mica / Acrylic: the wallpaper, blurred, behind the tint. */
+.dock-body__backdrop {
+  position: absolute;
+  background-repeat: no-repeat;
+  background-size: cover;
+  background-position: center;
+  filter: blur(var(--backdrop-blur, 40px)) saturate(var(--backdrop-saturation, 1.4));
+  transform: scale(1.06);
+  pointer-events: none;
+}
+
+/* The material, solid at the screen edge so the shoulders melt into it,
+   lifting toward the top like the open notch. */
+.dock-body__surface {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    to top,
+    var(--notch-surface-top) 0,
+    var(--notch-surface-top) 14px,
+    var(--notch-surface) var(--bar-h)
+  );
+}
+
+/* Film grain keeps the black from looking like a flat rectangle. */
+.dock-body__surface::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  opacity: var(--grain-opacity);
+  mix-blend-mode: screen;
+}
+
+/* The rim light spills a little warmth into the material below it. */
+.dock-body__light {
+  position: absolute;
+  top: calc(100% - var(--dock-h));
+  left: 50%;
+  width: 220px;
+  height: 60px;
+  margin-left: -110px;
+  background: radial-gradient(ellipse 50% 60% at 50% 0, var(--accent-glow), transparent);
+  opacity: 0;
+  transform: translateX(var(--active-x, 0px));
+  transition:
+    transform 420ms var(--ease-drawer),
+    opacity 300ms var(--ease-out);
+}
+
+.dock-stage[data-has-active="true"] .dock-body__light {
+  opacity: 0.28;
+}
+
+/* ---------- The row of apps ---------- */
+
+.dock-row {
+  position: absolute;
+  bottom: 0;
+  /* Centred without `translate`: the production minifier drops it from a
+     rule that also sets `transform` (see notch-shape.css). */
+  left: 0;
+  right: 0;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  width: fit-content;
+  height: var(--bar-h);
+  margin-inline: auto;
+  padding: 0 12px;
+  /* Content follows the shape a beat later, so it pours up with it. */
+  transition:
+    opacity calc(240ms * var(--speed)) var(--ease-out) calc(90ms * var(--speed)),
+    transform calc(420ms * var(--speed)) var(--dock-ease-in) calc(40ms * var(--speed));
+}
+
+.dock-stage[data-revealed="false"] .dock-row {
+  opacity: 0;
+  transform: translateY(24px) scale(0.94);
+  transition:
+    opacity calc(120ms * var(--speed)) ease-out,
+    transform calc(200ms * var(--speed)) var(--ease-out);
+}
+
+/* The pill under the active app: glides between apps like the notch's tabs. */
+.dock-indicator {
+  position: absolute;
+  top: calc((var(--bar-h) - var(--item)) / 2);
+  left: 0;
+  width: var(--item);
+  height: var(--item);
+  pointer-events: none;
+  opacity: 0;
+  transform: translateX(var(--x, 0px));
+  transition:
+    transform calc(340ms * var(--speed)) var(--ease-drawer),
+    opacity calc(220ms * var(--speed)) var(--ease-out);
+}
+
+.dock-indicator[data-visible="true"] {
+  opacity: 1;
+}
+
+/* Rides the magnification of the app it sits under. */
+.dock-indicator::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 14px;
+  background: var(--fill-4);
+  box-shadow: inset 0 1px 0 var(--highlight);
+  transform-origin: 50% 100%;
+  transform: translateY(calc(var(--mag, 0) * -1 * var(--lift))) scale(calc(1 + var(--mag, 0) * var(--grow)));
+  transition: transform 160ms var(--ease-out);
+}
+
+.dock-item {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: var(--item);
+  height: var(--item);
+  border-radius: 14px;
+  color: var(--text-2);
+  transform-origin: 50% 100%;
+  transform: translateY(calc(var(--mag, 0) * -1 * var(--lift))) scale(calc(1 + var(--mag, 0) * var(--grow)));
+  transition:
+    transform 160ms var(--ease-out),
+    color 160ms ease;
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* The hovered icon rises by --lift: without this, the pointer left where
+   the icon was would fall off it (no hand cursor, no click). The invisible
+   tail below keeps the spot it rose from part of the button. */
+.dock-item::after {
+  content: "";
+  position: absolute;
+  top: 100%;
+  left: 0;
+  right: 0;
+  height: calc(var(--lift) + 8px);
+}
+
+.dock-item:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .dock-item:hover {
+    color: var(--text-1);
+  }
+}
+
+.dock-item__icon {
+  display: grid;
+  place-items: center;
+  width: var(--icon);
+  height: var(--icon);
+  transition:
+    transform 160ms var(--ease-out),
+    opacity 200ms ease;
+  animation: dock-item-in 420ms var(--ease-liquid);
+}
+
+.dock-item__icon img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  filter: drop-shadow(0 2px 4px rgb(0 0 0 / 0.35));
+}
+
+.dock-item:active .dock-item__icon {
+  transform: scale(0.88);
+  transition-duration: 90ms;
+}
+
+/* A pinned app starting up hops until its first window shows. */
+.dock-item[data-launching="true"] .dock-item__icon {
+  animation: dock-item-launch calc(900ms * var(--speed)) var(--ease-in-out-sine) infinite;
+}
+
+@keyframes dock-item-launch {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  45% {
+    transform: translateY(-10px);
+  }
+}
+
+/* Every window of the app is minimised: the icon steps back a little. */
+.dock-item[data-minimized="true"] .dock-item__icon {
+  opacity: 0.55;
+}
+
+.dock-item__fallback {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 100%;
+  border-radius: 9px;
+  background: var(--fill-4);
+  box-shadow: inset 0 0 0 1px var(--line-2);
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--text-1);
+}
+
+.dock-item--start svg {
+  fill: currentColor;
+}
+
+/* Desktops and settings: system buttons, drawn like Start. */
+.dock-item--system .dock-item__icon {
+  color: var(--text-2);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .dock-item--system:hover .dock-item__icon {
+    color: var(--text-1);
+  }
+}
+
+/* One dot per open window (up to three); the active app's in the accent. */
+.dock-item__dots {
+  position: absolute;
+  bottom: 1px;
+  left: 0;
+  right: 0;
+  display: flex;
+  justify-content: center;
+  gap: 3px;
+}
+
+.dock-item__dot {
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: var(--text-3);
+  animation: dock-dot-in 320ms var(--ease-out);
+  transition: background-color 300ms ease;
+}
+
+.dock-item[data-active="true"] .dock-item__dot {
+  background: var(--accent);
+  box-shadow: 0 0 6px var(--accent-glow);
+}
+
+.dock-row__separator {
+  flex: none;
+  width: 1px;
+  height: 26px;
+  margin: 0 4px;
+  background: var(--line-2);
+}
+
+@keyframes dock-item-in {
+  from {
+    opacity: 0;
+    transform: translateY(12px) scale(0.6);
+  }
+}
+
+@keyframes dock-dot-in {
+  from {
+    opacity: 0;
+    transform: scale(0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dock-stage,
+  .dock-stage[data-revealed="false"] {
+    transition: none;
+  }
+
+  .dock-row,
+  .dock-stage[data-revealed="false"] .dock-row {
+    transform: none;
+    transition: opacity 150ms ease;
+  }
+
+  .dock-item,
+  .dock-indicator::before {
+    transform: none;
+  }
+
+  .dock-item__icon,
+  .dock-item[data-launching="true"] .dock-item__icon,
+  .dock-item__dot {
+    animation: none;
+  }
+}

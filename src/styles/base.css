@@ -23,13 +23,18 @@ body {
 
 /* The notch window is a transparent canvas: only the notch shape paints. */
 html[data-window="notch"],
-html[data-window="notch"] body {
+html[data-window="notch"] body,
+html[data-window="dock"],
+html[data-window="dock"] body,
+html[data-window="dock-popover"],
+html[data-window="dock-popover"] body {
   background: transparent;
   overflow: hidden;
 }
 
 /* Browser design preview only: stand-in wallpaper behind the transparent notch. */
-html[data-preview="true"][data-window="notch"] body {
+html[data-preview="true"][data-window="notch"] body,
+html[data-preview="true"][data-window="dock"] body {
   background:
     radial-gradient(ellipse 60% 50% at 20% 30%, #c7cbe0, transparent),
     radial-gradient(ellipse 50% 60% at 80% 70%, #e9a58f, transparent),

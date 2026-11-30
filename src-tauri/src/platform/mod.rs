@@ -109,6 +109,82 @@ pub struct DisplayInfo {
     pub primary: bool,
 }
 
+/// A window the taskbar (and the dock) shows.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct AppWindow {
+    /// Native handle, valid until the window closes.
+    pub handle: isize,
+    pub title: String,
+    /// Executable on disk; None when Windows refuses to tell (elevated apps).
+    pub executable: Option<String>,
+    pub minimized: bool,
+}
+
+/// A shell link (or item) from an app's jump list, as Windows decodes it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ShellLinkInfo {
+    pub title: String,
+    /// A program, a file, a folder, a URL or a shell parsing name.
+    pub target: String,
+    pub arguments: String,
+    pub working_directory: String,
+    /// Where its icon comes from (a path), when known.
+    pub icon: Option<String>,
+    /// A line between tasks rather than an item.
+    pub separator: bool,
+}
+
+/// A category of a custom destinations file, as the app declared it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum RawJumpCategory {
+    Custom {
+        name: String,
+        links: Vec<ShellLinkInfo>,
+    },
+    /// The automatic list goes here (1: frequent, 2: recent).
+    Known(u32),
+    Tasks(Vec<ShellLinkInfo>),
+}
+
+/// The battery's charge, for the Start panel.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct BatteryStatus {
+    pub percent: u8,
+    /// On mains power (charging or full).
+    pub charging: bool,
+}
+
+/// Windows' virtual desktops: their names (None: Windows' default
+/// "Desktop N") in order, and which one is shown.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct VirtualDesktops {
+    pub names: Vec<Option<String>>,
+    pub current: usize,
+}
+
+/// Windows' own shortcuts the dock triggers (the documented way to reach
+/// what has no public API: search, Run, desktops).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum SystemShortcut {
+    /// Win
+    StartMenu,
+    /// Win+S
+    Search,
+    /// Win+R
+    Run,
+    /// Win+D
+    ShowDesktop,
+    /// Win+Tab
+    TaskView,
+    /// Ctrl+Win+D
+    NewDesktop,
+    /// Ctrl+Win+Left
+    PreviousDesktop,
+    /// Ctrl+Win+Right
+    NextDesktop,
+}
+
 /// Called with the index of the watched folder where something changed.
 pub type FolderChangeHandler = Box<dyn Fn(usize) + Send + 'static>;
 

@@ -124,8 +124,14 @@ function Bubble({ bubble, visible }: { bubble: NotchBubble | null; visible: bool
 
 interface NotchShapeProps {
   mode: NotchMode;
+  /** Nothing to show while idle (the notch is set to hide): it folds into the screen edge. */
+  absent: boolean;
+  /** Width of the open panel: each widget has its own (notch-sizes.ts). */
+  openWidth: number;
   /** Height of the open panel content, in CSS pixels. */
   openHeight: number;
+  /** Width of the folded notch: it depends on the activity it shows. */
+  idleWidth: number;
   backdrop: NotchBackdrop | null;
   live: NotchLiveActivity | null;
   /** A second activity beside the folded notch. */
@@ -155,7 +161,10 @@ function screenFitStyle(): CSSProperties {
  */
 export function NotchShape({
   mode,
+  absent,
+  openWidth,
   openHeight,
+  idleWidth,
   backdrop,
   live,
   bubble,
@@ -171,7 +180,9 @@ export function NotchShape({
   const lastBubbleRef = useRef<NotchBubble | null>(null);
   if (bubble) lastBubbleRef.current = bubble;
   const style = {
+    "--notch-open-w": `${openWidth}px`,
     "--notch-open-h": `${openHeight}px`,
+    "--notch-idle-w": `${idleWidth}px`,
     ...(live?.glow ? { "--media-glow": live.glow } : {}),
     ...(overlay ? { "--notch-accent-w": `${overlay.width}px` } : {}),
   } as CSSProperties;
@@ -187,6 +198,7 @@ export function NotchShape({
       ref={canvasRef}
       className="notch-canvas"
       data-mode={mode}
+      data-absent={absent}
       data-live={Boolean(live)}
       data-playing={Boolean(live?.playing)}
       style={style}

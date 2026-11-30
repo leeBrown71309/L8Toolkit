@@ -1,4 +1,5 @@
 import { createPreviewDisplays } from "./preview-displays";
+import { createPreviewDock } from "./preview-dock";
 import { createPreviewRecents } from "./preview-recents";
 import { createPreviewTimer } from "./preview-timer";
 import type { Backend, Unlisten } from "./backend";
@@ -71,16 +72,16 @@ function previewTrack(): NowPlaying {
 }
 
 const DEFAULT_SETTINGS: AppSettings = {
-  schemaVersion: 2,
+  schemaVersion: 5,
   language: "system",
+  appTheme: "dark",
   launchAtStartup: false,
   pauseInFullscreen: true,
   appearance: { theme: "dark", material: "solid", accent: "ember" },
+  notch: { idleDisplay: "visible", hoverToOpen: true, openFromTopEdge: true },
   spotlight: {
     enabled: true,
     hotkey: "Alt+Space",
-    showIdleNotch: true,
-    hoverToOpen: true,
     webSearchEngine: "google",
     indexFiles: true,
     extraFolders: ["D:\\Projects"],
@@ -98,6 +99,19 @@ const DEFAULT_SETTINGS: AppSettings = {
     autoContinue: true,
   },
   recents: { enabled: true, limit: 10, screenshotPeek: true, keepPasswordManagerItems: true },
+  dock: {
+    enabled: false,
+    mode: "reserved",
+    appearance: { theme: "dark", material: "solid", accent: "ember" },
+    pinned: [{ path: "C:\\Apps\\Mail.exe", name: "Mail" }],
+    showRunningIndicators: true,
+    showDesktops: true,
+    showSettingsButton: true,
+    startMenu: "l8",
+    startShowPhone: false,
+    wheelVolume: true,
+    animation: { magnification: "medium", wave: true, speed: "normal", bounce: true, hideDelayMs: 500 },
+  },
   displays: {
     enabled: true,
     linkBrightness: false,
@@ -255,9 +269,10 @@ export function createPreviewBackend(): Backend {
   const timer = createPreviewTimer(() => snapshot.settings.timer, emit);
   const recents = createPreviewRecents(emit);
   const displays = createPreviewDisplays(emit);
+  const dock = createPreviewDock(emit);
   let eveningActive = false;
 
-  (window as unknown as { l8Preview: unknown }).l8Preview = { emit, setMedia, previewTrack, setRemoteAudio, setUpdateState, timer, recents, displays };
+  (window as unknown as { l8Preview: unknown }).l8Preview = { emit, setMedia, previewTrack, setRemoteAudio, setUpdateState, timer, recents, displays, dock };
 
   return {
     search: async (query) => previewSearch(query),
@@ -311,6 +326,27 @@ export function createPreviewBackend(): Backend {
     timerState: async () => timer.snapshot(),
     timerCommand: async (request) => timer.apply(request),
     notchSetLayout: async () => undefined,
+    dockState: async () => dock.snapshot(),
+    dockActivate: async (id) => dock.activate(id),
+    dockOpenStart: async () => console.info("[preview] open the Start panel"),
+    dockReady: async () => undefined,
+    dockContextMenu: async (id) => console.info("[preview] dock menu", id),
+    dockShowPreviews: async (id) => console.info("[preview] previews", id),
+    dockPopoverReady: async () => undefined,
+    dockPopoverLayout: async () => undefined,
+    dockPopoverClose: async () => undefined,
+    dockPopoverAction: async (action) => console.info("[preview] menu action", action),
+    dockPopoverJump: async (category, item) => console.info("[preview] jump", category, item),
+    dockPreviewWindow: async (handle, close) => console.info("[preview] window", handle, close),
+    dockStartMenu: async () => console.info("[preview] Start menu"),
+    startAllApps: async () => PREVIEW_APPS.map((name) => previewResult("app", name, "Application")),
+    dockStartAction: async (action) => console.info("[preview] Start action", action),
+    dockDesktops: async () => console.info("[preview] desktops"),
+    dockSwitchDesktop: async (index) => console.info("[preview] desktop", index),
+    dockNewDesktop: async () => console.info("[preview] new desktop"),
+    dockTaskView: async () => console.info("[preview] Task View"),
+    dockVolume: async (steps) => console.info("[preview] volume", steps),
+    dockSetWidth: async () => undefined,
     recentsList: async () => recents.list(),
     displaysList: async () => displays.list(),
     displaysRefresh: async () => displays.refresh(),

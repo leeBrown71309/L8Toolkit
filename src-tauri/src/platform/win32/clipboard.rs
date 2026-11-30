@@ -8,8 +8,8 @@ use std::sync::Mutex;
 use std::thread;
 use std::time::Duration;
 
-use windows::core::{w, HSTRING, PCWSTR, PWSTR};
-use windows::Win32::Foundation::{CloseHandle, GlobalFree, HANDLE, HGLOBAL, HLOCAL, HWND, LPARAM, LRESULT, LocalFree, WPARAM};
+use windows::core::{w, HSTRING, PCWSTR};
+use windows::Win32::Foundation::{GlobalFree, LocalFree, HANDLE, HGLOBAL, HLOCAL, HWND, LPARAM, LRESULT, WPARAM};
 use windows::Win32::Security::Cryptography::{
     CryptProtectData, CryptUnprotectData, CRYPTPROTECT_UI_FORBIDDEN, CRYPT_INTEGER_BLOB,
 };
@@ -21,18 +21,18 @@ use windows::Win32::System::DataExchange::{
 use windows::Win32::System::LibraryLoader::GetModuleHandleW;
 use windows::Win32::System::Memory::{GlobalAlloc, GlobalLock, GlobalSize, GlobalUnlock, GMEM_MOVEABLE};
 use windows::Win32::System::Ole::{CF_DIB, CF_HDROP, CF_UNICODETEXT, DROPEFFECT_COPY, DROPEFFECT_LINK};
-use windows::Win32::System::Threading::{OpenProcess, QueryFullProcessImageNameW, PROCESS_NAME_WIN32, PROCESS_QUERY_LIMITED_INFORMATION};
 use windows::Win32::UI::Shell::Common::ITEMIDLIST;
 use windows::Win32::UI::Shell::{
-    DragQueryFileW, ILCreateFromPathW, ILFree, IShellItemArray, SHCreateDataObject, SHCreateShellItemArrayFromIDLists,
-    SHDoDragDrop, BHID_DataObject, HDROP,
+    BHID_DataObject, DragQueryFileW, ILCreateFromPathW, ILFree, IShellItemArray, SHCreateDataObject,
+    SHCreateShellItemArrayFromIDLists, SHDoDragDrop, HDROP,
 };
 use windows::Win32::UI::WindowsAndMessaging::{
-    CreateWindowExW, DefWindowProcW, DispatchMessageW, GetMessageW, GetWindowThreadProcessId, KillTimer, RegisterClassW,
-    SetTimer, HWND_MESSAGE, MSG, WINDOW_EX_STYLE, WINDOW_STYLE, WM_CLIPBOARDUPDATE, WM_TIMER, WNDCLASSW,
+    CreateWindowExW, DefWindowProcW, DispatchMessageW, GetMessageW, KillTimer, RegisterClassW, SetTimer, HWND_MESSAGE,
+    MSG, WINDOW_EX_STYLE, WINDOW_STYLE, WM_CLIPBOARDUPDATE, WM_TIMER, WNDCLASSW,
 };
 
 use super::com::enter_com;
+use super::process::{process_image_path, window_process_id};
 use crate::platform::{ClipboardChange, ClipboardContent, ClipboardHandler};
 
 /// Apps write several formats one after the other: read once they are done.
@@ -45,8 +45,20 @@ const MAX_TEXT_CHARS: usize = 200_000;
 const MAX_IMAGE_BYTES: usize = 64 * 1024 * 1024;
 /// Password managers that copy secrets; matched against the copying process.
 const PASSWORD_MANAGERS: &[&str] = &[
-    "bitwarden", "1password", "keepass", "keepassxc", "dashlane", "enpass", "nordpass", "roboform", "lastpass",
-    "keeper", "proton pass", "protonpass", "passbolt", "kaspersky password manager",
+    "bitwarden",
+    "1password",
+    "keepass",
+    "keepassxc",
+    "dashlane",
+    "enpass",
+    "nordpass",
+    "roboform",
+    "lastpass",
+    "keeper",
+    "proton pass",
+    "protonpass",
+    "passbolt",
+    "kaspersky password manager",
 ];
 
 static HANDLER: Mutex<Option<ClipboardHandler>> = Mutex::new(None);
@@ -225,23 +237,10 @@ unsafe fn global_bytes(format: u32) -> Option<Vec<u8>> {
 
 /// Executable name of the app that wrote the clipboard ("bitwarden.exe").
 fn clipboard_owner_process() -> Option<String> {
-    // SAFETY: plain window and process queries; the handle is closed.
-    unsafe {
-        let owner = GetClipboardOwner().ok()?;
-        let mut process_id = 0u32;
-        GetWindowThreadProcessId(owner, Some(&mut process_id));
-        if process_id == 0 {
-            return None;
-        }
-        let process = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, false, process_id).ok()?;
-        let mut buffer = [0u16; 1024];
-        let mut length = buffer.len() as u32;
-        let queried = QueryFullProcessImageNameW(process, PROCESS_NAME_WIN32, PWSTR(buffer.as_mut_ptr()), &mut length);
-        let _ = CloseHandle(process);
-        queried.ok()?;
-        let path = String::from_utf16_lossy(&buffer[..length as usize]);
-        Path::new(&path).file_name().map(|name| name.to_string_lossy().to_lowercase())
-    }
+    // SAFETY: plain clipboard query.
+    let owner = unsafe { GetClipboardOwner() }.ok()?;
+    let path = process_image_path(window_process_id(owner))?;
+    Path::new(&path).file_name().map(|name| name.to_string_lossy().to_lowercase())
 }
 
 /// Another app may hold the clipboard for a few milliseconds.
@@ -294,7 +293,8 @@ unsafe fn set_global_data(format: u32, bytes: &[u8]) -> Result<(), String> {
 unsafe fn global_from(bytes: &[u8]) -> Result<HGLOBAL, String> {
     // SAFETY: the block is sized for `bytes` and written while locked.
     unsafe {
-        let memory = GlobalAlloc(GMEM_MOVEABLE, bytes.len().max(1)).map_err(|error| format!("Out of memory: {error}"))?;
+        let memory =
+            GlobalAlloc(GMEM_MOVEABLE, bytes.len().max(1)).map_err(|error| format!("Out of memory: {error}"))?;
         let destination = GlobalLock(memory) as *mut u8;
         if destination.is_null() {
             let _ = GlobalFree(Some(memory));
@@ -344,7 +344,8 @@ pub fn start_drag_files(paths: &[String]) -> Result<(), String> {
             return Err("These files no longer exist".to_string());
         }
         let outcome = (|| {
-            let array: IShellItemArray = SHCreateShellItemArrayFromIDLists(&items).map_err(|error| error.to_string())?;
+            let array: IShellItemArray =
+                SHCreateShellItemArrayFromIDLists(&items).map_err(|error| error.to_string())?;
             let data: IDataObject = array.BindToHandler(None, &BHID_DataObject).map_err(|error| error.to_string())?;
             SHDoDragDrop(None, &data, None, DROPEFFECT_COPY | DROPEFFECT_LINK).map_err(|error| error.to_string())
         })();

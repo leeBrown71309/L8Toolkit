@@ -52,13 +52,226 @@ export interface AppearanceSettings {
 
 export type OpenSource = "hotkey" | "hover" | "tray" | "drop";
 
+/** What the notch shows while nothing is open. */
+export type NotchIdleDisplay = "visible" | "hidden";
+
+/** How the notch is reached, whatever widget it shows. */
+export interface NotchSettings {
+  idleDisplay: NotchIdleDisplay;
+  hoverToOpen: boolean;
+  /** While hidden, pushing the pointer against the top edge of the screen opens it. */
+  openFromTopEdge: boolean;
+}
+
+/** Fixed (windows stop above it) or auto-hidden (the bottom edge calls it). */
+export type DockMode = "reserved" | "autoHide";
+
+/** How much an icon grows under the pointer. */
+export type DockMagnification = "off" | "subtle" | "medium" | "strong";
+
+export type AnimationSpeed = "slow" | "normal" | "fast";
+
+export interface DockAnimation {
+  magnification: DockMagnification;
+  /** The icons next to the hovered one grow a little too. */
+  wave: boolean;
+  speed: AnimationSpeed;
+  /** A slight overshoot as the dock comes in. */
+  bounce: boolean;
+  /** Auto-hide: how long the pointer can be away before the dock goes. */
+  hideDelayMs: number;
+}
+
+/** An app kept in the dock, running or not. */
+export interface PinnedApp {
+  path: string;
+  name: string;
+}
+
+export interface DockSettings {
+  enabled: boolean;
+  mode: DockMode;
+  /** The dock's own theme, material and accent (the notch has its own). */
+  appearance: AppearanceSettings;
+  pinned: PinnedApp[];
+  showRunningIndicators: boolean;
+  /** A button listing the virtual desktops, after Start. */
+  showDesktops: boolean;
+  /** A button opening L8 Toolkit's settings, at the end. */
+  showSettingsButton: boolean;
+  /** What the Start button opens: L8's Start panel or Windows' Start menu. */
+  startMenu: StartMenuKind;
+  /** The Start panel's phone card (Phone Link). */
+  startShowPhone: boolean;
+  /** The mouse wheel over the dock turns the volume up and down. */
+  wheelVolume: boolean;
+  animation: DockAnimation;
+}
+
+export interface DockWindow {
+  handle: number;
+  title: string;
+  minimized: boolean;
+}
+
+/** One app in the dock, with its open windows (topmost first). */
+export interface DockApp {
+  id: string;
+  executable: string | null;
+  name: string;
+  windows: DockWindow[];
+  active: boolean;
+  /** Kept in the dock when it has no window. */
+  pinned: boolean;
+}
+
+/** Something to pick in an app's jump list (a task, a file, a URL). */
+export interface JumpItem {
+  title: string;
+  target: string;
+  /** What its icon is read from, when known. */
+  icon: string | null;
+  /** A line between tasks rather than an item. */
+  separator: boolean;
+}
+
+export type JumpCategoryKind = "pinned" | "custom" | "recent" | "frequent" | "tasks";
+
+export interface JumpCategory {
+  kind: JumpCategoryKind;
+  /** The app's own name for a custom category. */
+  name: string | null;
+  items: JumpItem[];
+}
+
+export type DockMenuAction = "open" | "newWindow" | "pin" | "unpin" | "reveal" | "close" | "settings";
+
+export interface DockMenuEntry {
+  action: DockMenuAction;
+  /** Windows a "close" entry closes. */
+  count: number;
+}
+
+export interface PopoverApp {
+  id: string;
+  name: string;
+  executable: string | null;
+}
+
+export interface PreviewWindow {
+  handle: number;
+  title: string;
+  /** Width over height of the window. */
+  aspect: number;
+  minimized: boolean;
+  active: boolean;
+}
+
+/** What the dock's popover shows: a right-click menu, or window previews. */
+export interface DesktopView {
+  /** The user's name for it; null: "Desktop N". */
+  name: string | null;
+  current: boolean;
+}
+
+export type StartMenuKind = "l8" | "windows";
+
+export interface BatteryStatus {
+  percent: number;
+  /** On mains power (charging or full). */
+  charging: boolean;
+}
+
+/** The PC at a glance, read when the Start panel opens. */
+export interface SystemGlance {
+  /** Null on a PC without a battery. */
+  battery: BatteryStatus | null;
+  memoryPercent: number | null;
+  uptimeMinutes: number;
+}
+
+export interface DesktopsGlance {
+  count: number;
+  /** From 0. */
+  current: number;
+  /** The user's name for it; null: "Desktop N". */
+  currentName: string | null;
+}
+
+/** What L8's Start panel opens with. */
+export interface StartOverview {
+  userName: string | null;
+  /** Pinned first (from the notch's search), then the most used. */
+  frequent: SearchResult[];
+  system: SystemGlance;
+  desktops: DesktopsGlance;
+}
+
+/** The Start button's right-click entries (Windows' Win+X links). */
+export type StartAction =
+  | "installedApps"
+  | "mobilityCenter"
+  | "powerOptions"
+  | "eventViewer"
+  | "system"
+  | "deviceManager"
+  | "networkConnections"
+  | "diskManagement"
+  | "computerManagement"
+  | "terminal"
+  | "terminalAdmin"
+  | "taskManager"
+  | "settings"
+  | "fileExplorer"
+  | "search"
+  | "run"
+  | "sleep"
+  | "signOut"
+  | "restart"
+  | "shutDown"
+  | "desktop"
+  | "lock"
+  | "phone"
+  | "account"
+  | "documents"
+  | "pictures"
+  | "downloads";
+
+export type PopoverContent =
+  | { kind: "menu"; app: PopoverApp | null; categories: JumpCategory[]; entries: DockMenuEntry[] }
+  | { kind: "previews"; app: PopoverApp; windows: PreviewWindow[] }
+  | { kind: "start" }
+  | { kind: "desktops"; desktops: DesktopView[] }
+  | {
+      kind: "launcher";
+      overview: StartOverview;
+      showPhone: boolean;
+      /** The screen behind, small and blurred, to dim (null when it cannot be read). */
+      backdrop: string | null;
+      /** CSS px the dock covers at the bottom of the stage. */
+      dockHeight: number;
+    };
+
+/** Where a live preview goes, in CSS pixels of the popover window. */
+export interface PreviewSlot {
+  handle: number;
+  left: number;
+  top: number;
+  width: number;
+  height: number;
+}
+
+export interface DockSnapshot {
+  apps: DockApp[];
+  mode: DockMode;
+  revealed: boolean;
+}
+
 export type WebSearchEngine = "google" | "bing" | "duckduckgo" | "brave";
 
 export interface SpotlightSettings {
   enabled: boolean;
   hotkey: string;
-  showIdleNotch: boolean;
-  hoverToOpen: boolean;
   webSearchEngine: WebSearchEngine;
   indexFiles: boolean;
   extraFolders: string[];
@@ -168,16 +381,20 @@ export type LanguagePreference = "system" | "en" | "fr";
 export interface AppSettings {
   schemaVersion: number;
   language: LanguagePreference;
+  /** Light or dark for Settings; the notch and the dock each have their own. */
+  appTheme: ThemeMode;
   launchAtStartup: boolean;
   /** While a fullscreen app has the focus, the search shortcut and Quick Accent let every key through. */
   pauseInFullscreen: boolean;
   appearance: AppearanceSettings;
+  notch: NotchSettings;
   spotlight: SpotlightSettings;
   music: MusicSettings;
   quickAccent: QuickAccentSettings;
   timer: TimerSettings;
   recents: RecentsSettings;
   displays: DisplaysSettings;
+  dock: DockSettings;
 }
 
 export interface AppStatus {

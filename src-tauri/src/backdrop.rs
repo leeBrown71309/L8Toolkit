@@ -14,7 +14,7 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 use std::time::SystemTime;
 
-use crate::icons::encoding::{downscale_rgba, png_data_url};
+use crate::icons::encoding::{box_blur_rgba, downscale_rgba, png_data_url};
 use crate::platform::{self, ScreenRect};
 
 /// Wallpaper thumbnail size: plenty once blurred by 70px.
@@ -105,6 +105,15 @@ pub fn image_extension_from_signature(header: &[u8]) -> Option<&'static str> {
 pub fn snapshot_data_url(rect: ScreenRect) -> Result<String, String> {
     let (pixels, width, height) = platform::capture_screen_rgba(rect)?;
     let (small, small_width, small_height) = downscale_rgba(&pixels, width, height, SNAPSHOT_DOWNSCALE_FACTOR);
+    png_data_url(&small, small_width, small_height)
+}
+
+/// What is on screen in `rect`, `factor` times smaller and already blurred
+/// by `blur_radius` of those small pixels: ready to show as is.
+pub fn blurred_snapshot_data_url(rect: ScreenRect, factor: u32, blur_radius: u32) -> Result<String, String> {
+    let (pixels, width, height) = platform::capture_screen_rgba(rect)?;
+    let (mut small, small_width, small_height) = downscale_rgba(&pixels, width, height, factor);
+    box_blur_rgba(&mut small, small_width, small_height, blur_radius, 3);
     png_data_url(&small, small_width, small_height)
 }
 

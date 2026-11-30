@@ -34,6 +34,14 @@
   initial-value: 8px;
 }
 
+/* Registered so switching widgets morphs the open panel's width (the shape
+   and the content follow it) instead of snapping. */
+@property --notch-open-w {
+  syntax: "<length>";
+  inherits: true;
+  initial-value: 680px;
+}
+
 /* Playback progress (0 to 1), drawn by the light along the notch edge. */
 @property --media-progress {
   syntax: "<number>";
@@ -42,7 +50,8 @@
 }
 
 .notch-canvas {
-  /* Keep idle sizes in sync with IDLE_LIVE_NOTCH_WIDTH / IDLE_NOTCH_HEIGHT in notch.rs. */
+  /* Widths are set inline per widget / activity (notch-sizes.ts); these are
+     fallbacks. Keep the height in sync with IDLE_NOTCH_HEIGHT in notch.rs. */
   --notch-idle-w: 196px;
   --notch-idle-h: 30px;
   --notch-open-w: 680px;
@@ -65,9 +74,20 @@
     --media-progress 520ms linear;
 }
 
-/* Media playing: the idle notch grows a little, giving the light more room. */
-.notch-canvas[data-live="true"] {
-  --notch-idle-w: 224px;
+/* Set to hide while idle, with nothing to show: the notch folds back into the
+   top edge of the screen (its window hides once the motion is over), and
+   grows out of it again when it opens. */
+.notch-canvas[data-absent="true"][data-mode="idle"] {
+  --notch-w: calc(var(--notch-idle-w) * 0.6);
+  --notch-h: 0px;
+  --notch-r: 0px;
+  --shoulder: 0px;
+}
+
+/* Folded away, the 1px rim would linger as a line on the screen. */
+.notch-canvas[data-absent="true"][data-mode="idle"] .notch-rim {
+  opacity: 0;
+  transition-duration: 120ms;
 }
 
 /* Quick Accent: the notch widens into a row of characters. */
@@ -104,8 +124,10 @@
   --notch-r: var(--radius-panel);
   --shoulder: 14px;
   /* Opening flows down from the notch: width with a hint of overshoot,
-     height with a drawer curve so the panel "pours" out. */
+     height with a drawer curve so the panel "pours" out. Switching widgets
+     reuses the same curves, so the panel breathes to its new size. */
   transition:
+    --notch-open-w 340ms var(--ease-liquid),
     --notch-w 340ms var(--ease-liquid),
     --notch-h 300ms var(--ease-drawer),
     --notch-r 300ms var(--ease-drawer),

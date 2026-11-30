@@ -1,7 +1,10 @@
 //! Placeholder implementations for platforms that are not supported yet.
 //! They fail loudly (returning errors) instead of silently doing nothing.
 
-use super::{DisplayInfo, DropZoneHandler, FolderChangeHandler, HookEvent, InstalledApp, PressedModifiers, MediaArtwork, MediaCommand, MediaSnapshot, ScreenRect, ShellVerb};
+use super::{
+    DisplayInfo, DropZoneHandler, FolderChangeHandler, HookEvent, InstalledApp, MediaArtwork, MediaCommand,
+    MediaSnapshot, PressedModifiers, ScreenRect, ShellVerb,
+};
 
 const UNSUPPORTED: &str = "This feature is not implemented on this platform yet";
 
@@ -153,7 +156,8 @@ pub fn unprotect_for_user(_bytes: &[u8]) -> Result<Vec<u8>, String> {
 
 /// UTC here: other platforms are not supported yet.
 pub fn local_minutes_of_day() -> u32 {
-    let seconds = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |elapsed| elapsed.as_secs());
+    let seconds =
+        std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |elapsed| elapsed.as_secs());
     ((seconds / 60) % (24 * 60)) as u32
 }
 
@@ -243,10 +247,114 @@ pub fn restore_foreground(_handle: isize) {}
 
 pub fn force_foreground(_handle: isize) {}
 
+pub fn raise_window(_handle: isize) {}
+
 pub fn cursor_position() -> Option<(i32, i32)> {
     None
 }
 
 pub fn fullscreen_foreground_rect(_own_window: isize) -> Option<ScreenRect> {
     None
+}
+
+pub fn list_app_windows(_own_process: u32) -> Vec<crate::platform::AppWindow> {
+    Vec::new()
+}
+
+pub fn activate_window(_handle: isize) {}
+
+pub fn minimize_window(_handle: isize) {}
+
+pub fn close_window(_handle: isize) {}
+
+pub fn window_process(_handle: isize) -> u32 {
+    0
+}
+
+pub fn primary_taskbar_handle() -> isize {
+    0
+}
+
+pub fn taskbar_auto_hides() -> bool {
+    false
+}
+
+pub fn set_taskbar_auto_hide(_auto_hide: bool) {}
+
+pub fn primary_taskbar_erased() -> bool {
+    false
+}
+
+pub fn erase_primary_taskbar(_erased: bool) {}
+
+pub fn reserve_bottom_edge(_window: isize, _monitor: ScreenRect, _height: i32) -> Result<ScreenRect, String> {
+    unsupported()
+}
+
+pub fn release_edge(_window: isize) {}
+
+pub fn window_app_id(_handle: isize) -> Option<String> {
+    None
+}
+
+pub fn process_package_app_id(_process_id: u32) -> Option<String> {
+    None
+}
+
+pub fn known_folder_roots() -> Vec<(String, String)> {
+    Vec::new()
+}
+
+pub fn read_dest_list(_path: &std::path::Path) -> Result<Vec<u8>, String> {
+    unsupported()
+}
+
+pub fn read_custom_destinations(_path: &std::path::Path) -> Result<Vec<crate::platform::RawJumpCategory>, String> {
+    unsupported()
+}
+
+pub fn launch_shell_target(_target: &str, _arguments: &str, _working_directory: &str) -> Result<(), String> {
+    unsupported()
+}
+
+pub fn register_thumbnail(_destination: isize, _source: isize) -> Result<isize, String> {
+    unsupported()
+}
+
+pub fn place_thumbnail(_thumbnail: isize, _rect: ScreenRect) -> Result<(), String> {
+    unsupported()
+}
+
+pub fn unregister_thumbnail(_thumbnail: isize) {}
+
+pub fn window_frame_size(_handle: isize) -> Option<(i32, i32)> {
+    None
+}
+
+pub fn send_volume_steps(_up: bool, _count: u32) -> Result<(), String> {
+    unsupported()
+}
+
+pub fn send_system_shortcut(_shortcut: crate::platform::SystemShortcut) -> Result<(), String> {
+    unsupported()
+}
+
+pub fn virtual_desktops() -> crate::platform::VirtualDesktops {
+    crate::platform::VirtualDesktops { names: vec![None], current: 0 }
+}
+
+pub fn battery_status() -> Option<crate::platform::BatteryStatus> {
+    None
+}
+
+pub fn memory_load() -> Option<u8> {
+    None
+}
+
+pub fn uptime_ms() -> u64 {
+    0
+}
+
+pub fn user_display_name() -> Option<String> {
+    std::env::var("USER").ok()
 }
