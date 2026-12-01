@@ -1,12 +1,12 @@
-L8 Toolkit 0.2.0 brings your screens into the notch, and lets you pin what matters in Recents.
+L8 Toolkit 0.2.1 brings two new pieces of the desktop: a dock in place of the taskbar, and a status area in the top-right corner.
 
-- **Displays**: a new tab sets the brightness of every screen, the laptop's own panel and external monitors alike. Behind "⋯", the monitor's contrast, speakers and input source when it supports them. A "Link" pill gives every screen one brightness, and "Turn off screens" puts them to sleep.
-- **Evening mode**: from one time to another (20:00 to 07:00 by default) your screens take their evening brightness and color temperature, then get back exactly the settings they had. "Try it now" shows the result first. In Settings › Displays.
-- **Presets**: save the current settings of your screens under a name (Movie, Reading…) and apply them in one click; each preset shows what it holds.
-- **Color temperature**: pick a monitor's own presets (sRGB, 5000 K, 6500 K…) in Settings › Displays.
-- **Pinned items in Recents**: pin a screenshot, a text or a file (pin button or Ctrl+P) and it stays at the head of the list, never pushed out, even by "Clear all".
-- **Shortcuts that follow the tabs**: Alt+1, Alt+2… open the tabs in the order they appear, whichever widgets are turned off.
+- **Dock**: L8's own dock at the bottom of the screen, with your pinned apps, the apps you have open and live previews of their windows. The mouse wheel over it turns the volume up and down, in its own small bar. Apps with open windows are marked by dots, dashes or a line, as you prefer.
+- **Start panel**: the dock's Start button opens L8's Start panel over a dimmed, softly blurred screen, or Windows' own Start menu if you prefer.
+- **Status area**: the taskbar's system items in a small pill hanging from the top-right edge: background apps, Bluetooth, network, sound, battery and clock. Hover an item for a glance (the volume gauge, the charge), click it for the full panel: Wi-Fi networks on every adapter, sound devices and the per-app mixer, the power mode, a calendar.
+- **Your items, your order**: choose which items the status area shows and in what order, its theme, material, edge glow and shape, in Settings › Status area.
+- **Light compact notch**: in the light theme, the notch and the pill can stay light when folded.
+- **Fix**: a notch set to hide at rest no longer stays visible while a paused video or song is open in the browser.
 
-External monitors are driven over DDC/CI, which must be turned on in their own menu. Screens are only queried when you open the Displays tab, and a monitor that misbehaves while being detected is set aside automatically.
+The dock and the status area are off by default: turn them on in Settings › Dock and Settings › Status area.
 
 Installed copies update from Settings › Updates, or from "Install update" in the tray menu.
