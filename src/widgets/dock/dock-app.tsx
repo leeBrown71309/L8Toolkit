@@ -42,9 +42,11 @@ function StartGlyph() {
           <rect x="9" y="2" width="6" height="4.6" rx="2.3" fill="#000" />
         </mask>
       </defs>
-      <rect x="5" y="3.5" width="14" height="17" rx="4.2" mask="url(#start-glyph-notch)" />
-      <circle cx="2.4" cy="9" r="1.6" opacity="0.75" />
-      <circle cx="21.6" cy="15.5" r="1.6" opacity="0.75" />
+      <g className="start-glyph__panel">
+        <rect x="5" y="3.5" width="14" height="17" rx="4.2" mask="url(#start-glyph-notch)" />
+      </g>
+      <circle className="start-glyph__orb start-glyph__orb--left" cx="2.4" cy="9" r="1.6" />
+      <circle className="start-glyph__orb start-glyph__orb--right" cx="21.6" cy="15.5" r="1.6" />
     </svg>
   );
 }

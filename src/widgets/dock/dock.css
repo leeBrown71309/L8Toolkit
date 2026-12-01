@@ -454,6 +454,57 @@ html[data-theme="light"] .dock-stage {
 
 .dock-item--start svg {
   fill: currentColor;
+  overflow: visible;
+}
+
+/* Start stays out of the dock's wave (no rise, no growth): it answers the
+   pointer with its own motion, drawn from its glyph. */
+.dock-item--start {
+  transform: none;
+}
+
+/* Nothing rises, so no tail is needed below it. */
+.dock-item--start::after {
+  height: 8px;
+}
+
+.start-glyph__panel,
+.start-glyph__orb {
+  transform-box: fill-box;
+  transform-origin: center;
+  transition:
+    transform calc(420ms * var(--speed)) var(--ease-liquid),
+    fill calc(260ms * var(--speed)) ease,
+    opacity calc(260ms * var(--speed)) ease;
+}
+
+.start-glyph__orb {
+  opacity: 0.75;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .dock-item--start:hover {
+    color: var(--text-1);
+  }
+
+  /* The panel breathes in a little; its two satellites drift out to the
+     corners and light up in the accent. */
+  .dock-item--start:hover .start-glyph__panel {
+    transform: scale(1.06);
+  }
+
+  .dock-item--start:hover .start-glyph__orb {
+    opacity: 1;
+    fill: var(--accent);
+  }
+
+  .dock-item--start:hover .start-glyph__orb--left {
+    transform: translate(-1px, -3px) scale(1.15);
+  }
+
+  .dock-item--start:hover .start-glyph__orb--right {
+    transform: translate(1px, 3px) scale(1.15);
+  }
 }
 
 /* Desktops and settings: system buttons, drawn like Start. */
@@ -544,7 +595,9 @@ html[data-theme="light"] .dock-stage {
   }
 
   .dock-item,
-  .dock-indicator::before {
+  .dock-indicator::before,
+  .dock-item--start:hover .start-glyph__panel,
+  .dock-item--start:hover .start-glyph__orb {
     transform: none;
   }
 
