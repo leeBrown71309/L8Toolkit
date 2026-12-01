@@ -298,6 +298,12 @@ pub fn primary_taskbar_erased() -> bool {
 
 pub fn erase_primary_taskbar(_erased: bool) {}
 
+pub fn secondary_taskbars_erased() -> bool {
+    true
+}
+
+pub fn erase_secondary_taskbars(_erased: bool) {}
+
 pub fn reserve_bottom_edge(_window: isize, _monitor: ScreenRect, _height: i32) -> Result<ScreenRect, String> {
     unsupported()
 }

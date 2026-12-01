@@ -69,8 +69,8 @@ pub use sound::{
 pub use system_colors::{system_accent_color, system_prefers_light};
 pub use system_glance::{battery_status, memory_load, uptime_ms, user_display_name};
 pub use taskbar::{
-    erase_primary_taskbar, primary_taskbar_erased, primary_taskbar_handle, release_edge, reserve_bottom_edge,
-    set_taskbar_auto_hide, taskbar_auto_hides,
+    erase_primary_taskbar, erase_secondary_taskbars, primary_taskbar_erased, primary_taskbar_handle, release_edge,
+    reserve_bottom_edge, secondary_taskbars_erased, set_taskbar_auto_hide, taskbar_auto_hides,
 };
 pub use thumbnails::{place_thumbnail, register_thumbnail, unregister_thumbnail, window_frame_size};
 pub use tray_host::{click_tray_icon, start_tray_host, stop_tray_host};

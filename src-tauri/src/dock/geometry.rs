@@ -58,6 +58,11 @@ impl DockGeometry {
         }
     }
 
+    /// The point is on this dock's screen (one dock stands on each screen).
+    pub fn holds(&self, x: i32, y: i32) -> bool {
+        x >= self.screen.0 && x < self.screen.2 && y >= self.screen.1 && y <= self.screen.3
+    }
+
     /// Over the bar, or over the band above it too when `with_lift` (icons
     /// grown on hover stay reachable once the pointer is on the dock).
     pub fn is_over_dock(&self, x: i32, y: i32, with_lift: bool) -> bool {
@@ -105,6 +110,15 @@ mod tests {
         assert!(!geometry.is_over_dock(1280, 1360, false), "the empty room above the bar");
         assert!(geometry.is_over_dock(1280, 1360, true), "a grown icon, once hovering");
         assert!(!geometry.is_over_dock(1050, 1400, true), "the side room");
+    }
+
+    #[test]
+    fn a_dock_holds_the_points_of_its_own_screen() {
+        let geometry = DockGeometry::compute((2560, 0, 4480, 1080), 1080, 400.0, 1.0);
+        assert!(geometry.holds(3000, 500));
+        assert!(geometry.holds(3000, 1080), "the bottom edge, where a popover rests");
+        assert!(!geometry.holds(1000, 500), "the primary screen on the left");
+        assert!(!geometry.holds(4480, 500), "past the right edge");
     }
 
     #[test]

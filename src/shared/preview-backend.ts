@@ -110,6 +110,7 @@ const DEFAULT_SETTINGS: AppSettings = {
   recents: { enabled: true, limit: 10, screenshotPeek: true, keepPasswordManagerItems: true },
   dock: {
     enabled: false,
+    allScreens: false,
     mode: "reserved",
     appearance: { theme: "dark", material: "solid", accent: "ember", compactFollowsTheme: false },
     pinned: [{ path: "C:\\Apps\\Mail.exe", name: "Mail" }],

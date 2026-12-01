@@ -104,7 +104,7 @@ pub fn run() {
             }
             // Same for the dock and the status area: only their settings remove them.
             tauri::WindowEvent::CloseRequested { api, .. }
-                if window.label() == dock::DOCK_WINDOW_LABEL
+                if dock::is_dock_label(window.label())
                     || window.label() == dock::POPOVER_WINDOW_LABEL
                     || window.label() == status_area::WINDOW_LABEL =>
             {

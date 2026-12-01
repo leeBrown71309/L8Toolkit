@@ -5,7 +5,7 @@
 use tauri::window::Color;
 use tauri::{AppHandle, Manager, Theme};
 
-use crate::dock::DOCK_WINDOW_LABEL;
+use crate::dock::is_dock_label;
 use crate::notch::NOTCH_WINDOW_LABEL;
 use crate::platform;
 use crate::settings::{SettingsStore, ThemeMode};
@@ -46,14 +46,15 @@ pub fn apply(app: &AppHandle) {
             settings.app_theme,
         )
     });
-    let windows = [
-        (NOTCH_WINDOW_LABEL, notch_theme),
-        (crate::status_area::WINDOW_LABEL, status_theme),
-        (SETTINGS_WINDOW_LABEL, app_theme),
-        (DOCK_WINDOW_LABEL, dock_theme),
+    let mut windows = vec![
+        (NOTCH_WINDOW_LABEL.to_string(), notch_theme),
+        (crate::status_area::WINDOW_LABEL.to_string(), status_theme),
+        (SETTINGS_WINDOW_LABEL.to_string(), app_theme),
     ];
+    // One dock per screen: they all wear the dock's theme.
+    windows.extend(app.webview_windows().into_keys().filter(|label| is_dock_label(label)).map(|label| (label, dock_theme)));
     for (label, theme) in windows {
-        if let Some(window) = app.get_webview_window(label) {
+        if let Some(window) = app.get_webview_window(&label) {
             if let Err(error) = window.set_theme(window_theme(theme)) {
                 log::warn!("Cannot set the {label} window theme: {error}");
             }

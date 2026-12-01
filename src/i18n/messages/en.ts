@@ -353,6 +353,9 @@ export const en = {
   "dockSettings.enable": "Replace the taskbar",
   "dockSettings.enable.description":
     "The dock takes the Windows taskbar's place. Turned off, or when L8 Toolkit quits, the Windows taskbar comes back.",
+  "dockSettings.allScreens": "Dock on every screen",
+  "dockSettings.allScreens.description":
+    "Shows the dock on each connected screen, and replaces the Windows taskbar on all of them. The notch and the status area stay on the primary screen.",
   "dockSettings.mode": "Display",
   "dockSettings.mode.reserved": "Fixed",
   "dockSettings.mode.autoHide": "Auto-hide",

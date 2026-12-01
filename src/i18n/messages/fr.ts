@@ -355,6 +355,9 @@ export const fr: Record<MessageKey, string> = {
   "dockSettings.enable": "Remplacer la barre des tâches",
   "dockSettings.enable.description":
     "Le dock prend la place de la barre des tâches de Windows. Désactivé, ou quand L8 Toolkit se ferme, la barre de Windows revient.",
+  "dockSettings.allScreens": "Dock sur tous les écrans",
+  "dockSettings.allScreens.description":
+    "Affiche le dock sur chaque écran connecté et remplace la barre des tâches Windows sur tous. L'encoche et la zone d'état restent sur l'écran principal.",
   "dockSettings.mode": "Affichage",
   "dockSettings.mode.reserved": "Fixe",
   "dockSettings.mode.autoHide": "Masquage auto",

@@ -105,6 +105,51 @@ pub fn erase_primary_taskbar(erased: bool) {
     }
 }
 
+/// The taskbars Explorer shows on the other monitors ("Show my taskbar on
+/// all displays"), one window each.
+const SECONDARY_TASKBAR_CLASS: PCWSTR = w!("Shell_SecondaryTrayWnd");
+
+fn secondary_taskbars() -> Vec<HWND> {
+    let mut found = Vec::new();
+    let mut after: Option<HWND> = None;
+    // SAFETY: plain window lookups by class name, from the top of the z-order.
+    while let Ok(taskbar) = unsafe { FindWindowExW(None, after, SECONDARY_TASKBAR_CLASS, PCWSTR::null()) } {
+        found.push(taskbar);
+        after = Some(taskbar);
+    }
+    found
+}
+
+fn has_empty_region(taskbar: HWND) -> bool {
+    let mut bounds = RECT::default();
+    // SAFETY: read-only query writing into a local RECT.
+    unsafe { GetWindowRgnBox(taskbar, &mut bounds) == NULLREGION }
+}
+
+/// True while every taskbar of the other monitors carries our empty region
+/// (also true when there is none).
+pub fn secondary_taskbars_erased() -> bool {
+    secondary_taskbars().into_iter().all(has_empty_region)
+}
+
+/// Erases the taskbars of the other monitors, or gives their shape back. Only
+/// a taskbar that carries our empty region is touched when giving back: the
+/// others are the user's, as Explorer made them.
+pub fn erase_secondary_taskbars(erased: bool) {
+    for taskbar in secondary_taskbars() {
+        // SAFETY: on success the window owns the region (no DeleteObject).
+        unsafe {
+            if erased {
+                if !has_empty_region(taskbar) {
+                    SetWindowRgn(taskbar, Some(CreateRectRgn(0, 0, 0, 0)), true);
+                }
+            } else if has_empty_region(taskbar) {
+                SetWindowRgn(taskbar, None, true);
+            }
+        }
+    }
+}
+
 /// Reserves a strip of `height` pixels at the bottom of `monitor` for one of
 /// our windows: maximised windows then stop above it. Returns the strip
 /// Windows granted (it may move it above another app bar).

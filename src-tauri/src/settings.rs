@@ -184,6 +184,9 @@ pub enum StartMenuKind {
 #[serde(rename_all = "camelCase", default)]
 pub struct DockSettings {
     pub enabled: bool,
+    /// A dock on every screen, not only the primary one (the notch and the
+    /// status area stay on the primary screen).
+    pub all_screens: bool,
     pub mode: DockMode,
     /// Theme, material and accent of the dock: the notch has its own.
     pub appearance: AppearanceSettings,
@@ -212,6 +215,7 @@ impl Default for DockSettings {
     fn default() -> Self {
         Self {
             enabled: false,
+            all_screens: false,
             mode: DockMode::Reserved,
             appearance: AppearanceSettings::default(),
             pinned: Vec::new(),

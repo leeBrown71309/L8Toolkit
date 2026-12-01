@@ -5,13 +5,9 @@ import { guessLocale, I18nProvider } from "../i18n/i18n-context";
 import { useSettingsSnapshot } from "../shared/appearance";
 import { isTauriRuntime } from "../shared/backend";
 
-export type WindowKind = "notch" | "settings" | "dock" | "dock-popover" | "status-area";
+import { windowKindForLabel, type WindowKind } from "./window-kind";
 
-const NAMED_WINDOWS = new Set<string>(["settings", "dock", "dock-popover", "status-area"]);
-
-function isNamedWindow(label: string | null): label is Exclude<WindowKind, "notch"> {
-  return label !== null && NAMED_WINDOWS.has(label);
-}
+export type { WindowKind };
 
 // Each window only downloads the code it renders.
 const NotchApp = lazy(() => import("../widgets/notch/notch-app").then((module) => ({ default: module.NotchApp })));
@@ -30,7 +26,7 @@ export function resolveWindowKind(): WindowKind {
   const label = isTauriRuntime
     ? getCurrentWindow().label
     : new URLSearchParams(window.location.search).get("window");
-  return isNamedWindow(label) ? label : "notch";
+  return windowKindForLabel(label);
 }
 
 /** Both windows speak the language chosen in the settings, live. */

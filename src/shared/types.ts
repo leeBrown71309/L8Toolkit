@@ -92,6 +92,8 @@ export interface PinnedApp {
 
 export interface DockSettings {
   enabled: boolean;
+  /** A dock on every screen, not only the primary one. */
+  allScreens: boolean;
   mode: DockMode;
   /** The dock's own theme, material and accent (the notch has its own). */
   appearance: AppearanceSettings;
