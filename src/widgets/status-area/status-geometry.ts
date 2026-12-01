@@ -214,6 +214,17 @@ export function shapePath(shape: StatusShape): string {
   return parts.join(" ");
 }
 
+/**
+ * The open panel's body: from its left side to its right side (outside the
+ * shoulders, inside the corners' sweep) and down to its bottom. What its
+ * shadow has to match, or the shadow draws a smaller card inside the panel.
+ */
+export function bodyBox(shape: StatusShape): { left: number; right: number; bottom: number } | null {
+  if (!shape.tongue) return null;
+  const [first, , , last] = shape.steps;
+  return { left: first.x + first.shoulder, right: last.x + last.corner, bottom: shape.tongue.bottom };
+}
+
 /** What Rust treats as "on" the status area: the pill and the tongue or panel under it. */
 export function drawnRects(shape: StatusShape): DrawnRect[] {
   const [first, second, third, last] = shape.steps;

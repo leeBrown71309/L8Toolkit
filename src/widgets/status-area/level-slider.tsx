@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type CSSProperties, type RefObject } from "react";
+import { useEffect, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from "react";
 
 import { levelAt, levelForKey, levelForWheel } from "./level";
 
@@ -67,6 +67,13 @@ interface LevelSliderProps {
   /** Drawn dimmed: the level stays, the sound is off. */
   muted?: boolean;
   disabled?: boolean;
+  /**
+   * "bar": a thin track with a thumb (panels). "gauge": a tall rounded block
+   * filling from the bottom, no thumb (the volume under the pill), with
+   * `children` drawn in it (its icon).
+   */
+  variant?: "bar" | "gauge";
+  children?: ReactNode;
   onChange: (value: number) => void;
 }
 
@@ -75,7 +82,16 @@ interface LevelSliderProps {
  * and ignores the values coming back from Windows (they lag behind); the
  * fill and the thumb move by transform only.
  */
-export function LevelSlider({ label, value, muted = false, disabled = false, onChange }: LevelSliderProps) {
+export function LevelSlider({
+  label,
+  value,
+  muted = false,
+  disabled = false,
+  variant = "bar",
+  children,
+  onChange,
+}: LevelSliderProps) {
+  const vertical = variant === "gauge";
   const trackRef = useRef<HTMLDivElement>(null);
   const [dragged, setDragged] = useState<number | null>(null);
   // A step (wheel, key) shows at once, until Windows reports the new level.
@@ -99,11 +115,12 @@ export function LevelSlider({ label, value, muted = false, disabled = false, onC
   };
   useWheelLevel(trackRef, shown, step);
 
-  const fromPointer = (clientX: number) => {
+  const fromPointer = (event: { clientX: number; clientY: number }) => {
     const track = trackRef.current;
     if (!track) return shown;
     const box = track.getBoundingClientRect();
-    return levelAt(clientX, box.left, box.width);
+    // A gauge fills upward: its bottom is 0.
+    return vertical ? levelAt(box.bottom - event.clientY, 0, box.height) : levelAt(event.clientX, box.left, box.width);
   };
 
   const style = { "--level": shown } as CSSProperties;
@@ -111,8 +128,9 @@ export function LevelSlider({ label, value, muted = false, disabled = false, onC
   return (
     <div
       ref={trackRef}
-      className="level-slider"
+      className={vertical ? "level-gauge" : "level-slider"}
       role="slider"
+      aria-orientation={vertical ? "vertical" : "horizontal"}
       tabIndex={disabled ? -1 : 0}
       aria-label={label}
       aria-valuemin={0}
@@ -125,16 +143,16 @@ export function LevelSlider({ label, value, muted = false, disabled = false, onC
       onPointerDown={(event) => {
         if (disabled || event.button !== 0) return;
         event.currentTarget.setPointerCapture(event.pointerId);
-        change(fromPointer(event.clientX));
+        change(fromPointer(event));
       }}
       onPointerMove={(event) => {
         if (dragged === null || !event.currentTarget.hasPointerCapture(event.pointerId)) return;
-        change(fromPointer(event.clientX));
+        change(fromPointer(event));
       }}
       onPointerUp={(event) => {
         if (dragged === null) return;
         event.currentTarget.releasePointerCapture(event.pointerId);
-        const final = fromPointer(event.clientX);
+        const final = fromPointer(event);
         send(final);
         setStepped(final);
         setDragged(null);
@@ -147,14 +165,23 @@ export function LevelSlider({ label, value, muted = false, disabled = false, onC
         step(next);
       }}
     >
-      <span className="level-slider__track">
-        <span className="level-slider__fill" />
-      </span>
-      <span className="level-slider__rail" aria-hidden="true">
-        <span className="level-slider__runner">
-          <span className="level-slider__thumb" />
-        </span>
-      </span>
+      {vertical ? (
+        <>
+          <span className="level-gauge__fill" />
+          <span className="level-gauge__content">{children}</span>
+        </>
+      ) : (
+        <>
+          <span className="level-slider__track">
+            <span className="level-slider__fill" />
+          </span>
+          <span className="level-slider__rail" aria-hidden="true">
+            <span className="level-slider__runner">
+              <span className="level-slider__thumb" />
+            </span>
+          </span>
+        </>
+      )}
     </div>
   );
 }

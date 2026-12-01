@@ -9,6 +9,7 @@ import { useWallpaper } from "../dock/use-dock";
 import { useStatusItems } from "./items/status-items";
 import { levelForWheel } from "./level";
 import {
+  bodyBox,
   computeShape,
   drawnRects,
   panelWidth,
@@ -292,7 +293,7 @@ export function StatusAreaApp() {
     "--pill-right-gap": `${windowWidth - shape.pillRight}px`,
     "--summary-x": `${mode === "hover" ? tongueCentre : anchorX}px`,
   } as CSSProperties;
-  const panelBox = mode === "panel" && shape.tongue ? shape.tongue : null;
+  const panelBox = mode === "panel" ? bodyBox(shape) : null;
 
   return (
     <div
@@ -315,9 +316,7 @@ export function StatusAreaApp() {
         className="status-shadow"
         aria-hidden="true"
         style={
-          panelBox
-            ? { left: shape.pillLeft, width: panelBox.right - shape.pillLeft, height: panelBox.bottom }
-            : undefined
+          panelBox ? { left: panelBox.left, width: panelBox.right - panelBox.left, height: panelBox.bottom } : undefined
         }
       />
       <svg className="status-body" aria-hidden="true">

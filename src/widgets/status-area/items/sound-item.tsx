@@ -52,19 +52,40 @@ export function SoundPill({ sound }: { sound: SoundSnapshot }) {
   return <Speaker size={16} weight="fill" aria-hidden="true" />;
 }
 
+/** Under this level, the gauge's fill does not reach its icon: the icon stays light. */
+const GAUGE_ICON_LEVEL = 0.26;
+
+/**
+ * Under the speaker: a tall gauge filling from the bottom, as on a phone.
+ * The wheel, a click or a drag on it sets the volume; the device is named below.
+ */
 export function SoundSummary({ sound }: { sound: SoundSnapshot }) {
   const { t, locale } = useI18n();
-  const name = deviceName(sound.outputs, sound.output);
+  const output = sound.output;
+  if (!output) {
+    return <span className="status-summary__line">{t("status.sound.noOutput")}</span>;
+  }
+  const name = deviceName(sound.outputs, output);
+  const Speaker = speakerIcon(output);
   return (
-    <span className="status-summary__line">
-      <strong>{describeOutput(t, locale, sound)}</strong>
-      {name && (
-        <>
-          <span className="status-summary__dot" aria-hidden="true" />
-          <span className="status-summary__ellipsis">{name}</span>
-        </>
-      )}
-    </span>
+    <div className="volume-hud">
+      <LevelSlider
+        variant="gauge"
+        label={t("status.sound.volume")}
+        value={output.volume}
+        muted={output.muted}
+        onChange={(volume) => setVolume("output", volume)}
+      >
+        <Speaker
+          size={18}
+          weight="fill"
+          className="volume-hud__icon"
+          data-covered={output.volume >= GAUGE_ICON_LEVEL && !output.muted ? true : undefined}
+        />
+      </LevelSlider>
+      <span className="volume-hud__value">{describeOutput(t, locale, sound)}</span>
+      {name && <span className="volume-hud__device">{name}</span>}
+    </div>
   );
 }
 

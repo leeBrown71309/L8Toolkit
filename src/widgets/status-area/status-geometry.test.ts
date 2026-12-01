@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
 
 import {
+  bodyBox,
   computeShape,
   drawnRects,
   PANEL_WIDTH,
@@ -101,6 +102,16 @@ describe("status area shape", () => {
     expect(shape.pillRight - shape.pillLeft).toBe(PANEL_WIDTH);
     expect(shape.tongue).toEqual({ left: shape.pillLeft, right: RIGHT, bottom: PILL_HEIGHT + 300 });
     expect(drawnRects(shape)).toHaveLength(2);
+  });
+
+  test("the panel's shadow box is its outer body, not the content inside it", () => {
+    const shape = computeShape(input({ mode: "panel" }));
+    const box = bodyBox(shape);
+    expect(box).not.toBeNull();
+    expect(box?.left).toBeLessThan(shape.pillLeft);
+    expect(box?.right).toBeGreaterThan(shape.pillRight);
+    expect(box?.bottom).toBe(shape.tongue?.bottom);
+    expect(bodyBox(computeShape(input({ mode: "idle" })))).toBeNull();
   });
 
   test("folded away, the outline lies flat on the top edge", () => {
