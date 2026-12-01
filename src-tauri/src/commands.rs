@@ -330,10 +330,11 @@ pub fn status_area_ready(app: AppHandle) {
     status_area::page_ready(&app);
 }
 
-/// What the status area draws (CSS px rectangles) and whether its panel is open.
+/// What the status area draws (CSS px rectangles), whether its panel is open
+/// and whether the pill is on screen (folded away, the rects say where it would be).
 #[tauri::command]
-pub fn status_area_layout(app: AppHandle, rects: Vec<DrawnRect>, panel_open: bool) {
-    status_area::set_layout(&app, rects, panel_open);
+pub fn status_area_layout(app: AppHandle, rects: Vec<DrawnRect>, panel_open: bool, present: bool) {
+    status_area::set_layout(&app, rects, panel_open, present);
 }
 
 #[tauri::command]

@@ -37,11 +37,28 @@
   --accent-strong: color-mix(in oklab, var(--accent), white 18%);
   --accent-warmth: color-mix(in srgb, var(--accent) 7%, transparent);
 
-  /* The idle notch is always black: it stands for the camera housing. */
+  /* The idle notch is black: it stands for the camera housing (unless the
+     user lets the folded shapes follow the light theme, see below). */
   --bezel-black: #000000;
   /* Music without a cover color: a warm white on the black notch. The
      accent is kept for Search; music takes its colors from the cover. */
   --media-on-black: #ebe8e1;
+  /* Text on the folded shapes (live activities, the status pill). */
+  --idle-ink: #f3f2ef;
+  --idle-ink-dim: rgb(243 242 239 / 0.7);
+  --idle-ink-faint: rgb(243 242 239 / 0.58);
+  --idle-edge-light: rgb(255 255 255 / 0.22);
+}
+
+/* Light theme with "folded shape follows the theme": the idle notch and the
+   status pill turn porcelain too, their text dark. */
+html[data-theme="light"][data-compact="follow"] {
+  --bezel-black: #fbfbfa;
+  --media-on-black: #3b3a40;
+  --idle-ink: #19191c;
+  --idle-ink-dim: rgb(25 25 28 / 0.68);
+  --idle-ink-faint: rgb(25 25 28 / 0.5);
+  --idle-edge-light: rgb(0 0 0 / 0.14);
 }
 
 /* ---------- Dark: Obsidian ---------- */

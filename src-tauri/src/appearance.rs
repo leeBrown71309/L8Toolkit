@@ -35,15 +35,20 @@ pub fn window_background(theme: ThemeMode) -> Color {
     }
 }
 
-/// Three themes: the notch's (the status area shares it), the dock's, and the
-/// app's own (Settings).
+/// Four themes: the notch's, the status area's, the dock's, and the app's own
+/// (Settings).
 pub fn apply(app: &AppHandle) {
-    let (notch_theme, dock_theme, app_theme) = app
-        .state::<SettingsStore>()
-        .read(|settings| (settings.appearance.theme, settings.dock.appearance.theme, settings.app_theme));
+    let (notch_theme, status_theme, dock_theme, app_theme) = app.state::<SettingsStore>().read(|settings| {
+        (
+            settings.appearance.theme,
+            settings.status_area.appearance.theme,
+            settings.dock.appearance.theme,
+            settings.app_theme,
+        )
+    });
     let windows = [
         (NOTCH_WINDOW_LABEL, notch_theme),
-        (crate::status_area::WINDOW_LABEL, notch_theme),
+        (crate::status_area::WINDOW_LABEL, status_theme),
         (SETTINGS_WINDOW_LABEL, app_theme),
         (DOCK_WINDOW_LABEL, dock_theme),
     ];

@@ -48,6 +48,12 @@ const MIXER_EVERY_TICKS: u32 = 10;
 const WINDOW_CHECK_EVERY_TICKS: u32 = 4;
 /// Forgiving margin around the idle pill (CSS px): it is small.
 const IDLE_PADDING: f64 = 4.0;
+/// Folded away (hidden at rest), the pill comes back when the pointer is
+/// pushed against the top edge above it this long (~250 ms, like the notch):
+/// nothing shows the target, and pointers often just pass by.
+const TOP_EDGE_DWELL_TICKS: u32 = 5;
+/// The page folds the pill into the edge before the window hides.
+const FOLD_SETTLE_DELAY: Duration = Duration::from_millis(420);
 
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -90,6 +96,11 @@ struct State {
     page_ready: bool,
     /// The window steps aside for fullscreen apps.
     stepped_aside: bool,
+    /// The pill is drawn; false while it is folded into the screen's edge
+    /// (hidden at rest), when `rects` say where it would be.
+    present: bool,
+    /// Bumped by every on/off change, to cancel a pending hide.
+    sync_generation: u64,
     power: Option<PowerStatus>,
 }
 
@@ -128,8 +139,16 @@ pub fn initialize(app: &AppHandle) {
     sync(app);
 }
 
-/// Shows or removes the pill according to the settings.
+/// Shows or removes the pill according to the settings. Switched off, the
+/// page folds it back into the screen's edge (it reads the setting too); the
+/// window hides once that motion is over.
 fn sync(app: &AppHandle) {
+    let generation = {
+        let controller = app.state::<StatusAreaController>();
+        let mut state = controller.state();
+        state.sync_generation += 1;
+        state.sync_generation
+    };
     if !settings(app).enabled {
         {
             let controller = app.state::<StatusAreaController>();
@@ -137,10 +156,20 @@ fn sync(app: &AppHandle) {
             state.interactive = false;
             state.panel_open = false;
         }
-        if let Some(window) = window(app) {
-            log_failure("hide the status area", window.hide());
-            log_failure("make the status area click-through", window.set_ignore_cursor_events(true));
-        }
+        let Some(window) = window(app) else {
+            return;
+        };
+        log_failure("make the status area click-through", window.set_ignore_cursor_events(true));
+        let app = app.clone();
+        thread::spawn(move || {
+            thread::sleep(FOLD_SETTLE_DELAY);
+            let current = app.state::<StatusAreaController>().state().sync_generation;
+            if current == generation && !settings(&app).enabled {
+                if let Some(window) = self::window(&app) {
+                    log_failure("hide the status area", window.hide());
+                }
+            }
+        });
         return;
     }
     match window(app) {
@@ -239,12 +268,14 @@ pub fn snapshot(app: &AppHandle) -> StatusAreaSnapshot {
     StatusAreaSnapshot { power, sound: sound::view(app) }
 }
 
-/// What the page draws now, and whether its panel is open.
-pub fn set_layout(app: &AppHandle, rects: Vec<DrawnRect>, panel_open: bool) {
+/// What the page draws now, whether its panel is open, and whether the pill
+/// is on screen at all.
+pub fn set_layout(app: &AppHandle, rects: Vec<DrawnRect>, panel_open: bool, present: bool) {
     let controller = app.state::<StatusAreaController>();
     let mut state = controller.state();
     state.rects = geometry::valid_rects(rects);
     state.panel_open = panel_open;
+    state.present = present;
 }
 
 pub fn set_power_mode(app: &AppHandle, mode: PowerMode) -> Result<(), String> {
@@ -330,10 +361,10 @@ struct PointerWatch {
 /// One pass of the pointer logic: when the window takes the pointer, and a
 /// press outside the open panel folds it.
 fn follow_pointer(app: &AppHandle, watch: &mut PointerWatch) {
-    let (frame, rects, interactive, panel_open, stepped_aside) = {
+    let (frame, rects, interactive, panel_open, stepped_aside, present) = {
         let controller = app.state::<StatusAreaController>();
         let state = controller.state();
-        (state.frame, state.rects.clone(), state.interactive, state.panel_open, state.stepped_aside)
+        (state.frame, state.rects.clone(), state.interactive, state.panel_open, state.stepped_aside, state.present)
     };
     let (Some(frame), Some((x, y))) = (frame, platform::cursor_position()) else {
         return;
@@ -345,7 +376,12 @@ fn follow_pointer(app: &AppHandle, watch: &mut PointerWatch) {
     let pressed = button_down && !watch.was_down;
     watch.was_down = button_down;
     let padding = if interactive || panel_open { 0.0 } else { IDLE_PADDING };
-    let over = frame.is_over(&rects, padding, x, y);
+    // Folded away, only the screen's top edge above the pill calls it back.
+    let over = if present || interactive {
+        frame.is_over(&rects, padding, x, y)
+    } else {
+        frame.is_on_top_edge_above(&rects, x, y)
+    };
 
     if panel_open && pressed && !over {
         log::debug!("Press outside the status panel: folding it");
@@ -356,7 +392,11 @@ fn follow_pointer(app: &AppHandle, watch: &mut PointerWatch) {
     if !interactive {
         // A held button is a drag from elsewhere: it must not wake the pill.
         // An open panel takes the pointer back at once.
-        let needed = if panel_open { 1 } else { HOVER_DWELL_TICKS };
+        let needed = match (panel_open, present) {
+            (true, _) => 1,
+            (false, true) => HOVER_DWELL_TICKS,
+            (false, false) => TOP_EDGE_DWELL_TICKS,
+        };
         if watch.on.update(over && !button_down) >= needed {
             watch.on.0 = 0;
             set_interactive(app, true, Some(frame.local_point(x, y)));

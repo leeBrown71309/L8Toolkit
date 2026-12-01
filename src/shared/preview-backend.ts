@@ -73,12 +73,12 @@ function previewTrack(): NowPlaying {
 }
 
 const DEFAULT_SETTINGS: AppSettings = {
-  schemaVersion: 5,
+  schemaVersion: 6,
   language: "system",
   appTheme: "dark",
   launchAtStartup: false,
   pauseInFullscreen: true,
-  appearance: { theme: "dark", material: "solid", accent: "ember" },
+  appearance: { theme: "dark", material: "solid", accent: "ember", compactFollowsTheme: false },
   notch: { idleDisplay: "visible", hoverToOpen: true, openFromTopEdge: true },
   spotlight: {
     enabled: true,
@@ -103,7 +103,7 @@ const DEFAULT_SETTINGS: AppSettings = {
   dock: {
     enabled: false,
     mode: "reserved",
-    appearance: { theme: "dark", material: "solid", accent: "ember" },
+    appearance: { theme: "dark", material: "solid", accent: "ember", compactFollowsTheme: false },
     pinned: [{ path: "C:\\Apps\\Mail.exe", name: "Mail" }],
     showRunningIndicators: true,
     showDesktops: true,
@@ -113,7 +113,15 @@ const DEFAULT_SETTINGS: AppSettings = {
     wheelVolume: true,
     animation: { magnification: "medium", wave: true, speed: "normal", bounce: true, hideDelayMs: 500 },
   },
-  statusArea: { enabled: true, items: ["tray", "network", "sound", "battery", "clock"], batteryPercent: true, clockDate: false },
+  statusArea: {
+    enabled: true,
+    items: ["tray", "network", "sound", "battery", "clock"],
+    batteryPercent: true,
+    clockDate: false,
+    appearance: { theme: "dark", material: "solid", accent: "ember", compactFollowsTheme: false },
+    showShape: true,
+    glow: true,
+  },
   displays: {
     enabled: true,
     linkBrightness: false,

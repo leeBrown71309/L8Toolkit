@@ -142,8 +142,12 @@ export interface Backend {
   statusAreaState(): Promise<StatusAreaSnapshot>;
   /** The status area's page has drawn itself: Rust can show its window. */
   statusAreaReady(): Promise<void>;
-  /** What the status area draws (the pointer is "on" it only there) and whether its panel is open. */
-  statusAreaLayout(rects: DrawnRect[], panelOpen: boolean): Promise<void>;
+  /**
+   * What the status area draws (the pointer is "on" it only there), whether
+   * its panel is open, and whether it is on screen at all (folded away, the
+   * rects are where it would be: the top edge above them calls it back).
+   */
+  statusAreaLayout(rects: DrawnRect[], panelOpen: boolean, present: boolean): Promise<void>;
   statusAreaSetPowerMode(mode: PowerMode): Promise<void>;
   statusAreaOpenSystemPage(page: SystemPage): Promise<void>;
   /** The default output's (or microphone's) level, 0 to 1. */
@@ -232,7 +236,7 @@ const tauriBackend: Backend = {
   dockSetWidth: (width) => invoke("dock_set_width", { width }),
   statusAreaState: () => invoke("status_area_state"),
   statusAreaReady: () => invoke("status_area_ready"),
-  statusAreaLayout: (rects, panelOpen) => invoke("status_area_layout", { rects, panelOpen }),
+  statusAreaLayout: (rects, panelOpen, present) => invoke("status_area_layout", { rects, panelOpen, present }),
   statusAreaSetPowerMode: (mode) => invoke("status_area_set_power_mode", { mode }),
   statusAreaOpenSystemPage: (page) => invoke("status_area_open_system_page", { page }),
   statusAreaSetVolume: (flow, volume) => invoke("status_area_set_volume", { flow, volume }),

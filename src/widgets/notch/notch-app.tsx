@@ -169,6 +169,9 @@ export function NotchApp() {
   const mainActivity: Activity | null =
     timerAlert && timerShown ? "timer" : activities.includes(primary) ? primary : (activities[0] ?? null);
   const bubbleActivity: Activity | null = activities.find((activity) => activity !== mainActivity) ?? null;
+  // What may keep a hidden notch on screen: media that plays (not a paused
+  // browser tab) or a timer. Must match `idle_notch_wanted` in notch.rs.
+  const keepsHiddenNotch = Boolean(musicShown && media?.playing) || timerShown;
   const activeTab = tabs.includes(tab) ? tab : (tabs[0] ?? "search");
 
   const modeRef = useRef<NotchMode>("idle");
@@ -501,7 +504,7 @@ export function NotchApp() {
   return (
     <NotchShape
       mode={shownMode}
-      absent={notchHiddenWhenIdle && live === null && bubble === null}
+      absent={notchHiddenWhenIdle && !keepsHiddenNotch && !shotShown}
       openWidth={openPanelWidth(activeTab)}
       openHeight={Math.min(panelHeight, MAX_PANEL_HEIGHT)}
       idleWidth={idleWidth}

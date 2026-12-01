@@ -7,15 +7,15 @@ import type { StatusAreaSettings, StatusItem } from "../../shared/types";
 import { useBackendEvent } from "../../shared/use-backend-event";
 import { useWallpaper } from "../dock/use-dock";
 import { useStatusItems } from "./items/status-items";
+import { levelForWheel } from "./level";
 import {
-  computeGeometry,
+  computeShape,
   drawnRects,
-  geometryStyle,
   panelWidth,
   PILL_HEIGHT,
+  shapePath,
   type StatusMode,
 } from "./status-geometry";
-import { levelForWheel } from "./level";
 import { PanelOpenContext, runAction, useMinuteClock, useStatusSources } from "./use-status-area";
 
 import "./status-area.css";
@@ -25,6 +25,9 @@ const FALLBACK_SETTINGS: StatusAreaSettings = {
   items: ["tray", "network", "sound", "battery", "clock"],
   batteryPercent: true,
   clockDate: false,
+  appearance: { theme: "dark", material: "solid", accent: "ember", compactFollowsTheme: false },
+  showShape: true,
+  glow: true,
 };
 
 /** Leaving the pill and its tongue for this long folds the tongue (crossing a gap does not). */
@@ -81,6 +84,25 @@ function useAlignedBackdrop(layerRef: React.RefObject<HTMLElement | null>, image
   }, [layerRef, image]);
 }
 
+/**
+ * True a couple of frames after the window shows: the first render is the
+ * folded shape, so the pill pours out of the screen's edge instead of popping in.
+ */
+function useEntrance(): boolean {
+  const [entered, setEntered] = useState(false);
+  useEffect(() => {
+    let second = 0;
+    const first = requestAnimationFrame(() => {
+      second = requestAnimationFrame(() => setEntered(true));
+    });
+    return () => {
+      cancelAnimationFrame(first);
+      cancelAnimationFrame(second);
+    };
+  }, []);
+  return entered;
+}
+
 function itemAt(target: EventTarget | Element | null): StatusItem | null {
   if (!(target instanceof Element)) return null;
   const item = target.closest<HTMLElement>("[data-status-item]");
@@ -88,21 +110,22 @@ function itemAt(target: EventTarget | Element | null): StatusItem | null {
 }
 
 /**
- * The status area window: a black pill hanging from the top-right edge of
- * the screen with the system's items. Resting on an item drops a tongue
- * under it with the basics; moving along the pill slides the tongue from
- * item to item; a click pours the pill into a panel with the details.
+ * The status area window: a pill hanging from the top-right edge of the
+ * screen with the system's items. Resting on an item pours a tongue out of
+ * the pill under it with the basics; moving along the pill slides the tongue
+ * from item to item; a click pours the whole pill into a panel with the details.
  */
 export function StatusAreaApp() {
   const { t } = useI18n();
   const snapshot = useSettingsSnapshot();
   const settings = snapshot?.settings.statusArea ?? FALLBACK_SETTINGS;
-  // It belongs to the notch's family: same theme, material and accent.
-  const appearance = snapshot?.settings.appearance;
+  const appearance = snapshot ? settings.appearance : undefined;
   useApplyAppearance(appearance, snapshot?.systemAccentColor ?? null);
   const refracts = appearance?.material === "mica" || appearance?.material === "acrylic";
   const wallpaper = useWallpaper(refracts);
   const backdrop = refracts ? wallpaper : null;
+  // Shared with the notch: hidden at rest, the pill folds into the edge.
+  const visibleAtRest = snapshot?.settings.notch.idleDisplay !== "hidden";
 
   const { power, sound } = useStatusSources();
   const now = useMinuteClock();
@@ -112,6 +135,8 @@ export function StatusAreaApp() {
   const [hovered, setHovered] = useState<StatusItem | null>(null);
   const [panelItem, setPanelItem] = useState<StatusItem | null>(null);
   const [anchorX, setAnchorX] = useState(0);
+  const entered = useEntrance();
+  const present = entered && settings.enabled && (visibleAtRest || mode !== "idle");
 
   const rowRef = useRef<HTMLDivElement>(null);
   const summaryRef = useRef<HTMLDivElement>(null);
@@ -127,18 +152,9 @@ export function StatusAreaApp() {
   const windowWidth = useWindowWidth();
   useAlignedBackdrop(backdropRef, backdrop);
 
-  const geometry = useMemo(
-    () =>
-      computeGeometry({
-        windowWidth,
-        mode,
-        pillContentWidth: row.width,
-        anchorX,
-        tongueContent: summary,
-        panelHeight: panel.height,
-      }),
-    [windowWidth, mode, row.width, anchorX, summary, panel.height],
-  );
+  const shapeInput = { windowWidth, mode, present, pillContentWidth: row.width, anchorX, tongueContent: summary, panelHeight: panel.height };
+  const shape = useMemo(() => computeShape(shapeInput), [windowWidth, mode, present, row.width, anchorX, summary, panel.height]);
+  const path = useMemo(() => `path("${shapePath(shape)}")`, [shape]);
 
   // The tongue follows the hovered item (and the pill when items reflow).
   const anchorItem = mode === "panel" ? panelItem : hovered;
@@ -151,11 +167,16 @@ export function StatusAreaApp() {
     setAnchorX(box.left + box.width / 2);
   }, [anchorItem, row.width, items.length]);
 
-  // Rust lets the pointer through everywhere but on what is drawn.
-  const rects = useMemo(() => drawnRects(geometry), [geometry]);
+  // Rust lets the pointer through everywhere but on what is drawn; folded
+  // away, it watches the top edge above where the pill would be.
+  const rects = useMemo(
+    () => drawnRects(present ? shape : computeShape({ ...shapeInput, mode: "idle", present: true })),
+    // shapeInput is rebuilt each render; its parts are the real dependencies.
+    [present, shape, windowWidth, row.width, anchorX],
+  );
   useEffect(() => {
-    runAction(backend.statusAreaLayout(rects, mode === "panel"), "report the status area's layout");
-  }, [rects, mode]);
+    runAction(backend.statusAreaLayout(rects, mode === "panel", present), "report the status area's layout");
+  }, [rects, mode, present]);
 
   // Shown once rendered (the window starts hidden). A timer, not an
   // animation frame: a hidden window draws no frames.
@@ -220,7 +241,8 @@ export function StatusAreaApp() {
       fold();
       return;
     }
-    const item = itemAt(document.elementFromPoint(point[0], point[1]));
+    // Pushed against the top edge (hidden at rest): the item under it, in the pill's middle.
+    const item = itemAt(document.elementFromPoint(point[0], Math.max(point[1], PILL_HEIGHT / 2)));
     if (item) hoverItem(item);
   });
 
@@ -262,12 +284,22 @@ export function StatusAreaApp() {
     if (mode === "panel" && !panelView) setMode("idle");
   }, [mode, hoveredView, panelView]);
 
-  const stageStyle = { ...geometryStyle(geometry), "--pill-h": `${PILL_HEIGHT}px` } as CSSProperties;
+  const tongueCentre = shape.tongue ? (shape.tongue.left + shape.tongue.right) / 2 : anchorX;
+  const stageStyle = {
+    "--pill-h": `${PILL_HEIGHT}px`,
+    "--pill-left": `${shape.pillLeft}px`,
+    "--pill-right-gap": `${windowWidth - shape.pillRight}px`,
+    "--summary-x": `${mode === "hover" ? tongueCentre : anchorX}px`,
+  } as CSSProperties;
+  const panelBox = mode === "panel" && shape.tongue ? shape.tongue : null;
 
   return (
     <div
       className="status-stage"
       data-mode={mode}
+      data-present={present}
+      data-shape={settings.showShape}
+      data-glow={settings.showShape && settings.glow}
       style={stageStyle}
       onPointerMove={onPointerMove}
       onPointerLeave={scheduleFold}
@@ -278,18 +310,29 @@ export function StatusAreaApp() {
         if (mode === "panel" && !target.closest(".status-row, .status-panel__frame")) setMode("idle");
       }}
     >
-      <div className="status-shape" aria-hidden="true">
-        <div className="status-shadow" />
-        <div className="status-shoulder status-shoulder--left" />
-        <div className="status-shoulder status-shoulder--right" />
-        <div className="status-layer status-layer--pill" />
-        <div className="status-layer status-layer--tongue" />
-        <div className="status-fillet status-fillet--left" />
-        <div className="status-fillet status-fillet--right" />
-        <div className="status-layer status-layer--surface">
-          {backdrop && <div ref={backdropRef} className="status-backdrop" style={{ backgroundImage: `url("${backdrop}")` }} />}
-          <div className="status-surface" />
-        </div>
+      <div
+        className="status-shadow"
+        aria-hidden="true"
+        style={
+          panelBox
+            ? { left: shape.pillLeft, width: panelBox.right - shape.pillLeft, height: panelBox.bottom }
+            : undefined
+        }
+      />
+      <svg className="status-body" aria-hidden="true">
+        <defs>
+          <linearGradient id="status-edge" x1="0" y1="0" x2="0" y2={PILL_HEIGHT} gradientUnits="userSpaceOnUse">
+            <stop offset="0" stopColor="var(--idle-edge-light)" stopOpacity="0" />
+            <stop offset="0.55" stopColor="var(--idle-edge-light)" stopOpacity="0.35" />
+            <stop offset="1" stopColor="var(--idle-edge-light)" stopOpacity="1" />
+          </linearGradient>
+        </defs>
+        <path className="status-body__fill" style={{ d: path } as CSSProperties} />
+        <path className="status-body__edge" style={{ d: path } as CSSProperties} />
+      </svg>
+      <div className="status-surface" aria-hidden="true" style={{ clipPath: path }}>
+        {backdrop && <div ref={backdropRef} className="status-backdrop" style={{ backgroundImage: `url("${backdrop}")` }} />}
+        <div className="status-surface__tint" />
       </div>
 
       <div className="status-title" aria-hidden={mode !== "panel"}>
@@ -321,7 +364,7 @@ export function StatusAreaApp() {
         )}
       </div>
 
-      <div className="status-panel" inert={mode !== "panel"}>
+      <div className="status-panel" style={{ clipPath: path }} inert={mode !== "panel"}>
         <div ref={panelRef} className="status-panel__frame" style={{ width: panelWidth(windowWidth, row.width) }}>
           {panelView && (
             <PanelOpenContext.Provider value={mode === "panel"}>

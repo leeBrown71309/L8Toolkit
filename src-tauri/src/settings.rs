@@ -237,7 +237,7 @@ impl StatusItem {
 }
 
 /// The status area: the taskbar's system items in a pill at the top right.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
 pub struct StatusAreaSettings {
     pub enabled: bool,
@@ -247,11 +247,27 @@ pub struct StatusAreaSettings {
     pub battery_percent: bool,
     /// The date beside the time.
     pub clock_date: bool,
+    /// Theme, material and accent of the status area: the notch has its own.
+    pub appearance: AppearanceSettings,
+    /// The pill's body is drawn; off, the icons float on the wallpaper (the
+    /// tongue and the panel keep their body, text needs one to be read).
+    pub show_shape: bool,
+    /// A faint light along the pill's lower edge, so it can be found on a
+    /// dark wallpaper.
+    pub glow: bool,
 }
 
 impl Default for StatusAreaSettings {
     fn default() -> Self {
-        Self { enabled: false, items: StatusItem::ALL.to_vec(), battery_percent: true, clock_date: false }
+        Self {
+            enabled: false,
+            items: StatusItem::ALL.to_vec(),
+            battery_percent: true,
+            clock_date: false,
+            appearance: AppearanceSettings::default(),
+            show_shape: true,
+            glow: true,
+        }
     }
 }
 
@@ -332,10 +348,13 @@ pub struct AppearanceSettings {
     pub theme: ThemeMode,
     pub material: Material,
     pub accent: AccentColor,
+    /// The folded shape (idle notch, status pill) takes the light theme too,
+    /// instead of staying black like a camera housing.
+    pub compact_follows_theme: bool,
 }
 
 /// Bumped when stored settings need a migration (see `migrate`).
-pub const SETTINGS_SCHEMA_VERSION: u32 = 5;
+pub const SETTINGS_SCHEMA_VERSION: u32 = 6;
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
@@ -586,6 +605,10 @@ pub fn migrate(settings: &mut AppSettings) -> bool {
         // Version 4 drew Settings with the notch's theme: it keeps that look.
         settings.app_theme = settings.appearance.theme;
     }
+    if settings.schema_version < 6 {
+        // The status area has its own look from version 6: it starts with the notch's.
+        settings.status_area.appearance = settings.appearance;
+    }
     settings.schema_version = SETTINGS_SCHEMA_VERSION;
     true
 }
@@ -725,8 +748,20 @@ mod tests {
             ..StatusAreaSettings::default()
         };
         assert_eq!(status.sanitized().items, vec![StatusItem::Clock, StatusItem::Sound]);
+        assert!(parsed.status_area.show_shape && parsed.status_area.glow);
+        assert!(!parsed.appearance.compact_follows_theme, "the idle notch stays black unless asked");
         let json = serde_json::to_string(&StatusItem::Tray).unwrap();
         assert_eq!(json, "\"tray\"");
+    }
+
+    #[test]
+    fn status_area_starts_with_the_notch_look() {
+        let mut settings: AppSettings =
+            serde_json::from_str(r#"{"schemaVersion":5,"appearance":{"theme":"light","accent":"jade"}}"#).unwrap();
+        assert!(migrate(&mut settings));
+        assert_eq!(settings.status_area.appearance.theme, ThemeMode::Light);
+        assert_eq!(settings.status_area.appearance.accent, AccentColor::Jade);
+        assert_eq!(settings.schema_version, SETTINGS_SCHEMA_VERSION);
     }
 
     #[test]

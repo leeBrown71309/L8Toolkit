@@ -652,7 +652,28 @@ export const en = {
   "status.sound.appVolume": "{name} volume",
   "status.sound.settings": "Sound settings",
 
+  "nav.group.statusArea": "Status area",
   "nav.statusArea": "Status area",
+  "nav.statusAppearance": "Appearance",
+  "statusSettings.idle": "At rest",
+  "statusSettings.idle.visible.description": "The pill stays at the top of the screen. Shared with the notch.",
+  "statusSettings.idle.hidden.description":
+    "The pill folds away; push the pointer against the top edge above it to bring it back. Shared with the notch.",
+  "statusAppearance.title": "Status area appearance",
+  "statusAppearance.description": "How the pill in the top-right corner looks, apart from the notch.",
+  "statusAppearance.shape": "Pill",
+  "statusAppearance.showShape": "Show the pill",
+  "statusAppearance.showShape.description":
+    "Off, the icons float on the wallpaper; the details below them keep a background to stay readable.",
+  "statusAppearance.glow": "Edge light",
+  "statusAppearance.glow.description": "A faint light along the pill's edge, so it stands out on a dark wallpaper.",
+  "statusAppearance.accent.description": "Colors the sliders, the selected items and today in the calendar.",
+  "appearance.compact.notch": "Light idle notch",
+  "appearance.compact.notch.description":
+    "In the light theme, the folded notch turns light too. Off, it stays black and only the open panel is light.",
+  "appearance.compact.status": "Light pill",
+  "appearance.compact.status.description":
+    "In the light theme, the pill turns light too. Off, it stays black and only the open panel is light.",
   "statusSettings.title": "Status area",
   "statusSettings.description":
     "Your PC's status in a small pill at the top right. Rest on an item for the basics, click it for the details.",

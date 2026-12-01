@@ -662,7 +662,28 @@ export const fr: Record<MessageKey, string> = {
   "status.sound.appVolume": "Volume de {name}",
   "status.sound.settings": "Paramètres du son",
 
+  "nav.group.statusArea": "Zone d'état",
   "nav.statusArea": "Zone d'état",
+  "nav.statusAppearance": "Apparence",
+  "statusSettings.idle": "Au repos",
+  "statusSettings.idle.visible.description": "La pastille reste en haut de l'écran. Réglage partagé avec l'encoche.",
+  "statusSettings.idle.hidden.description":
+    "La pastille se replie ; poussez le pointeur contre le bord supérieur, au-dessus d'elle, pour la faire revenir. Réglage partagé avec l'encoche.",
+  "statusAppearance.title": "Apparence de la zone d'état",
+  "statusAppearance.description": "L'allure de la pastille en haut à droite, indépendamment de l'encoche.",
+  "statusAppearance.shape": "Pastille",
+  "statusAppearance.showShape": "Afficher la pastille",
+  "statusAppearance.showShape.description":
+    "Désactivé, les icônes flottent sur le fond d'écran ; les détails sous elles gardent un fond pour rester lisibles.",
+  "statusAppearance.glow": "Lumière sur le contour",
+  "statusAppearance.glow.description": "Une lumière discrète le long du bord de la pastille, pour la repérer sur un fond d'écran sombre.",
+  "statusAppearance.accent.description": "Colore les curseurs, les éléments choisis et le jour actuel du calendrier.",
+  "appearance.compact.notch": "Encoche claire au repos",
+  "appearance.compact.notch.description":
+    "En mode clair, l'encoche repliée devient claire elle aussi. Désactivé, elle reste noire et seul le panneau ouvert est clair.",
+  "appearance.compact.status": "Pastille claire",
+  "appearance.compact.status.description":
+    "En mode clair, la pastille devient claire elle aussi. Désactivé, elle reste noire et seul le panneau ouvert est clair.",
   "statusSettings.title": "Zone d'état",
   "statusSettings.description":
     "L'état de votre PC dans une petite pastille en haut à droite. Survolez un élément pour l'essentiel, cliquez pour les détails.",

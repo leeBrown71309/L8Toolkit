@@ -24,6 +24,7 @@ export function NotchAppearanceSection({ snapshot, controller }: NotchAppearance
         appearance={snapshot.settings.appearance}
         systemAccentColor={snapshot.systemAccentColor}
         accentDescription={t("appearance.accent.description")}
+        compact={{ label: t("appearance.compact.notch"), description: t("appearance.compact.notch.description") }}
         onChange={update}
       />
     </>

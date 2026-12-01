@@ -4,7 +4,7 @@ import type { ComponentType } from "react";
 import { useI18n } from "../../i18n/i18n-context";
 import type { MessageKey } from "../../i18n/messages/en";
 import type { SettingsSnapshot, StatusAreaSettings, StatusItem } from "../../shared/types";
-import { SectionHeader, SettingRow, SettingsGroup, Toggle } from "../components/controls";
+import { SectionHeader, Segmented, SettingRow, SettingsGroup, Toggle } from "../components/controls";
 import type { SettingsController } from "../use-settings-controller";
 
 interface StatusAreaSectionProps {
@@ -66,6 +66,28 @@ export function StatusAreaSection({ snapshot, controller }: StatusAreaSectionPro
           label={t("statusSettings.enable")}
           description={t("statusSettings.enable.description")}
           control={<Toggle label={t("statusSettings.enable")} checked={status.enabled} onChange={(enabled) => update({ enabled })} />}
+        />
+        <SettingRow
+          label={t("statusSettings.idle")}
+          description={
+            snapshot.settings.notch.idleDisplay === "hidden"
+              ? t("statusSettings.idle.hidden.description")
+              : t("statusSettings.idle.visible.description")
+          }
+          disabled={!status.enabled}
+          control={
+            <Segmented
+              label={t("statusSettings.idle")}
+              value={snapshot.settings.notch.idleDisplay}
+              options={[
+                { value: "visible", label: t("notchSettings.idle.visible") },
+                { value: "hidden", label: t("notchSettings.idle.hidden") },
+              ]}
+              onChange={(idleDisplay) =>
+                controller.updateSettings((settings) => ({ ...settings, notch: { ...settings.notch, idleDisplay } }))
+              }
+            />
+          }
         />
       </SettingsGroup>
 

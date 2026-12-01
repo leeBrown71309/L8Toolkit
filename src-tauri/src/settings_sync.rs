@@ -82,6 +82,7 @@ pub fn apply(app: &AppHandle, requested: AppSettings) -> Result<SettingsSnapshot
 
     let themes_changed = next.appearance != previous.appearance
         || next.dock.appearance != previous.dock.appearance
+        || next.status_area.appearance != previous.status_area.appearance
         || next.app_theme != previous.app_theme;
     if themes_changed {
         appearance::apply(app);

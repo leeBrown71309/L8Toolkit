@@ -48,6 +48,8 @@ export interface AppearanceSettings {
   theme: ThemeMode;
   material: Material;
   accent: AccentColor;
+  /** The folded shape (idle notch, status pill) takes the light theme too, instead of staying black. */
+  compactFollowsTheme: boolean;
 }
 
 export type OpenSource = "hotkey" | "hover" | "tray" | "drop";
@@ -119,6 +121,12 @@ export interface StatusAreaSettings {
   batteryPercent: boolean;
   /** The date beside the time. */
   clockDate: boolean;
+  /** The status area's own theme, material and accent. */
+  appearance: AppearanceSettings;
+  /** The pill's body is drawn; off, the icons float on the wallpaper. */
+  showShape: boolean;
+  /** A faint light along the pill's lower edge. */
+  glow: boolean;
 }
 
 export interface BatteryDetails {

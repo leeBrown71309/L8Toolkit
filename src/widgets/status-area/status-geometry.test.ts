@@ -1,90 +1,121 @@
 import { describe, expect, test } from "bun:test";
 
 import {
-  computeGeometry,
+  computeShape,
   drawnRects,
-  FILLET,
   PANEL_WIDTH,
   PILL_HEIGHT,
-  PILL_MARGIN,
-  PILL_RADIUS,
+  pillRightEdge,
+  shapePath,
   type GeometryInput,
-  type StatusGeometry,
+  type StatusShape,
 } from "./status-geometry";
 
 /** WINDOW_WIDTH in status_area/geometry.rs. */
 const WINDOW_WIDTH = 460;
+const RIGHT = pillRightEdge(WINDOW_WIDTH);
 
 function input(patch: Partial<GeometryInput>): GeometryInput {
   return {
     windowWidth: WINDOW_WIDTH,
     mode: "hover",
-    pillContentWidth: 220,
-    anchorX: WINDOW_WIDTH - PILL_MARGIN - 60,
-    tongueContent: { width: 120, height: 34 },
+    present: true,
+    pillContentWidth: 200,
+    anchorX: RIGHT - 100,
+    tongueContent: { width: 120, height: 30 },
     panelHeight: 300,
     ...patch,
   };
 }
 
-/** The tongue and its fillets stay under the pill's straight bottom edge. */
-function tongueFits(geometry: StatusGeometry): boolean {
-  const inset = geometry.pillRadius + geometry.fillet;
-  return (
-    geometry.tongueLeft >= geometry.pillLeft + inset - 0.001 &&
-    geometry.tongueLeft + geometry.tongueWidth <= geometry.pillLeft + geometry.pillWidth - inset + 0.001
-  );
+/** The contour runs left to right: no step starts before the previous one ends. */
+function isOrdered(shape: StatusShape): boolean {
+  return shape.steps.every((part, index) => {
+    const previous = shape.steps[index - 1];
+    return part.width >= 0 && (!previous || part.x >= previous.x + previous.width - 0.001);
+  });
 }
 
-describe("status area geometry", () => {
-  test("the pill hangs from the top right, with its margin", () => {
-    const geometry = computeGeometry(input({ mode: "idle" }));
-    expect(geometry.pillLeft + geometry.pillWidth).toBe(WINDOW_WIDTH - PILL_MARGIN);
-    expect(geometry.pillWidth).toBe(220);
-    expect(geometry.tongueHeight).toBe(0);
+/** Each step starts at the depth the previous one ended at. */
+function isContinuous(shape: StatusShape): boolean {
+  return shape.steps.every((part, index) => {
+    const previous = shape.steps[index - 1];
+    return previous ? previous.to === part.from : part.from === 0;
+  }) && shape.steps[3].to === 0;
+}
+
+describe("status area shape", () => {
+  test("at rest, a pill hangs from the top right", () => {
+    const shape = computeShape(input({ mode: "idle" }));
+    expect(shape.pillRight).toBe(RIGHT);
+    expect(shape.pillRight - shape.pillLeft).toBe(200);
+    expect(shape.tongue).toBeNull();
+    expect(isOrdered(shape) && isContinuous(shape)).toBe(true);
   });
 
-  test("the tongue centres under the hovered item when it fits", () => {
-    const anchorX = WINDOW_WIDTH - PILL_MARGIN - 110;
-    const geometry = computeGeometry(input({ anchorX }));
-    expect(geometry.tongueLeft + geometry.tongueWidth / 2).toBe(anchorX);
-    expect(tongueFits(geometry)).toBe(true);
+  test("the tongue hangs under the hovered item, with its own curves", () => {
+    const anchorX = RIGHT - 100;
+    const shape = computeShape(input({ anchorX }));
+    expect(shape.tongue).not.toBeNull();
+    expect(((shape.tongue?.left ?? 0) + (shape.tongue?.right ?? 0)) / 2).toBe(anchorX);
+    expect(shape.tongue?.bottom).toBe(PILL_HEIGHT + 30);
+    expect(shape.steps[1].to).toBe(PILL_HEIGHT + 30);
+    expect(isOrdered(shape) && isContinuous(shape)).toBe(true);
   });
 
-  test("a tongue near the right edge slides left instead of overflowing", () => {
-    const geometry = computeGeometry(input({ anchorX: WINDOW_WIDTH - PILL_MARGIN - 10 }));
-    expect(tongueFits(geometry)).toBe(true);
-    expect(geometry.pillWidth).toBe(220);
+  test("a tongue reaching an end of the pill makes that end pour straight into it", () => {
+    const left = computeShape(input({ anchorX: RIGHT - 200, tongueContent: { width: 180, height: 30 } }));
+    expect(left.steps[0].to).toBe(PILL_HEIGHT + 30);
+    expect(left.steps[1].width).toBe(0);
+    expect(left.pillLeft).toBe(left.tongue?.left);
+    expect(isOrdered(left) && isContinuous(left)).toBe(true);
+
+    const right = computeShape(input({ anchorX: RIGHT - 20 }));
+    expect(right.tongue?.right).toBe(RIGHT);
+    expect(right.steps[3].from).toBe(PILL_HEIGHT + 30);
+    expect(isOrdered(right) && isContinuous(right)).toBe(true);
   });
 
-  test("a tongue wider than the pill widens it leftward", () => {
-    const geometry = computeGeometry(input({ tongueContent: { width: 300, height: 34 } }));
-    expect(geometry.pillWidth).toBe(300 + 2 * (PILL_RADIUS + FILLET));
-    expect(geometry.pillLeft + geometry.pillWidth).toBe(WINDOW_WIDTH - PILL_MARGIN);
-    expect(tongueFits(geometry)).toBe(true);
+  test("a tongue wider than the pill flares out from it, leaving no empty pill", () => {
+    const shape = computeShape(input({ tongueContent: { width: 300, height: 30 } }));
+    expect(shape.pillLeft).toBe(shape.tongue?.left);
+    expect(isOrdered(shape) && isContinuous(shape)).toBe(true);
   });
 
-  test("every mode keeps the tongue under the pill", () => {
+  test("every pointer position keeps the contour well formed", () => {
     for (const mode of ["idle", "hover", "panel"] as const) {
-      for (const anchorX of [0, 200, 300, 440, 460]) {
-        expect(tongueFits(computeGeometry(input({ mode, anchorX })))).toBe(true);
+      for (const anchorX of [0, 120, 260, 330, 400, 460]) {
+        for (const width of [40, 120, 260, 420]) {
+          const shape = computeShape(input({ mode, anchorX, tongueContent: { width, height: 30 } }));
+          expect(isOrdered(shape)).toBe(true);
+          expect(isContinuous(shape)).toBe(true);
+          expect(shape.steps[0].x).toBeGreaterThanOrEqual(0);
+        }
       }
     }
   });
 
-  test("the panel is one shape, at least the panel width", () => {
-    const geometry = computeGeometry(input({ mode: "panel" }));
-    expect(geometry.pillWidth).toBe(PANEL_WIDTH);
-    expect(geometry.tongueLeft).toBe(geometry.pillLeft);
-    expect(geometry.tongueWidth).toBe(geometry.pillWidth);
-    expect(geometry.pillRadius).toBe(0);
-    expect(drawnRects(geometry)).toHaveLength(2);
+  test("the panel is one body, at least the panel width", () => {
+    const shape = computeShape(input({ mode: "panel" }));
+    expect(shape.pillRight - shape.pillLeft).toBe(PANEL_WIDTH);
+    expect(shape.tongue).toEqual({ left: shape.pillLeft, right: RIGHT, bottom: PILL_HEIGHT + 300 });
+    expect(drawnRects(shape)).toHaveLength(2);
   });
 
-  test("a folded pill reports only itself", () => {
-    const rects = drawnRects(computeGeometry(input({ mode: "idle" })));
-    expect(rects).toHaveLength(1);
-    expect(rects[0]?.top).toBe(0);
-    expect(rects[0]?.bottom).toBe(PILL_HEIGHT);
+  test("folded away, the outline lies flat on the top edge", () => {
+    const shape = computeShape(input({ present: false }));
+    expect(shape.steps.every((part) => part.from === 0 && part.to === 0)).toBe(true);
+  });
+
+  test("every path has the same commands, so the browser can morph between them", () => {
+    const commands = (path: string) => path.replace(/[-\d.]+/g, "").replace(/\s+/g, " ");
+    const shapes = [
+      computeShape(input({ mode: "idle" })),
+      computeShape(input({})),
+      computeShape(input({ mode: "panel" })),
+      computeShape(input({ present: false })),
+    ];
+    const reference = commands(shapePath(shapes[0] as StatusShape));
+    for (const shape of shapes) expect(commands(shapePath(shape))).toBe(reference);
   });
 });

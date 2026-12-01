@@ -1,28 +1,21 @@
 /*
- * The status area: one silhouette that morphs between a pill, a pill with a
- * tongue under one item, and a panel. Its geometry lives in registered
- * custom properties (see status-geometry.ts) so the browser interpolates
- * them; every layer derives its clip from the same values, which keeps the
- * pill, tongue, fillets and shoulders in sync. The window never resizes.
+ * The status area: one liquid silhouette (see status-geometry.ts) that
+ * morphs between a pill, a pill pouring a tongue under one item, and a
+ * panel. The silhouette is one SVG path; the browser interpolates it (`d`)
+ * and the panel layers are cut by the same path (`clip-path`), with the same
+ * timing, so the body, its edge light and the panel move as one.
  *
- * Like the idle notch, the pill and its tongue are black whatever the theme.
- * The panel cross-fades into the notch's material.
+ * Like the idle notch, the pill and its tongue are black whatever the theme,
+ * unless the user lets them follow the light theme (tokens.css). The panel
+ * cross-fades into the status area's material.
  */
-@property --pill-l { syntax: "<length>"; inherits: true; initial-value: 240px; }
-@property --pill-w { syntax: "<length>"; inherits: true; initial-value: 200px; }
-@property --pill-r { syntax: "<length>"; inherits: true; initial-value: 12px; }
-@property --tongue-l { syntax: "<length>"; inherits: true; initial-value: 380px; }
-@property --tongue-w { syntax: "<length>"; inherits: true; initial-value: 28px; }
-@property --tongue-h { syntax: "<length>"; inherits: true; initial-value: 0px; }
-@property --tongue-r { syntax: "<length>"; inherits: true; initial-value: 12px; }
-@property --fillet { syntax: "<length>"; inherits: true; initial-value: 0px; }
-
 .status-stage {
-  --shoulder: 8px;
-  --status-ink: #f3f2ef;
-  --status-ink-dim: rgb(243 242 239 / 0.6);
-  --status-hover: rgb(255 255 255 / 0.1);
-  --status-current: rgb(255 255 255 / 0.15);
+  --status-ink: var(--idle-ink);
+  --status-ink-dim: var(--idle-ink-dim);
+  --status-hover: color-mix(in srgb, var(--idle-ink) 11%, transparent);
+  --status-current: color-mix(in srgb, var(--idle-ink) 16%, transparent);
+  /* Folding is quick and plain: the user is done, get out of the way. */
+  --morph: 200ms var(--ease-out);
 
   position: fixed;
   inset: 0;
@@ -31,94 +24,97 @@
   color: var(--status-ink);
   user-select: none;
   -webkit-user-select: none;
-
-  /* Folding is quick and plain: the user is done, get out of the way. */
-  --morph: 170ms var(--ease-out);
-  transition:
-    --pill-l var(--morph),
-    --pill-w var(--morph),
-    --pill-r var(--morph),
-    --tongue-l var(--morph),
-    --tongue-w var(--morph),
-    --tongue-h var(--morph),
-    --tongue-r var(--morph),
-    --fillet var(--morph);
 }
 
-/* The tongue drops under an item, then glides from item to item. One curve
-   for every horizontal value keeps the tongue inside the pill's edge. */
+/* The tongue pours out under an item, then glides from item to item. */
 .status-stage[data-mode="hover"] {
-  --morph: 240ms var(--ease-out);
-  transition:
-    --pill-l var(--morph),
-    --pill-w var(--morph),
-    --pill-r var(--morph),
-    --tongue-l var(--morph),
-    --tongue-w var(--morph),
-    --tongue-h 220ms var(--ease-out),
-    --tongue-r var(--morph),
-    --fillet var(--morph);
+  --morph: 280ms var(--ease-out);
 }
 
-/* The panel pours down from the pill, like the notch opening. No overshoot:
-   the fillets must meet the panel's edge exactly. */
+/* The panel pours down from the pill, like a drawer. */
 .status-stage[data-mode="panel"] {
-  --morph: 340ms var(--ease-drawer);
+  --morph: 380ms var(--ease-drawer);
   --status-ink: var(--text-1);
   --status-ink-dim: var(--text-3);
   --status-hover: var(--fill-3);
   --status-current: var(--fill-4);
 }
 
+/* Coming and going (switched on or off, hidden at rest): out of the
+   screen's edge, and back into it. */
+.status-stage[data-present="false"] {
+  --morph: 260ms var(--ease-out);
+}
+
 /* ---------- Shape ---------- */
 
-.status-shape {
+.status-body {
   position: absolute;
   inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
   pointer-events: none;
 }
 
-.status-layer {
+.status-body__fill,
+.status-body__edge {
+  transition:
+    d var(--morph),
+    opacity 200ms var(--ease-out);
+}
+
+.status-body__fill {
+  fill: var(--bezel-black);
+  transition:
+    d var(--morph),
+    opacity 200ms var(--ease-out),
+    fill 200ms var(--ease-out);
+}
+
+/* The edge light catches only the lower contour (its gradient is clear at
+   the screen's edge), like light on the rim of the notch. */
+.status-body__edge {
+  fill: none;
+  stroke: url(#status-edge);
+  stroke-width: 1;
+  opacity: 0;
+}
+
+.status-stage[data-glow="true"] .status-body__edge {
+  opacity: 0.9;
+}
+
+/* Without the pill, the icons float on the wallpaper; the body comes back
+   under the tongue and the panel, whose text needs it. */
+.status-stage[data-shape="false"][data-mode="idle"] .status-body__fill,
+.status-stage[data-shape="false"][data-mode="idle"] .status-body__edge {
+  opacity: 0;
+}
+
+.status-stage[data-shape="false"][data-mode="idle"] .status-item {
+  filter: drop-shadow(0 1px 2px rgb(0 0 0 / 0.55));
+}
+
+/* The panel's material: a window-sized layer cut by the silhouette. */
+.status-surface {
   position: absolute;
   inset: 0;
-  background: var(--bezel-black);
-  transition: opacity 160ms var(--ease-out);
-}
-
-.status-layer--pill {
-  clip-path: inset(
-    0 calc(100% - var(--pill-l) - var(--pill-w)) calc(100% - var(--pill-h)) var(--pill-l)
-    round 0 0 var(--pill-r) var(--pill-r)
-  );
-}
-
-/* Starts half a pixel inside the pill so no seam shows between them. */
-.status-layer--tongue {
-  clip-path: inset(
-    calc(var(--pill-h) - 0.5px) calc(100% - var(--tongue-l) - var(--tongue-w))
-    calc(100% - var(--pill-h) - var(--tongue-h)) var(--tongue-l)
-    round 0 0 var(--tongue-r) var(--tongue-r)
-  );
-}
-
-/* The panel's material: one clip for the whole open shape. */
-.status-layer--surface {
-  background: none;
-  opacity: 0;
   overflow: hidden;
-  clip-path: inset(
-    0 calc(100% - var(--pill-l) - var(--pill-w)) calc(100% - var(--pill-h) - var(--tongue-h)) var(--pill-l)
-    round 0 0 var(--tongue-r) var(--tongue-r)
-  );
+  opacity: 0;
+  pointer-events: none;
+  transition:
+    clip-path var(--morph),
+    opacity 160ms var(--ease-out);
 }
 
-.status-surface {
+.status-surface__tint {
   position: absolute;
   inset: 0;
   background: linear-gradient(to bottom, var(--notch-surface-top), var(--notch-surface) 120px);
 }
 
-.status-surface::after {
+.status-surface__tint::after {
   content: "";
   position: absolute;
   inset: 0;
@@ -136,82 +132,41 @@
   transform: scale(1.06);
 }
 
-/* Opening cross-fades the black into the material; closing fades it back
+/* Opening cross-fades the body into the material; closing fades it back
    first, so the shape never shows through. */
-.status-stage[data-mode="panel"] .status-layer--surface {
+.status-stage[data-mode="panel"] .status-surface {
   opacity: 1;
-  transition: opacity 200ms var(--ease-out);
+  transition:
+    clip-path var(--morph),
+    opacity 220ms var(--ease-out);
 }
 
-.status-stage[data-mode="panel"] .status-layer:not(.status-layer--surface),
-.status-stage[data-mode="panel"] .status-fillet {
+.status-stage[data-mode="panel"] .status-body__fill {
   opacity: 0;
-  transition: opacity 160ms var(--ease-out) 120ms;
+  transition:
+    d var(--morph),
+    opacity 160ms var(--ease-out) 140ms;
 }
 
-/* Concave fillets joining the pill to the top edge of the screen. */
-.status-shoulder {
-  position: absolute;
-  top: 0;
-  left: 0;
-  width: var(--shoulder);
-  height: var(--shoulder);
-  color: var(--bezel-black);
-  transition: color 160ms var(--ease-out);
-}
-
-.status-stage[data-mode="panel"] .status-shoulder {
-  color: var(--notch-surface-top);
-  transition: color 260ms var(--ease-out) 40ms;
-}
-
-.status-shoulder--left {
-  transform: translateX(calc(var(--pill-l) - var(--shoulder) + 0.5px));
-  background: radial-gradient(circle at 0 100%, transparent calc(var(--shoulder) - 0.75px), currentColor var(--shoulder));
-}
-
-.status-shoulder--right {
-  transform: translateX(calc(var(--pill-l) + var(--pill-w) - 0.5px));
-  background: radial-gradient(circle at 100% 100%, transparent calc(var(--shoulder) - 0.75px), currentColor var(--shoulder));
-}
-
-/* Concave fillets joining the tongue to the pill's bottom edge. */
-.status-fillet {
-  position: absolute;
-  top: 0;
-  left: 0;
-  width: var(--fillet);
-  height: var(--fillet);
-  transition: opacity 160ms var(--ease-out);
-}
-
-.status-fillet--left {
-  transform: translate(calc(var(--tongue-l) - var(--fillet) + 0.5px), var(--pill-h));
-  background: radial-gradient(circle at 0 100%, transparent calc(var(--fillet) - 0.75px), var(--bezel-black) var(--fillet));
-}
-
-.status-fillet--right {
-  transform: translate(calc(var(--tongue-l) + var(--tongue-w) - 0.5px), var(--pill-h));
-  background: radial-gradient(circle at 100% 100%, transparent calc(var(--fillet) - 0.75px), var(--bezel-black) var(--fillet));
-}
-
+/* A soft shadow under the open panel, once it has poured out. */
 .status-shadow {
   position: absolute;
   top: 0;
-  left: var(--pill-l);
-  width: var(--pill-w);
-  height: calc(var(--pill-h) + var(--tongue-h));
-  border-radius: 0 0 var(--tongue-r) var(--tongue-r);
+  left: 0;
+  width: 0;
+  height: 0;
+  border-radius: 0 0 22px 22px;
   box-shadow:
     0 24px 50px -18px var(--drop-shadow),
     0 8px 20px -8px var(--drop-shadow);
   opacity: 0;
-  transition: opacity 140ms var(--ease-out);
+  pointer-events: none;
+  transition: opacity 120ms var(--ease-out);
 }
 
 .status-stage[data-mode="panel"] .status-shadow {
   opacity: 1;
-  transition-duration: 260ms;
+  transition: opacity 260ms var(--ease-out) 180ms;
 }
 
 /* ---------- Pill ---------- */
@@ -219,33 +174,46 @@
 .status-row {
   position: absolute;
   top: 0;
-  right: 12px;
+  right: var(--pill-right-gap);
   display: flex;
   align-items: center;
-  gap: 2px;
+  gap: 4px;
   height: var(--pill-h);
-  padding: 0 9px;
+  padding: 0 6px 0 10px;
+  transition:
+    opacity 200ms var(--ease-out),
+    transform 260ms var(--ease-out);
+}
+
+/* Folded away: the icons rise into the edge with the pill. */
+.status-stage[data-present="false"] .status-row {
+  opacity: 0;
+  transform: translateY(-8px);
+  transition:
+    opacity 140ms var(--ease-out),
+    transform 200ms var(--ease-out);
 }
 
 .status-item {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: 5px;
   height: 22px;
-  padding: 0 7px;
+  padding: 0 8px;
   border: 0;
-  border-radius: 7px;
+  border-radius: 11px;
   background: transparent;
   color: var(--status-ink);
   font: inherit;
   font-size: 12px;
-  font-weight: 550;
+  font-weight: 560;
   letter-spacing: 0.01em;
   cursor: default;
   transition:
     background-color 140ms var(--ease-out),
     color 200ms var(--ease-out),
-    transform 140ms var(--ease-out);
+    transform 140ms var(--ease-out),
+    filter 200ms var(--ease-out);
 }
 
 .status-item:hover {
@@ -286,8 +254,8 @@
   left: 0;
   height: var(--pill-h);
   line-height: var(--pill-h);
-  padding-left: 16px;
-  transform: translateX(var(--pill-l));
+  padding-left: 14px;
+  transform: translateX(var(--pill-left));
   font-size: 12.5px;
   font-weight: 600;
   color: var(--text-1);
@@ -298,7 +266,9 @@
 
 .status-stage[data-mode="panel"] .status-title {
   opacity: 1;
-  transition: opacity 220ms var(--ease-out) 120ms;
+  transition:
+    opacity 220ms var(--ease-out) 140ms,
+    transform var(--morph);
 }
 
 /* ---------- Tongue ---------- */
@@ -311,19 +281,23 @@
   left: 0;
   width: max-content;
   max-width: 400px;
-  padding: 5px 14px 9px;
-  transform: translateX(calc(var(--tongue-l) + var(--tongue-w) / 2)) translateX(-50%);
+  padding: 4px 16px 10px;
+  transform: translateX(var(--summary-x)) translateX(-50%);
   font-size: 12px;
   color: var(--status-ink);
   opacity: 0;
   pointer-events: none;
-  transition: opacity 90ms var(--ease-out);
+  transition:
+    opacity 90ms var(--ease-out),
+    transform var(--morph);
 }
 
 .status-stage[data-mode="hover"] .status-summary {
   opacity: 1;
   pointer-events: auto;
-  transition: opacity 160ms var(--ease-out) 60ms;
+  transition:
+    opacity 180ms var(--ease-out) 70ms,
+    transform var(--morph);
 }
 
 /* A new item's line blurs in over the old one's place: one object changing,
@@ -372,20 +346,17 @@
 
 /* ---------- Panel ---------- */
 
-/* A window-sized layer cut by the open shape's own clip: the content is
-   revealed by the shape as it pours down, never drawn outside it. */
+/* A window-sized layer cut by the silhouette: the content is revealed by
+   the shape as it pours down, never drawn outside it. */
 .status-panel {
   position: absolute;
   inset: 0;
-  clip-path: inset(
-    0 calc(100% - var(--pill-l) - var(--pill-w)) calc(100% - var(--pill-h) - var(--tongue-h)) var(--pill-l)
-    round 0 0 var(--tongue-r) var(--tongue-r)
-  );
   pointer-events: none;
   color: var(--text-1);
   opacity: 0;
   visibility: hidden;
   transition:
+    clip-path var(--morph),
     opacity 110ms var(--ease-out),
     visibility 0s linear 110ms;
 }
@@ -394,15 +365,16 @@
   opacity: 1;
   visibility: visible;
   transition:
-    opacity 220ms var(--ease-out) 90ms,
+    clip-path var(--morph),
+    opacity 220ms var(--ease-out) 100ms,
     visibility 0s;
 }
 
-/* Anchored where the panel's right edge ends up (it grows leftward). */
+/* Anchored where the panel's right edge is (it grows leftward). */
 .status-panel__frame {
   position: absolute;
   top: var(--pill-h);
-  right: 12px;
+  right: var(--pill-right-gap);
   pointer-events: auto;
 }
 
@@ -1071,7 +1043,7 @@
 @media (prefers-reduced-motion: reduce) {
   .status-stage,
   .status-stage[data-mode] {
-    transition: none;
+    --morph: 0ms linear;
   }
 
   .status-panel__content,

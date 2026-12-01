@@ -65,6 +65,17 @@ impl WindowFrame {
         })
     }
 
+    /// True when the pointer is pushed against the top edge of the screen,
+    /// within the horizontal span of the drawn rectangles (where the pill
+    /// would be while it is folded away).
+    pub fn is_on_top_edge_above(&self, rects: &[DrawnRect], x: i32, y: i32) -> bool {
+        if y > self.top {
+            return false;
+        }
+        let local_x = f64::from(x - self.left) / self.scale;
+        rects.iter().any(|rect| local_x >= rect.left && local_x < rect.right)
+    }
+
     /// A screen point in the page's CSS pixels.
     pub fn local_point(&self, x: i32, y: i32) -> (f64, f64) {
         (f64::from(x - self.left) / self.scale, f64::from(y - self.top) / self.scale)
@@ -106,6 +117,15 @@ mod tests {
         assert!(!frame.is_over(&pill, 0.0, 1000 + 400, 70), "below the pill");
         assert!(frame.is_over(&pill, 6.0, 1000 + 395, 70), "within the margin");
         assert!(frame.is_over(&pill, 0.0, 1000 + 500, -2), "pushed against the top edge");
+    }
+
+    #[test]
+    fn the_folded_pill_listens_to_the_top_edge_only() {
+        let frame = WindowFrame { left: 1000, top: 0, width: 920, height: 1280, scale: 2.0 };
+        let pill = [rect(200.0, 0.0, 440.0, 28.0)];
+        assert!(frame.is_on_top_edge_above(&pill, 1000 + 500, 0));
+        assert!(!frame.is_on_top_edge_above(&pill, 1000 + 500, 1), "one pixel below the edge");
+        assert!(!frame.is_on_top_edge_above(&pill, 1000 + 300, 0), "beside the pill");
     }
 
     #[test]

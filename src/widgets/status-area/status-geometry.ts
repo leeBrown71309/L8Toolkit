@@ -1,51 +1,55 @@
 import type { DrawnRect } from "../../shared/types";
 
 /**
- * The status area's shape, in CSS px from its window's top left.
+ * The status area's silhouette, in CSS px from its window's top left.
  *
- * One silhouette made of a pill hanging from the top edge (concave shoulders
- * join it to the screen, like the notch) and a tongue under it (concave
- * fillets join it to the pill). Hovering an item drops the tongue under it;
- * clicking widens both into one panel. Every value is a registered CSS
- * property, so the browser interpolates them and the clips stay in sync.
+ * It hangs from the top edge of the screen. Its lower contour is a step
+ * function of x — the pill's depth, deeper under the tongue (hover) or the
+ * panel — and every step is a smooth S-curve (horizontal at both ends), so
+ * the body reads as one poured liquid shape rather than boxes with fillets.
+ * When the tongue reaches an end of the pill, that end flares straight down
+ * into it.
  *
- * Constraint kept at both ends of every morph: the tongue and its fillets
- * stay inside the pill's straight bottom edge. It is linear in the values,
- * so it also holds all along a transition that moves them with one easing.
+ * The contour always has the same four steps (pill left, tongue left, tongue
+ * right, pill right; unused ones are flat): the path keeps one structure, so
+ * the browser interpolates it (CSS transitions on `d` and `clip-path`).
  */
-export interface StatusGeometry {
-  pillLeft: number;
-  pillWidth: number;
-  /** Bottom corners of the pill (0 once it is one with the panel). */
-  pillRadius: number;
-  tongueLeft: number;
-  tongueWidth: number;
-  /** 0: no tongue. */
-  tongueHeight: number;
-  tongueRadius: number;
-  fillet: number;
-}
-
 export type StatusMode = "idle" | "hover" | "panel";
 
-/** Must match IDLE_NOTCH_HEIGHT in notch.rs: the two read as one family. */
-export const PILL_HEIGHT = 30;
-/** Space between the pill and the screen's right edge. */
-export const PILL_MARGIN = 12;
-export const PILL_RADIUS = 12;
-export const SHOULDER = 8;
-export const FILLET = 8;
-export const TONGUE_RADIUS = 12;
+/** One step of the contour: an S-curve from depth `from` to depth `to`. */
+export interface ContourStep {
+  x: number;
+  width: number;
+  from: number;
+  to: number;
+}
+
+export interface StatusShape {
+  steps: [ContourStep, ContourStep, ContourStep, ContourStep];
+  /** Straight part of the pill's top tier, where the items sit. */
+  pillLeft: number;
+  pillRight: number;
+  /** Straight bottom of the tongue (or the panel); null without one. */
+  tongue: { left: number; right: number; bottom: number } | null;
+}
+
+export const PILL_HEIGHT = 28;
+/** Space between the pill's right flare and the screen's right edge. */
+export const PILL_MARGIN = 10;
 export const PANEL_WIDTH = 340;
-export const PANEL_RADIUS = 24;
+/** S-curves span this share of their height, and never more than the cap. */
+const CURVE_RATIO = 0.9;
+const CURVE_MAX_WIDTH = 24;
+/** Under this much straight edge between two curves, they merge into one. */
+const MIN_STRAIGHT = 10;
 /** Nothing is drawn closer than this to the window's left edge. */
 const WINDOW_PADDING = 8;
-/** Width of the folded tongue, so it grows out of the item, not from nothing. */
-const FOLDED_TONGUE_WIDTH = 28;
 
 export interface GeometryInput {
   windowWidth: number;
   mode: StatusMode;
+  /** False: folded into the screen's edge (switched off, or hidden at rest). */
+  present: boolean;
   /** Width the pill's items need. */
   pillContentWidth: number;
   /** Horizontal centre of the hovered (or last hovered) item. */
@@ -56,106 +60,129 @@ export interface GeometryInput {
   panelHeight: number;
 }
 
+export function curveWidth(height: number): number {
+  return Math.min(CURVE_MAX_WIDTH, Math.abs(height) * CURVE_RATIO);
+}
+
+function step(x: number, from: number, to: number): ContourStep {
+  return { x, width: curveWidth(to - from), from, to };
+}
+
+function flat(x: number, depth: number): ContourStep {
+  return { x, width: 0, from: depth, to: depth };
+}
+
+/** Right end of the pill's straight part: the right flare and the margin are outside it. */
+export function pillRightEdge(windowWidth: number): number {
+  return windowWidth - PILL_MARGIN - curveWidth(PILL_HEIGHT);
+}
+
 /** The open panel: at least PANEL_WIDTH, wider if the pill's items need it. */
 export function panelWidth(windowWidth: number, pillContentWidth: number): number {
-  const right = windowWidth - PILL_MARGIN;
-  return Math.min(right - WINDOW_PADDING, Math.max(PANEL_WIDTH, pillContentWidth));
+  const right = pillRightEdge(windowWidth);
+  return Math.min(right - WINDOW_PADDING - CURVE_MAX_WIDTH, Math.max(PANEL_WIDTH, pillContentWidth));
 }
 
-export function computeGeometry(input: GeometryInput): StatusGeometry {
-  const right = input.windowWidth - PILL_MARGIN;
-  const naturalLeft = right - input.pillContentWidth;
-
-  if (input.mode === "panel") {
-    const width = panelWidth(input.windowWidth, input.pillContentWidth);
-    const left = right - width;
-    return {
-      pillLeft: left,
-      pillWidth: width,
-      pillRadius: 0,
-      tongueLeft: left,
-      tongueWidth: width,
-      tongueHeight: Math.max(0, input.panelHeight),
-      tongueRadius: PANEL_RADIUS,
-      fillet: 0,
-    };
-  }
-
-  if (input.mode === "idle") {
-    const inset = PILL_RADIUS + FILLET;
-    const half = FOLDED_TONGUE_WIDTH / 2;
-    const centre = clamp(input.anchorX, naturalLeft + inset + half, right - inset - half);
-    return {
-      pillLeft: naturalLeft,
-      pillWidth: input.pillContentWidth,
-      pillRadius: PILL_RADIUS,
-      tongueLeft: centre - half,
-      tongueWidth: FOLDED_TONGUE_WIDTH,
-      tongueHeight: 0,
-      tongueRadius: TONGUE_RADIUS,
-      fillet: 0,
-    };
-  }
-
-  // Hover: the tongue sits under the item, as long as it fits under the
-  // pill's straight edge; a tongue wider than that widens the pill leftward
-  // (the items stay where they are, anchored on the right).
-  const inset = PILL_RADIUS + FILLET;
-  const width = Math.max(FOLDED_TONGUE_WIDTH, input.tongueContent.width);
-  const latestRight = right - inset;
-  let tongueLeft = Math.min(input.anchorX - width / 2, latestRight - width);
-  let pillLeft = naturalLeft;
-  if (tongueLeft < pillLeft + inset) {
-    pillLeft = Math.max(WINDOW_PADDING, tongueLeft - inset);
-    tongueLeft = Math.max(tongueLeft, pillLeft + inset);
-  }
+function idleShape(right: number, left: number, anchorX: number): StatusShape {
+  const anchor = Math.min(right, Math.max(left, anchorX));
   return {
-    pillLeft,
-    pillWidth: right - pillLeft,
-    pillRadius: PILL_RADIUS,
-    tongueLeft,
-    tongueWidth: Math.min(width, latestRight - tongueLeft),
-    tongueHeight: input.tongueContent.height,
-    tongueRadius: TONGUE_RADIUS,
-    fillet: FILLET,
+    steps: [step(left - curveWidth(PILL_HEIGHT), 0, PILL_HEIGHT), flat(anchor, PILL_HEIGHT), flat(anchor, PILL_HEIGHT), step(right, PILL_HEIGHT, 0)],
+    pillLeft: left,
+    pillRight: right,
+    tongue: null,
   };
 }
 
-/** What Rust treats as "on" the status area: the pill with its shoulders, and the tongue. */
-export function drawnRects(geometry: StatusGeometry): DrawnRect[] {
-  const pill: DrawnRect = {
-    left: geometry.pillLeft - SHOULDER,
-    top: 0,
-    right: geometry.pillLeft + geometry.pillWidth + SHOULDER,
-    bottom: PILL_HEIGHT,
+function panelShape(input: GeometryInput, right: number): StatusShape {
+  const left = right - panelWidth(input.windowWidth, input.pillContentWidth);
+  const bottom = PILL_HEIGHT + Math.max(0, input.panelHeight);
+  return {
+    steps: [step(left - curveWidth(bottom), 0, bottom), flat(left, bottom), flat(right, bottom), step(right, bottom, 0)],
+    pillLeft: left,
+    pillRight: right,
+    tongue: { left, right, bottom },
   };
-  if (geometry.tongueHeight <= 0) return [pill];
+}
+
+function hoverShape(input: GeometryInput, right: number, naturalLeft: number): StatusShape {
+  const tongueHeight = Math.max(0, input.tongueContent.height);
+  const bottom = PILL_HEIGHT + tongueHeight;
+  const width = Math.min(input.tongueContent.width, right - WINDOW_PADDING - CURVE_MAX_WIDTH);
+  const between = curveWidth(tongueHeight);
+  // Centred under the item, but never past the pill's right end nor the window's left.
+  const lowest = WINDOW_PADDING + curveWidth(bottom);
+  let tongueLeft = Math.max(lowest, Math.min(input.anchorX - width / 2, right - width));
+  let tongueRight = tongueLeft + width;
+
+  // Left: room for the pill's flare, a straight bit and the tongue's own
+  // curve? Otherwise the pill's end pours straight down into the tongue.
+  const mergeLeft = tongueLeft - between < naturalLeft + MIN_STRAIGHT;
+  if (mergeLeft) tongueLeft = Math.max(lowest, Math.min(tongueLeft, naturalLeft));
+  const pillLeft = mergeLeft ? tongueLeft : naturalLeft;
+  const mergeRight = tongueRight + between > right - MIN_STRAIGHT;
+  if (mergeRight) tongueRight = right;
+
+  const first = mergeLeft ? step(tongueLeft - curveWidth(bottom), 0, bottom) : step(naturalLeft - curveWidth(PILL_HEIGHT), 0, PILL_HEIGHT);
+  const second = mergeLeft ? flat(tongueLeft, bottom) : step(tongueLeft - between, PILL_HEIGHT, bottom);
+  const third = mergeRight ? flat(right, bottom) : step(tongueRight, bottom, PILL_HEIGHT);
+  const fourth = mergeRight ? step(right, bottom, 0) : step(right, PILL_HEIGHT, 0);
+  return {
+    steps: [first, second, third, fourth],
+    pillLeft,
+    pillRight: right,
+    tongue: { left: tongueLeft, right: tongueRight, bottom },
+  };
+}
+
+export function computeShape(input: GeometryInput): StatusShape {
+  const right = pillRightEdge(input.windowWidth);
+  const naturalLeft = Math.max(WINDOW_PADDING + CURVE_MAX_WIDTH, right - input.pillContentWidth);
+  if (!input.present) {
+    // Folded into the screen's edge: the idle outline, flattened to nothing.
+    const idle = idleShape(right, naturalLeft, input.anchorX);
+    return {
+      ...idle,
+      steps: idle.steps.map((part) => ({ ...part, from: 0, to: 0 })) as StatusShape["steps"],
+    };
+  }
+  if (input.mode === "panel") return panelShape(input, right);
+  if (input.mode === "hover" && input.tongueContent.height > 0) return hoverShape(input, right, naturalLeft);
+  return idleShape(right, naturalLeft, input.anchorX);
+}
+
+const round = (value: number) => (Math.round(value * 100) / 100).toString();
+
+/**
+ * The silhouette as an SVG path: from the top edge, along the lower contour,
+ * back along the top edge. Always the same commands (see above).
+ */
+export function shapePath(shape: StatusShape): string {
+  const [first] = shape.steps;
+  const parts = [`M ${round(first.x)} 0`];
+  shape.steps.forEach((part, index) => {
+    if (index > 0) parts.push(`H ${round(part.x)}`);
+    const middle = part.x + part.width / 2;
+    parts.push(
+      `C ${round(middle)} ${round(part.from)} ${round(middle)} ${round(part.to)} ${round(part.x + part.width)} ${round(part.to)}`,
+    );
+  });
+  parts.push("Z");
+  return parts.join(" ");
+}
+
+/** What Rust treats as "on" the status area: the pill and the tongue or panel under it. */
+export function drawnRects(shape: StatusShape): DrawnRect[] {
+  const [first, , , last] = shape.steps;
+  const pill: DrawnRect = { left: first.x, top: 0, right: last.x + last.width, bottom: PILL_HEIGHT };
+  if (!shape.tongue || shape.tongue.bottom <= PILL_HEIGHT) return [pill];
+  const [, second, third] = shape.steps;
   return [
     pill,
     {
-      left: geometry.tongueLeft - geometry.fillet,
+      left: shape.tongue.left === shape.pillLeft ? first.x : second.x,
       top: PILL_HEIGHT - 1,
-      right: geometry.tongueLeft + geometry.tongueWidth + geometry.fillet,
-      bottom: PILL_HEIGHT + geometry.tongueHeight,
+      right: third.x + third.width,
+      bottom: shape.tongue.bottom,
     },
   ];
-}
-
-/** The geometry as the CSS custom properties the shape layers read. */
-export function geometryStyle(geometry: StatusGeometry): Record<string, string> {
-  return {
-    "--pill-l": `${geometry.pillLeft}px`,
-    "--pill-w": `${geometry.pillWidth}px`,
-    "--pill-r": `${geometry.pillRadius}px`,
-    "--tongue-l": `${geometry.tongueLeft}px`,
-    "--tongue-w": `${geometry.tongueWidth}px`,
-    "--tongue-h": `${geometry.tongueHeight}px`,
-    "--tongue-r": `${geometry.tongueRadius}px`,
-    "--fillet": `${geometry.fillet}px`,
-  };
-}
-
-function clamp(value: number, min: number, max: number): number {
-  if (min > max) return (min + max) / 2;
-  return Math.min(max, Math.max(min, value));
 }

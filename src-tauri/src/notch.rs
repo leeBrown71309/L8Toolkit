@@ -387,8 +387,9 @@ pub fn is_fullscreen_app_focused(app: &AppHandle) -> bool {
     app.state::<NotchController>().fullscreen_app_focused.load(Ordering::SeqCst)
 }
 
-/// The idle notch shows when the user keeps it, or while an activity (media,
-/// a timer) is shown in it.
+/// The idle notch shows when the user keeps it, or while an activity is
+/// shown in it: media that plays (a paused tab in a browser must not keep a
+/// hidden notch on screen) or a timer.
 fn idle_notch_wanted(app: &AppHandle) -> bool {
     let (always, while_playing, while_timing) = app.state::<SettingsStore>().read(|settings| {
         (
@@ -399,7 +400,7 @@ fn idle_notch_wanted(app: &AppHandle) -> bool {
     });
     always
         || app.state::<NotchController>().held.load(Ordering::SeqCst)
-        || (while_playing && app.state::<MediaService>().is_active())
+        || (while_playing && app.state::<MediaService>().is_playing())
         || (while_timing && app.state::<TimerService>().is_active())
 }
 
