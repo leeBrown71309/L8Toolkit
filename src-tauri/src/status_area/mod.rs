@@ -11,6 +11,7 @@
 
 mod geometry;
 pub mod network;
+pub mod tray;
 pub mod sound;
 
 use std::sync::Mutex;
@@ -62,6 +63,7 @@ pub struct StatusAreaSnapshot {
     pub power: Option<PowerStatus>,
     pub sound: sound::SoundView,
     pub network: network::NetworkView,
+    pub tray: Vec<tray::TrayIconView>,
 }
 
 /// A Windows Settings page the panels link to.
@@ -144,6 +146,7 @@ pub fn initialize(app: &AppHandle) {
     app.manage(controller);
     sound::start(app);
     network::start(app);
+    tray::start(app);
     start_watcher(app.clone());
     sync(app);
 }
@@ -192,6 +195,14 @@ pub fn settings_changed(app: &AppHandle, previous: &StatusAreaSettings) {
     if settings(app).enabled != previous.enabled {
         sync(app);
     }
+    // The background apps item may have been switched on or off.
+    tray::sync(app);
+}
+
+/// A point of the page (CSS px) on the screen (physical px).
+fn to_screen(app: &AppHandle, x: f64, y: f64) -> Option<(i32, i32)> {
+    let frame = app.state::<StatusAreaController>().state().frame?;
+    Some((frame.left + (x * frame.scale).round() as i32, frame.top + (y * frame.scale).round() as i32))
 }
 
 fn create_window(app: &AppHandle) {
@@ -274,7 +285,7 @@ pub fn page_ready(app: &AppHandle) {
 
 pub fn snapshot(app: &AppHandle) -> StatusAreaSnapshot {
     let power = app.state::<StatusAreaController>().state().power;
-    StatusAreaSnapshot { power, sound: sound::view(app), network: network::view(app) }
+    StatusAreaSnapshot { power, sound: sound::view(app), network: network::view(app), tray: tray::icons(app) }
 }
 
 /// What the page draws now, whether its panel is open, and whether the pill

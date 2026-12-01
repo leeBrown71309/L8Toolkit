@@ -311,6 +311,31 @@ pub struct WifiScan {
 /// Called (on a background thread) when the connection may have changed.
 pub type NetworkChangeHandler = Box<dyn Fn() + Send + 'static>;
 
+/// An icon another app keeps in the notification area.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct TrayIcon {
+    /// Stable while the icon lives (its owner window and id, or its GUID).
+    pub id: String,
+    pub tooltip: String,
+    /// The icon drawn at 32 px, straight RGBA.
+    pub rgba: Vec<u8>,
+    pub width: u32,
+    pub height: u32,
+    pub executable: Option<String>,
+}
+
+/// A click on a notification-area icon, passed on to its app.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum TrayClick {
+    Left,
+    Right,
+    Double,
+}
+
+/// Called (on the tray thread) with every icon after a change.
+pub type TrayChangeHandler = Box<dyn Fn(Vec<TrayIcon>) + Send + 'static>;
+
 /// Windows' virtual desktops: their names (None: Windows' default
 /// "Desktop N") in order, and which one is shown.
 #[derive(Debug, Clone, PartialEq, Eq)]

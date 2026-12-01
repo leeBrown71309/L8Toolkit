@@ -25,6 +25,8 @@ mod system_colors;
 mod system_glance;
 mod taskbar;
 mod thumbnails;
+mod tray_host;
+mod tray_protocol;
 mod virtual_desktops;
 mod window;
 
@@ -68,6 +70,7 @@ pub use taskbar::{
     set_taskbar_auto_hide, taskbar_auto_hides,
 };
 pub use thumbnails::{place_thumbnail, register_thumbnail, unregister_thumbnail, window_frame_size};
+pub use tray_host::{click_tray_icon, start_tray_host, stop_tray_host};
 pub use virtual_desktops::virtual_desktops;
 pub use window::{
     cursor_position, force_foreground, foreground_window, foreground_window_class, fullscreen_foreground_rect,

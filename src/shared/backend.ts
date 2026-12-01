@@ -29,6 +29,7 @@ import type {
   SystemPage,
   TimerRequest,
   TimerSnapshot,
+  TrayClick,
   UpdateState,
   WifiScan,
 } from "./types";
@@ -78,6 +79,8 @@ export const BACKEND_EVENTS = {
   statusNetwork: "status-area:network",
   /** The networks in range changed (WifiScan), only while the network panel lists them. */
   statusNetworks: "status-area:networks",
+  /** The background apps' icons changed (TrayIconView[]). */
+  statusTray: "status-area:tray",
 } as const;
 
 export type Unlisten = () => void;
@@ -163,6 +166,8 @@ export interface Backend {
   statusAreaWatchMixer(watched: boolean): Promise<AppAudio[]>;
   statusAreaSetAppVolume(id: string, volume: number): Promise<void>;
   statusAreaSetAppMute(id: string, muted: boolean): Promise<void>;
+  /** A click on a background app's icon, at a point of the status area (CSS px). */
+  statusAreaTrayClick(id: string, click: TrayClick, x: number, y: number): Promise<void>;
   /** The network panel opened (true, a fresh scan starts) or closed; resolves to the networks in range. */
   statusAreaWatchNetworks(watched: boolean): Promise<WifiScan>;
   /** Joins a network Windows already knows. */
@@ -256,6 +261,7 @@ const tauriBackend: Backend = {
   statusAreaWatchMixer: (watched) => invoke("status_area_watch_mixer", { watched }),
   statusAreaSetAppVolume: (id, volume) => invoke("status_area_set_app_volume", { id, volume }),
   statusAreaSetAppMute: (id, muted) => invoke("status_area_set_app_mute", { id, muted }),
+  statusAreaTrayClick: (id, click, x, y) => invoke("status_area_tray_click", { id, click, x, y }),
   statusAreaWatchNetworks: (watched) => invoke("status_area_watch_networks", { watched }),
   statusAreaConnectWifi: (ssid) => invoke("status_area_connect_wifi", { ssid }),
   statusAreaDisconnectWifi: () => invoke("status_area_disconnect_wifi"),

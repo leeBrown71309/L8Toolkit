@@ -369,6 +369,7 @@ export function createPreviewBackend(): Backend {
     statusAreaWatchMixer: (watched) => status.watchMixer(watched),
     statusAreaSetAppVolume: (id, volume) => status.setAppVolume(id, volume),
     statusAreaSetAppMute: (id, muted) => status.setAppMute(id, muted),
+    statusAreaTrayClick: (id, click) => status.trayClick(id, click),
     statusAreaWatchNetworks: (watched) => status.watchNetworks(watched),
     statusAreaConnectWifi: (ssid) => status.connectWifi(ssid),
     statusAreaDisconnectWifi: () => status.disconnectWifi(),

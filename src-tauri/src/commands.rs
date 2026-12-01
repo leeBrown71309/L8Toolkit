@@ -20,7 +20,7 @@ use crate::search::{SearchResult, SearchSection, SearchService};
 use crate::settings::{AppSettings, SettingsStore};
 use crate::settings_sync::{self, SettingsSnapshot};
 use crate::settings_window;
-use crate::status_area::{self, network, sound, DrawnRect, StatusAreaSnapshot, SystemPage};
+use crate::status_area::{self, network, sound, tray, DrawnRect, StatusAreaSnapshot, SystemPage};
 use crate::timer::{self, TimerRequest, TimerService, TimerSnapshot};
 use crate::updates::{self, UpdateService, UpdateState};
 use crate::usage::UsageStore;
@@ -385,6 +385,13 @@ pub async fn status_area_set_app_volume(app: AppHandle, id: String, volume: f32)
 #[tauri::command]
 pub async fn status_area_watch_networks(app: AppHandle, watched: bool) -> Result<platform::WifiScan, String> {
     off_main_thread(move || Ok(network::watch_networks(&app, watched))).await
+}
+
+/// A click on a background app's icon, at a point of the status area (CSS px),
+/// passed on to the app (it opens its window or its menu).
+#[tauri::command]
+pub fn status_area_tray_click(app: AppHandle, id: String, click: platform::TrayClick, x: f64, y: f64) -> Result<(), String> {
+    tray::click(&app, &id, click, x, y)
 }
 
 /// Joins a Wi-Fi network Windows already knows.

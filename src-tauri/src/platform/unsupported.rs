@@ -355,6 +355,16 @@ pub fn set_power_mode(_mode: crate::platform::PowerMode) -> Result<(), String> {
     Err(UNSUPPORTED.to_string())
 }
 
+pub fn start_tray_host(_on_change: crate::platform::TrayChangeHandler) -> Result<(), String> {
+    Err(UNSUPPORTED.to_string())
+}
+
+pub fn stop_tray_host() {}
+
+pub fn click_tray_icon(_id: &str, _click: crate::platform::TrayClick, _x: i32, _y: i32) -> Result<(), String> {
+    Err(UNSUPPORTED.to_string())
+}
+
 pub fn network_snapshot() -> crate::platform::NetworkSnapshot {
     crate::platform::NetworkSnapshot::default()
 }

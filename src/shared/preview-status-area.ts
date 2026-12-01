@@ -6,6 +6,8 @@ import type {
   PowerStatus,
   SoundSnapshot,
   StatusAreaSnapshot,
+  TrayClick,
+  TrayIconView,
   WifiNetwork,
   WifiScan,
 } from "./types";
@@ -39,6 +41,20 @@ const PREVIEW_NETWORKS: WifiNetwork[] = [
   { ssid: "Home Network 5G", signal: 64, secured: true, connected: false, known: true },
   { ssid: "Neighbour", signal: 41, secured: true, connected: false, known: false },
   { ssid: "Cafe Guest", signal: 23, secured: false, connected: false, known: false },
+];
+
+/** A plain rounded square in a color: generic tray icons for the preview. */
+function previewTrayIcon(color: string, letter: string): string {
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32"><rect width="32" height="32" rx="8" fill="${color}"/><text x="16" y="22" font-family="sans-serif" font-size="16" font-weight="700" fill="white" text-anchor="middle">${letter}</text></svg>`;
+  return `data:image/svg+xml,${encodeURIComponent(svg)}`;
+}
+
+const PREVIEW_TRAY: TrayIconView[] = [
+  { id: "chat", tooltip: "Chat — 3 unread", icon: previewTrayIcon("#5b6ee1", "C") },
+  { id: "sync", tooltip: "Cloud sync — Up to date", icon: previewTrayIcon("#2f9bde", "S") },
+  { id: "games", tooltip: "Game launcher", icon: previewTrayIcon("#3a3f4b", "G") },
+  { id: "vpn", tooltip: "VPN — Connected", icon: previewTrayIcon("#2fa36b", "V") },
+  { id: "keys", tooltip: "Password manager", icon: previewTrayIcon("#d6573f", "K") },
 ];
 
 /**
@@ -77,7 +93,8 @@ export function createPreviewStatusArea(emit: Emit) {
   const endpointKey = (flow: AudioFlow) => (flow === "output" ? "output" : "input");
 
   return {
-    snapshot: async (): Promise<StatusAreaSnapshot> => ({ power, sound: { ...sound, apps: [] }, network }),
+    snapshot: async (): Promise<StatusAreaSnapshot> => ({ power, sound: { ...sound, apps: [] }, network, tray: PREVIEW_TRAY }),
+    trayClick: async (id: string, click: TrayClick) => console.info("[preview] tray click", id, click),
     watchNetworks: async (watched: boolean): Promise<WifiScan> => ({
       networks: watched && network.wifiOn ? networks : [],
       locationBlocked: false,

@@ -1256,6 +1256,73 @@
   background: var(--accent-soft);
 }
 
+/* ---------- Background apps ---------- */
+
+.tray-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.tray-pill img {
+  display: block;
+}
+
+.tray-pill__more {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--status-ink-dim);
+  font-variant-numeric: tabular-nums;
+}
+
+.tray-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(44px, 1fr));
+  gap: 4px;
+  padding-top: 2px;
+}
+
+.tray-grid__icon {
+  display: grid;
+  place-items: center;
+  height: 44px;
+  border: 0;
+  border-radius: 12px;
+  background: var(--fill-1);
+  cursor: default;
+  transition:
+    background-color 140ms var(--ease-out),
+    transform 140ms var(--ease-out);
+
+  @starting-style {
+    opacity: 0;
+    transform: scale(0.94);
+  }
+}
+
+.tray-grid__icon:hover {
+  background: var(--fill-3);
+}
+
+.tray-grid__icon:active {
+  transform: scale(0.94);
+}
+
+.tray-grid__icon:focus-visible {
+  outline: 1.5px solid var(--accent);
+  outline-offset: 1px;
+}
+
+.tray-label {
+  min-height: 16px;
+  margin: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-size: 12px;
+  color: var(--text-2);
+}
+
 /* ---------- Motion preferences ---------- */
 
 @media (prefers-reduced-motion: reduce) {

@@ -1,7 +1,15 @@
 import type { ReactNode } from "react";
 
 import { useI18n } from "../../../i18n/i18n-context";
-import type { NetworkSnapshot, PowerStatus, SoundSnapshot, StatusAreaSettings, StatusItem } from "../../../shared/types";
+import type {
+  NetworkSnapshot,
+  PowerStatus,
+  SoundSnapshot,
+  StatusAreaSettings,
+  StatusItem,
+  TrayIconView,
+} from "../../../shared/types";
+import { TrayPanel, TrayPill, TraySummary } from "./tray-item";
 import { connectionName, connectionState, NetworkPanel, NetworkPill, NetworkSummary } from "./network-item";
 import { BatteryPanel, BatteryPill, BatterySummary, describeBattery, formatPercent } from "./battery-item";
 import { ClockPanel, ClockPill, ClockSummary } from "./clock-item";
@@ -26,14 +34,17 @@ interface ItemSources {
   power: PowerStatus | null;
   sound: SoundSnapshot | null;
   network: NetworkSnapshot | null;
+  tray: TrayIconView[];
   now: Date;
+  /** Folds the open panel (after a click that hands over to another app). */
+  closePanel: () => void;
 }
 
 /**
  * The items to draw, in the user's order. An item with nothing to show
  * (no battery on a desktop PC) is left out rather than drawn empty.
  */
-export function useStatusItems({ settings, power, sound, network, now }: ItemSources): StatusItemView[] {
+export function useStatusItems({ settings, power, sound, network, tray, now, closePanel }: ItemSources): StatusItemView[] {
   const { t, locale } = useI18n();
   const views: StatusItemView[] = [];
   for (const key of settings.items) {
@@ -83,8 +94,16 @@ export function useStatusItems({ settings, power, sound, network, now }: ItemSou
           panel: <NetworkPanel network={network} />,
         });
         break;
-      // Background apps arrive with their own source.
       case "tray":
+        if (tray.length === 0) break;
+        views.push({
+          key,
+          label: `${t("status.tray.title")}, ${t("status.tray.count", { count: tray.length })}`,
+          pill: <TrayPill icons={tray} />,
+          summary: <TraySummary icons={tray} />,
+          title: t("status.tray.title"),
+          panel: <TrayPanel icons={tray} onDone={closePanel} />,
+        });
         break;
     }
   }

@@ -225,10 +225,22 @@ export interface WifiScan {
   locationBlocked: boolean;
 }
 
+/** An icon another app keeps in the notification area. */
+export interface TrayIconView {
+  id: string;
+  tooltip: string;
+  /** PNG data URL. */
+  icon: string;
+}
+
+/** A click on a background app's icon, passed on to the app. */
+export type TrayClick = "left" | "right" | "double";
+
 export interface StatusAreaSnapshot {
   power: PowerStatus | null;
   sound: SoundView;
   network: NetworkSnapshot;
+  tray: TrayIconView[];
 }
 
 /** A rectangle the status area draws, in CSS px from its window's top left. */
