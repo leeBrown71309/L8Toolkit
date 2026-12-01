@@ -135,8 +135,15 @@ function hoverShape(input: GeometryInput, right: number, naturalLeft: number): S
   const between = widthOf(tongueHeight);
   const lowest = WINDOW_PADDING + widthOf(bottom);
   const width = Math.min(input.tongueContent.width, right - lowest);
-  // Centred under the item, but never past the pill's right end nor the window's left.
-  let tongueLeft = Math.max(lowest, Math.min(input.anchorX - width / 2, right - width));
+  // Where the tongue can hang as a small notch of its own, with its fillets
+  // and a straight bit of pill on both sides.
+  const earliest = naturalLeft + MIN_STRAIGHT + between;
+  const latest = right - MIN_STRAIGHT - between - width;
+  // Centred under the item; slid inward rather than merged with an end when
+  // it fits under the pill; never past the pill's right end nor the window's left.
+  const centred = input.anchorX - width / 2;
+  const inward = earliest <= latest ? Math.min(latest, Math.max(earliest, centred)) : centred;
+  let tongueLeft = Math.max(lowest, Math.min(inward, right - width));
   let tongueRight = tongueLeft + width;
 
   // Left: room for the pill's corner, a straight bit and the tongue's own

@@ -65,14 +65,23 @@ describe("status area shape", () => {
     expect(isOrdered(shape) && isContinuous(shape)).toBe(true);
   });
 
-  test("a tongue reaching an end of the pill makes that end pour straight into it", () => {
+  test("a tongue under an end item slides inward and stays a small notch when it fits", () => {
+    const shape = computeShape(input({ anchorX: RIGHT - 190, tongueContent: { width: 120, height: 30 } }));
+    expect(shape.pillLeft).toBe(RIGHT - 200);
+    expect(shape.steps[1].to).toBe(PILL_HEIGHT + 30);
+    expect(shape.steps[0].to).toBe(PILL_HEIGHT);
+    expect(stepWidth(shape.steps[1])).toBeGreaterThan(0);
+    expect(isOrdered(shape) && isContinuous(shape)).toBe(true);
+  });
+
+  test("a tongue too wide for a notch of its own makes the pill's end pour straight into it", () => {
     const left = computeShape(input({ anchorX: RIGHT - 200, tongueContent: { width: 180, height: 30 } }));
     expect(left.steps[0].to).toBe(PILL_HEIGHT + 30);
     expect(stepWidth(left.steps[1])).toBe(0);
     expect(left.pillLeft).toBe(left.tongue?.left);
     expect(isOrdered(left) && isContinuous(left)).toBe(true);
 
-    const right = computeShape(input({ anchorX: RIGHT - 20 }));
+    const right = computeShape(input({ anchorX: RIGHT - 20, tongueContent: { width: 180, height: 30 } }));
     expect(right.tongue?.right).toBe(RIGHT);
     expect(right.steps[3].from).toBe(PILL_HEIGHT + 30);
     expect(isOrdered(right) && isContinuous(right)).toBe(true);

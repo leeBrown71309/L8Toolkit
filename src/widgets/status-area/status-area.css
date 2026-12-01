@@ -855,22 +855,29 @@
   box-shadow: 0 0 0 3px var(--accent-line), 0 1px 3px rgb(0 0 0 / 0.35);
 }
 
-/* The volume under the pill: a compact rounded gauge filling from the left. */
+/* The volume under the pill: a mini gauge filling from the left, the
+   speaker in it, the level beside it, the device in small below. */
 .volume-hud {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 5px;
-  padding-top: 3px;
+  gap: 3px;
+  padding-top: 2px;
+}
+
+.volume-hud__row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
 }
 
 .level-gauge {
   --level: 0;
   position: relative;
-  width: 172px;
-  height: 28px;
-  border-radius: 10px;
-  background: color-mix(in srgb, var(--status-ink) 16%, transparent);
+  width: 84px;
+  height: 18px;
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--status-ink) 18%, transparent);
   overflow: hidden;
   touch-action: none;
   cursor: default;
@@ -879,7 +886,7 @@
 }
 
 .level-gauge:active {
-  transform: scale(0.97);
+  transform: scale(0.96);
 }
 
 .level-gauge:focus-visible {
@@ -910,8 +917,7 @@
   inset: 0;
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  padding: 0 10px 0 9px;
+  padding-left: 6px;
   pointer-events: none;
 }
 
@@ -926,23 +932,19 @@
 }
 
 .volume-hud__value {
-  font-size: 11.5px;
+  min-width: 30px;
+  font-size: 11px;
   font-weight: 600;
   font-variant-numeric: tabular-nums;
   color: var(--status-ink);
-  transition: color 160ms var(--ease-out);
-}
-
-.volume-hud__value[data-covered] {
-  color: var(--bezel-black);
 }
 
 .volume-hud__device {
-  max-width: 190px;
+  max-width: 140px;
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
-  font-size: 11px;
+  font-size: 10.5px;
   color: var(--status-ink-dim);
 }
 

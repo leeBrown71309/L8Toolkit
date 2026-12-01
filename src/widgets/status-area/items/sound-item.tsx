@@ -53,14 +53,12 @@ export function SoundPill({ sound }: { sound: SoundSnapshot }) {
 }
 
 /** Under this level, the gauge's fill does not reach its icon (at its left end): the icon stays light. */
-const GAUGE_ICON_LEVEL = 0.18;
-/** Over this level, the fill reaches the value (at its right end). */
-const GAUGE_VALUE_LEVEL = 0.8;
+const GAUGE_ICON_LEVEL = 0.24;
 
 /**
- * Under the speaker: a compact gauge filling from the left, the speaker at
- * its start and the level at its end. The wheel, a click or a drag on it
- * sets the volume; the device is named below.
+ * Under the speaker: a mini gauge filling from the left with the speaker in
+ * it, the level beside it, the device in small below. The wheel, a click or
+ * a drag on it sets the volume.
  */
 export function SoundSummary({ sound }: { sound: SoundSnapshot }) {
   const { t, locale } = useI18n();
@@ -72,26 +70,23 @@ export function SoundSummary({ sound }: { sound: SoundSnapshot }) {
   const Speaker = speakerIcon(output);
   return (
     <div className="volume-hud">
-      <LevelSlider
-        variant="gauge"
-        label={t("status.sound.volume")}
-        value={output.volume}
-        muted={output.muted}
-        onChange={(volume) => setVolume("output", volume)}
-      >
-        <Speaker
-          size={15}
-          weight="fill"
-          className="volume-hud__icon"
-          data-covered={output.volume >= GAUGE_ICON_LEVEL && !output.muted ? true : undefined}
-        />
-        <span
-          className="volume-hud__value"
-          data-covered={output.volume >= GAUGE_VALUE_LEVEL && !output.muted ? true : undefined}
+      <div className="volume-hud__row">
+        <LevelSlider
+          variant="gauge"
+          label={t("status.sound.volume")}
+          value={output.volume}
+          muted={output.muted}
+          onChange={(volume) => setVolume("output", volume)}
         >
-          {describeOutput(t, locale, sound)}
-        </span>
-      </LevelSlider>
+          <Speaker
+            size={11}
+            weight="fill"
+            className="volume-hud__icon"
+            data-covered={output.volume >= GAUGE_ICON_LEVEL && !output.muted ? true : undefined}
+          />
+        </LevelSlider>
+        <span className="volume-hud__value">{describeOutput(t, locale, sound)}</span>
+      </div>
       {name && <span className="volume-hud__device">{name}</span>}
     </div>
   );
