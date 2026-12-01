@@ -1,5 +1,6 @@
 import { createPreviewDisplays } from "./preview-displays";
 import { createPreviewDock } from "./preview-dock";
+import { previewIcon, previewIconTarget } from "./preview-icons";
 import { createPreviewRecents } from "./preview-recents";
 import { createPreviewStatusArea } from "./preview-status-area";
 import { createPreviewTimer } from "./preview-timer";
@@ -29,16 +30,19 @@ import type {
 /** The preview's pretend system volume, for the dock's wheel. */
 let previewVolume = 0.42;
 
+/** Well-known apps: their real icons show when `preview-icons.local/` exists (see preview-icons.ts). */
 const PREVIEW_APPS = [
   "Visual Studio Code",
-  "Spotify",
-  "Figma",
   "Google Chrome",
-  "Windows Terminal",
-  "Notion",
+  "Figma",
   "Discord",
+  "Windows Terminal",
+  "Steam",
+  "File Explorer",
+  "Outlook",
+  "WhatsApp",
+  "Blender",
   "Calculator",
-  "Paint",
   "Microsoft Edge",
 ];
 
@@ -146,9 +150,9 @@ function previewResult(kind: ResultKind, title: string, subtitle: string, matchI
     title,
     subtitle,
     target: title,
-    iconTarget: null,
+    iconTarget: kind === "app" ? previewIconTarget(title) : null,
     location: onDisk ? `C:\\Preview\\${title}` : null,
-    pinned: title === "Spotify",
+    pinned: title === "Visual Studio Code",
     matchIndices,
   };
 }
@@ -299,7 +303,7 @@ export function createPreviewBackend(): Backend {
       console.info("[preview] execute", action, result.title);
       return { type: "done", message: `Preview: ${action}`, refresh: false };
     },
-    resolveIcon: async () => null,
+    resolveIcon: async (target) => previewIcon(target),
     notchState: async () => ({ isOpen: new URLSearchParams(location.search).get("state") === "open" }),
     notchCollapse: async () => emit("notch:closed", null),
     getWallpaper: async () => null,

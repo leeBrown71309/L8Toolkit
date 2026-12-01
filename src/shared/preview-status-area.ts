@@ -1,3 +1,4 @@
+import { previewAppIcon, previewIconTarget } from "./preview-icons";
 import type {
   AppAudio,
   AudioFlow,
@@ -15,7 +16,7 @@ import type {
 
 type Emit = (event: string, payload: unknown) => void;
 
-/** Generic devices and apps for the browser preview (no brands). */
+/** Sample devices and apps for the browser preview. */
 const PREVIEW_SOUND: SoundSnapshot = {
   output: { deviceId: "speakers", volume: 0.46, muted: false },
   input: { deviceId: "array-mic", volume: 0.8, muted: false },
@@ -31,9 +32,9 @@ const PREVIEW_SOUND: SoundSnapshot = {
 };
 
 const PREVIEW_APPS: AppAudio[] = [
-  { id: "browser", name: "Browser", executable: null, system: false, volume: 1, muted: false, playing: true },
-  { id: "chat", name: "Chat", executable: null, system: false, volume: 0.62, muted: false, playing: false },
-  { id: "player", name: "Music Player", executable: null, system: false, volume: 0.8, muted: false, playing: true },
+  { id: "chrome", name: "Google Chrome", executable: previewIconTarget("Google Chrome"), system: false, volume: 1, muted: false, playing: true },
+  { id: "discord", name: "Discord", executable: previewIconTarget("Discord"), system: false, volume: 0.62, muted: false, playing: false },
+  { id: "steam", name: "Steam", executable: previewIconTarget("Steam"), system: false, volume: 0.8, muted: false, playing: true },
   { id: "system", name: "", executable: null, system: true, volume: 0.5, muted: false, playing: false },
 ];
 
@@ -44,19 +45,30 @@ const PREVIEW_NETWORKS: WifiNetwork[] = [
   { ssid: "Cafe Guest", signal: 23, secured: false, connected: false, known: false },
 ];
 
-/** A plain rounded square in a color: generic tray icons for the preview. */
+/** A plain rounded square in a color: the tray icon when this PC has no real one. */
 function previewTrayIcon(color: string, letter: string): string {
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32"><rect width="32" height="32" rx="8" fill="${color}"/><text x="16" y="22" font-family="sans-serif" font-size="16" font-weight="700" fill="white" text-anchor="middle">${letter}</text></svg>`;
   return `data:image/svg+xml,${encodeURIComponent(svg)}`;
 }
 
-const PREVIEW_TRAY: TrayIconView[] = [
-  { id: "chat", tooltip: "Chat — 3 unread", icon: previewTrayIcon("#5b6ee1", "C") },
-  { id: "sync", tooltip: "Cloud sync — Up to date", icon: previewTrayIcon("#2f9bde", "S") },
-  { id: "games", tooltip: "Game launcher", icon: previewTrayIcon("#3a3f4b", "G") },
-  { id: "vpn", tooltip: "VPN — Connected", icon: previewTrayIcon("#2fa36b", "V") },
-  { id: "keys", tooltip: "Password manager", icon: previewTrayIcon("#d6573f", "K") },
+/** Background apps of the preview: the app's real icon when available, see preview-icons.ts. */
+const PREVIEW_TRAY_APPS = [
+  { id: "discord", app: "Discord", tooltip: "Discord", color: "#5b6ee1" },
+  { id: "onedrive", app: "OneDrive", tooltip: "OneDrive — Up to date", color: "#2f9bde" },
+  { id: "steam", app: "Steam", tooltip: "Steam", color: "#3a3f4b" },
+  { id: "epic", app: "Epic Games Launcher", tooltip: "Epic Games Launcher", color: "#2b2b2b" },
+  { id: "whatsapp", app: "WhatsApp", tooltip: "WhatsApp", color: "#2fa36b" },
 ];
+
+async function previewTray(): Promise<TrayIconView[]> {
+  return Promise.all(
+    PREVIEW_TRAY_APPS.map(async ({ id, app, tooltip, color }) => ({
+      id,
+      tooltip,
+      icon: (await previewAppIcon(app)) ?? previewTrayIcon(color, app.slice(0, 1)),
+    })),
+  );
+}
 
 /**
  * Status area state for `?window=status-area` in a browser.
@@ -126,7 +138,7 @@ export function createPreviewStatusArea(emit: Emit) {
       power,
       sound: { ...sound, apps: [] },
       network,
-      tray: PREVIEW_TRAY,
+      tray: await previewTray(),
       bluetooth,
     }),
     setBluetooth: async (on: boolean) => {
