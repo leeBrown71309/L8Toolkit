@@ -652,6 +652,7 @@ export const en = {
   "status.sound.appVolume": "{name} volume",
   "status.sound.settings": "Sound settings",
   "status.bluetooth.title": "Bluetooth",
+  "status.bluetooth.switch": "Use Bluetooth",
   "status.bluetooth.on": "On",
   "status.bluetooth.off": "Off",
   "status.bluetooth.connectedCount": "{count} devices connected",

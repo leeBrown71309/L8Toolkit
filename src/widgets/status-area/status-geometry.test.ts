@@ -113,6 +113,11 @@ describe("status area shape", () => {
     expect(drawnRects(shape)).toHaveLength(2);
   });
 
+  test("a wide pill opens into a panel exactly as wide, with no empty strip before its items", () => {
+    const shape = computeShape(input({ mode: "panel", pillContentWidth: 300 }));
+    expect(shape.pillRight - shape.pillLeft).toBe(300);
+  });
+
   test("the panel's shadow box is its outer body, not the content inside it", () => {
     const shape = computeShape(input({ mode: "panel" }));
     const box = bodyBox(shape);

@@ -662,6 +662,7 @@ export const fr: Record<MessageKey, string> = {
   "status.sound.appVolume": "Volume de {name}",
   "status.sound.settings": "Paramètres du son",
   "status.bluetooth.title": "Bluetooth",
+  "status.bluetooth.switch": "Utiliser le Bluetooth",
   "status.bluetooth.on": "Activé",
   "status.bluetooth.off": "Désactivé",
   "status.bluetooth.connectedCount": "{count} appareils connectés",

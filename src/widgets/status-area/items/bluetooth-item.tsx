@@ -90,9 +90,9 @@ export function BluetoothPanel({ bluetooth }: { bluetooth: BluetoothSnapshot }) 
   return (
     <div className="status-panel__body">
       <div className="status-switch-row">
-        <span className="status-switch-row__label">{t("status.bluetooth.title")}</span>
+        <span className="status-switch-row__label">{t("status.bluetooth.switch")}</span>
         <StatusSwitch
-          label={t("status.bluetooth.title")}
+          label={t("status.bluetooth.switch")}
           checked={bluetooth.on}
           onChange={(on) => runAction(backend.statusAreaSetBluetooth(on), on ? "turn Bluetooth on" : "turn Bluetooth off")}
         />

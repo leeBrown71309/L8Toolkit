@@ -40,7 +40,8 @@ export interface StatusShape {
 export const PILL_HEIGHT = 28;
 /** Space between the pill's right shoulder and the screen's right edge. */
 export const PILL_MARGIN = 10;
-export const PANEL_WIDTH = 340;
+/** The narrowest open panel (its content stays readable); otherwise as wide as the pill. */
+export const PANEL_WIDTH = 288;
 /** The notch's radii: shoulders, the pill's and tongue's corners, the panel's. */
 const SHOULDER = 8;
 const CORNER = 12;
@@ -97,7 +98,10 @@ export function pillRightEdge(windowWidth: number): number {
   return windowWidth - PILL_MARGIN - widthOf(PILL_HEIGHT);
 }
 
-/** The open panel: at least PANEL_WIDTH, wider if the pill's items need it. */
+/**
+ * The open panel: exactly as wide as the pill (no empty strip before its
+ * first item), never narrower than PANEL_WIDTH.
+ */
 export function panelWidth(windowWidth: number, pillContentWidth: number): number {
   const right = pillRightEdge(windowWidth);
   return Math.min(right - WINDOW_PADDING - SHOULDER - PANEL_CORNER, Math.max(PANEL_WIDTH, pillContentWidth));
