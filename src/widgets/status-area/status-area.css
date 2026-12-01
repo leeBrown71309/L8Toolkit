@@ -855,21 +855,21 @@
   box-shadow: 0 0 0 3px var(--accent-line), 0 1px 3px rgb(0 0 0 / 0.35);
 }
 
-/* The volume under the pill: a tall rounded gauge filling from the bottom. */
+/* The volume under the pill: a compact rounded gauge filling from the left. */
 .volume-hud {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 6px;
-  padding-top: 4px;
+  gap: 5px;
+  padding-top: 3px;
 }
 
 .level-gauge {
   --level: 0;
   position: relative;
-  width: 42px;
-  height: 112px;
-  border-radius: 14px;
+  width: 172px;
+  height: 28px;
+  border-radius: 10px;
   background: color-mix(in srgb, var(--status-ink) 16%, transparent);
   overflow: hidden;
   touch-action: none;
@@ -890,8 +890,8 @@
   position: absolute;
   inset: 0;
   background: var(--status-ink);
-  transform: scaleY(var(--level));
-  transform-origin: bottom center;
+  transform: scaleX(var(--level));
+  transform-origin: left center;
   transition:
     transform 140ms var(--ease-out),
     opacity 200ms var(--ease-out);
@@ -907,11 +907,11 @@
 
 .level-gauge__content {
   position: absolute;
-  right: 0;
-  bottom: 12px;
-  left: 0;
-  display: grid;
-  place-items: center;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 10px 0 9px;
   pointer-events: none;
 }
 
@@ -926,10 +926,15 @@
 }
 
 .volume-hud__value {
-  font-size: 12px;
+  font-size: 11.5px;
   font-weight: 600;
   font-variant-numeric: tabular-nums;
   color: var(--status-ink);
+  transition: color 160ms var(--ease-out);
+}
+
+.volume-hud__value[data-covered] {
+  color: var(--bezel-black);
 }
 
 .volume-hud__device {

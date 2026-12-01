@@ -68,9 +68,9 @@ interface LevelSliderProps {
   muted?: boolean;
   disabled?: boolean;
   /**
-   * "bar": a thin track with a thumb (panels). "gauge": a tall rounded block
-   * filling from the bottom, no thumb (the volume under the pill), with
-   * `children` drawn in it (its icon).
+   * "bar": a thin track with a thumb (panels). "gauge": a thick rounded bar
+   * filling from the left, no thumb (the volume under the pill), with
+   * `children` drawn in it (its icon and value).
    */
   variant?: "bar" | "gauge";
   children?: ReactNode;
@@ -91,7 +91,7 @@ export function LevelSlider({
   children,
   onChange,
 }: LevelSliderProps) {
-  const vertical = variant === "gauge";
+  const gauge = variant === "gauge";
   const trackRef = useRef<HTMLDivElement>(null);
   const [dragged, setDragged] = useState<number | null>(null);
   // A step (wheel, key) shows at once, until Windows reports the new level.
@@ -119,8 +119,7 @@ export function LevelSlider({
     const track = trackRef.current;
     if (!track) return shown;
     const box = track.getBoundingClientRect();
-    // A gauge fills upward: its bottom is 0.
-    return vertical ? levelAt(box.bottom - event.clientY, 0, box.height) : levelAt(event.clientX, box.left, box.width);
+    return levelAt(event.clientX, box.left, box.width);
   };
 
   const style = { "--level": shown } as CSSProperties;
@@ -128,9 +127,8 @@ export function LevelSlider({
   return (
     <div
       ref={trackRef}
-      className={vertical ? "level-gauge" : "level-slider"}
+      className={gauge ? "level-gauge" : "level-slider"}
       role="slider"
-      aria-orientation={vertical ? "vertical" : "horizontal"}
       tabIndex={disabled ? -1 : 0}
       aria-label={label}
       aria-valuemin={0}
@@ -165,7 +163,7 @@ export function LevelSlider({
         step(next);
       }}
     >
-      {vertical ? (
+      {gauge ? (
         <>
           <span className="level-gauge__fill" />
           <span className="level-gauge__content">{children}</span>
