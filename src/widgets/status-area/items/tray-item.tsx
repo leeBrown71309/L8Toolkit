@@ -39,7 +39,7 @@ function anchorOf(event: MouseEvent<HTMLElement>): [number, number] {
 
 interface TrayPanelProps {
   icons: TrayIconView[];
-  /** Folds the panel: a left click usually opens the app's window. */
+  /** Folds the panel once the app takes over (its window or its menu). */
   onDone: () => void;
 }
 
@@ -54,7 +54,8 @@ export function TrayPanel({ icons, onDone }: TrayPanelProps) {
   const send = (icon: TrayIconView, click: TrayClick, event: MouseEvent<HTMLElement>) => {
     const [x, y] = anchorOf(event);
     runAction(backend.statusAreaTrayClick(icon.id, click, x, y), "pass the click to the app");
-    if (click !== "right") onDone();
+    // The app takes over (its window, or its own menu at the pointer): the panel steps away.
+    onDone();
   };
 
   return (

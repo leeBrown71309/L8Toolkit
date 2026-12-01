@@ -3,12 +3,13 @@ import type { DrawnRect } from "../../shared/types";
 /**
  * The status area's silhouette, in CSS px from its window's top left.
  *
- * It hangs from the top edge of the screen. Its lower contour is a step
- * function of x — the pill's depth, deeper under the tongue (hover) or the
- * panel — and every step is a smooth S-curve (horizontal at both ends), so
- * the body reads as one poured liquid shape rather than boxes with fillets.
- * When the tongue reaches an end of the pill, that end flares straight down
- * into it.
+ * It hangs from the top edge of the screen, in the notch's own language:
+ * concave shoulders where it meets an edge above it, rounded corners below.
+ * Its lower contour is a step function of x — the pill's depth, deeper under
+ * the tongue (hover) or the panel. Going down, a step is a shoulder, a
+ * straight side and a corner; going up, the same mirrored. Under the tongue,
+ * the shoulders are the fillets joining it to the pill. When the tongue
+ * reaches an end of the pill, that end goes straight down into it.
  *
  * The contour always has the same four steps (pill left, tongue left, tongue
  * right, pill right; unused ones are flat): the path keeps one structure, so
@@ -16,12 +17,15 @@ import type { DrawnRect } from "../../shared/types";
  */
 export type StatusMode = "idle" | "hover" | "panel";
 
-/** One step of the contour: an S-curve from depth `from` to depth `to`. */
+/** One step of the contour, from depth `from` to depth `to`. */
 export interface ContourStep {
   x: number;
-  width: number;
   from: number;
   to: number;
+  /** Concave radius where the step leaves (down) or meets (up) the edge above. */
+  shoulder: number;
+  /** Convex radius at the step's lower end. */
+  corner: number;
 }
 
 export interface StatusShape {
@@ -34,16 +38,19 @@ export interface StatusShape {
 }
 
 export const PILL_HEIGHT = 28;
-/** Space between the pill's right flare and the screen's right edge. */
+/** Space between the pill's right shoulder and the screen's right edge. */
 export const PILL_MARGIN = 10;
 export const PANEL_WIDTH = 340;
-/** S-curves span this share of their height, and never more than the cap. */
-const CURVE_RATIO = 0.9;
-const CURVE_MAX_WIDTH = 24;
-/** Under this much straight edge between two curves, they merge into one. */
+/** The notch's radii: shoulders, the pill's and tongue's corners, the panel's. */
+const SHOULDER = 8;
+const CORNER = 12;
+const PANEL_CORNER = 22;
+/** Under this much straight edge between two steps, they merge into one. */
 const MIN_STRAIGHT = 10;
 /** Nothing is drawn closer than this to the window's left edge. */
 const WINDOW_PADDING = 8;
+/** Kappa: a cubic Bézier through these control points draws a quarter circle. */
+const KAPPA = 0.5523;
 
 export interface GeometryInput {
   windowWidth: number;
@@ -60,33 +67,46 @@ export interface GeometryInput {
   panelHeight: number;
 }
 
-export function curveWidth(height: number): number {
-  return Math.min(CURVE_MAX_WIDTH, Math.abs(height) * CURVE_RATIO);
+/** The radii a step of this height can hold (a short step gets smaller ones). */
+function radii(height: number, corner: number): { shoulder: number; corner: number } {
+  const span = Math.abs(height);
+  const shoulder = Math.min(SHOULDER, span / 2);
+  return { shoulder, corner: Math.min(corner, span - shoulder) };
 }
 
-function step(x: number, from: number, to: number): ContourStep {
-  return { x, width: curveWidth(to - from), from, to };
+export function stepWidth(part: ContourStep): number {
+  return part.shoulder + part.corner;
+}
+
+function step(x: number, from: number, to: number, corner = CORNER): ContourStep {
+  return { x, from, to, ...radii(to - from, corner) };
+}
+
+/** Width of a step of this height with these radii, before it is placed. */
+function widthOf(height: number, corner = CORNER): number {
+  const { shoulder, corner: round } = radii(height, corner);
+  return shoulder + round;
 }
 
 function flat(x: number, depth: number): ContourStep {
-  return { x, width: 0, from: depth, to: depth };
+  return { x, from: depth, to: depth, shoulder: 0, corner: 0 };
 }
 
-/** Right end of the pill's straight part: the right flare and the margin are outside it. */
+/** Right end of the pill's straight part: its right step and the margin are outside it. */
 export function pillRightEdge(windowWidth: number): number {
-  return windowWidth - PILL_MARGIN - curveWidth(PILL_HEIGHT);
+  return windowWidth - PILL_MARGIN - widthOf(PILL_HEIGHT);
 }
 
 /** The open panel: at least PANEL_WIDTH, wider if the pill's items need it. */
 export function panelWidth(windowWidth: number, pillContentWidth: number): number {
   const right = pillRightEdge(windowWidth);
-  return Math.min(right - WINDOW_PADDING - CURVE_MAX_WIDTH, Math.max(PANEL_WIDTH, pillContentWidth));
+  return Math.min(right - WINDOW_PADDING - SHOULDER - PANEL_CORNER, Math.max(PANEL_WIDTH, pillContentWidth));
 }
 
 function idleShape(right: number, left: number, anchorX: number): StatusShape {
   const anchor = Math.min(right, Math.max(left, anchorX));
   return {
-    steps: [step(left - curveWidth(PILL_HEIGHT), 0, PILL_HEIGHT), flat(anchor, PILL_HEIGHT), flat(anchor, PILL_HEIGHT), step(right, PILL_HEIGHT, 0)],
+    steps: [step(left - widthOf(PILL_HEIGHT), 0, PILL_HEIGHT), flat(anchor, PILL_HEIGHT), flat(anchor, PILL_HEIGHT), step(right, PILL_HEIGHT, 0)],
     pillLeft: left,
     pillRight: right,
     tongue: null,
@@ -97,7 +117,12 @@ function panelShape(input: GeometryInput, right: number): StatusShape {
   const left = right - panelWidth(input.windowWidth, input.pillContentWidth);
   const bottom = PILL_HEIGHT + Math.max(0, input.panelHeight);
   return {
-    steps: [step(left - curveWidth(bottom), 0, bottom), flat(left, bottom), flat(right, bottom), step(right, bottom, 0)],
+    steps: [
+      step(left - widthOf(bottom, PANEL_CORNER), 0, bottom, PANEL_CORNER),
+      flat(left, bottom),
+      flat(right, bottom),
+      step(right, bottom, 0, PANEL_CORNER),
+    ],
     pillLeft: left,
     pillRight: right,
     tongue: { left, right, bottom },
@@ -107,22 +132,22 @@ function panelShape(input: GeometryInput, right: number): StatusShape {
 function hoverShape(input: GeometryInput, right: number, naturalLeft: number): StatusShape {
   const tongueHeight = Math.max(0, input.tongueContent.height);
   const bottom = PILL_HEIGHT + tongueHeight;
-  const width = Math.min(input.tongueContent.width, right - WINDOW_PADDING - CURVE_MAX_WIDTH);
-  const between = curveWidth(tongueHeight);
+  const between = widthOf(tongueHeight);
+  const lowest = WINDOW_PADDING + widthOf(bottom);
+  const width = Math.min(input.tongueContent.width, right - lowest);
   // Centred under the item, but never past the pill's right end nor the window's left.
-  const lowest = WINDOW_PADDING + curveWidth(bottom);
   let tongueLeft = Math.max(lowest, Math.min(input.anchorX - width / 2, right - width));
   let tongueRight = tongueLeft + width;
 
-  // Left: room for the pill's flare, a straight bit and the tongue's own
-  // curve? Otherwise the pill's end pours straight down into the tongue.
+  // Left: room for the pill's corner, a straight bit and the tongue's own
+  // step? Otherwise the pill's end goes straight down into the tongue.
   const mergeLeft = tongueLeft - between < naturalLeft + MIN_STRAIGHT;
   if (mergeLeft) tongueLeft = Math.max(lowest, Math.min(tongueLeft, naturalLeft));
   const pillLeft = mergeLeft ? tongueLeft : naturalLeft;
   const mergeRight = tongueRight + between > right - MIN_STRAIGHT;
   if (mergeRight) tongueRight = right;
 
-  const first = mergeLeft ? step(tongueLeft - curveWidth(bottom), 0, bottom) : step(naturalLeft - curveWidth(PILL_HEIGHT), 0, PILL_HEIGHT);
+  const first = mergeLeft ? step(tongueLeft - widthOf(bottom), 0, bottom) : step(naturalLeft - widthOf(PILL_HEIGHT), 0, PILL_HEIGHT);
   const second = mergeLeft ? flat(tongueLeft, bottom) : step(tongueLeft - between, PILL_HEIGHT, bottom);
   const third = mergeRight ? flat(right, bottom) : step(tongueRight, bottom, PILL_HEIGHT);
   const fourth = mergeRight ? step(right, bottom, 0) : step(right, PILL_HEIGHT, 0);
@@ -136,13 +161,13 @@ function hoverShape(input: GeometryInput, right: number, naturalLeft: number): S
 
 export function computeShape(input: GeometryInput): StatusShape {
   const right = pillRightEdge(input.windowWidth);
-  const naturalLeft = Math.max(WINDOW_PADDING + CURVE_MAX_WIDTH, right - input.pillContentWidth);
+  const naturalLeft = Math.max(WINDOW_PADDING + SHOULDER + CORNER, right - input.pillContentWidth);
   if (!input.present) {
     // Folded into the screen's edge: the idle outline, flattened to nothing.
     const idle = idleShape(right, naturalLeft, input.anchorX);
     return {
       ...idle,
-      steps: idle.steps.map((part) => ({ ...part, from: 0, to: 0 })) as StatusShape["steps"],
+      steps: idle.steps.map((part) => ({ ...part, from: 0, to: 0, shoulder: 0, corner: 0 })) as StatusShape["steps"],
     };
   }
   if (input.mode === "panel") return panelShape(input, right);
@@ -153,6 +178,28 @@ export function computeShape(input: GeometryInput): StatusShape {
 const round = (value: number) => (Math.round(value * 100) / 100).toString();
 
 /**
+ * One step as path commands: always a curve, a line and a curve, so every
+ * contour has the same commands. Down: the shoulder (concave, leaving the
+ * edge above), the side, the corner. Up: the corner, the side, the shoulder.
+ */
+function stepCommands(part: ContourStep): string[] {
+  const { x, from, to, shoulder: s, corner: r } = part;
+  const point = (px: number, py: number) => `${round(px)} ${round(py)}`;
+  if (to >= from) {
+    return [
+      `C ${point(x + s * KAPPA, from)} ${point(x + s, from + s - s * KAPPA)} ${point(x + s, from + s)}`,
+      `L ${point(x + s, to - r)}`,
+      `C ${point(x + s, to - r + r * KAPPA)} ${point(x + s + r - r * KAPPA, to)} ${point(x + s + r, to)}`,
+    ];
+  }
+  return [
+    `C ${point(x + r * KAPPA, from)} ${point(x + r, from - r + r * KAPPA)} ${point(x + r, from - r)}`,
+    `L ${point(x + r, to + s)}`,
+    `C ${point(x + r, to + s - s * KAPPA)} ${point(x + r + s - s * KAPPA, to)} ${point(x + r + s, to)}`,
+  ];
+}
+
+/**
  * The silhouette as an SVG path: from the top edge, along the lower contour,
  * back along the top edge. Always the same commands (see above).
  */
@@ -161,10 +208,7 @@ export function shapePath(shape: StatusShape): string {
   const parts = [`M ${round(first.x)} 0`];
   shape.steps.forEach((part, index) => {
     if (index > 0) parts.push(`H ${round(part.x)}`);
-    const middle = part.x + part.width / 2;
-    parts.push(
-      `C ${round(middle)} ${round(part.from)} ${round(middle)} ${round(part.to)} ${round(part.x + part.width)} ${round(part.to)}`,
-    );
+    parts.push(...stepCommands(part));
   });
   parts.push("Z");
   return parts.join(" ");
@@ -172,17 +216,11 @@ export function shapePath(shape: StatusShape): string {
 
 /** What Rust treats as "on" the status area: the pill and the tongue or panel under it. */
 export function drawnRects(shape: StatusShape): DrawnRect[] {
-  const [first, , , last] = shape.steps;
-  const pill: DrawnRect = { left: first.x, top: 0, right: last.x + last.width, bottom: PILL_HEIGHT };
+  const [first, second, third, last] = shape.steps;
+  const pill: DrawnRect = { left: first.x, top: 0, right: last.x + stepWidth(last), bottom: PILL_HEIGHT };
   if (!shape.tongue || shape.tongue.bottom <= PILL_HEIGHT) return [pill];
-  const [, second, third] = shape.steps;
   return [
     pill,
-    {
-      left: shape.tongue.left === shape.pillLeft ? first.x : second.x,
-      top: PILL_HEIGHT - 1,
-      right: third.x + third.width,
-      bottom: shape.tongue.bottom,
-    },
+    { left: second.x, top: PILL_HEIGHT - 1, right: third.x + stepWidth(third), bottom: shape.tongue.bottom },
   ];
 }

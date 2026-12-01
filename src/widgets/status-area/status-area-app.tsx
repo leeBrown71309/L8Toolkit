@@ -336,10 +336,6 @@ export function StatusAreaApp() {
         <div className="status-surface__tint" />
       </div>
 
-      <div className="status-title" aria-hidden={mode !== "panel"}>
-        {panelView?.title}
-      </div>
-
       <div ref={rowRef} className="status-row" role="toolbar" aria-label={t("status.label")}>
         {items.map((view) => (
           <button
@@ -370,6 +366,7 @@ export function StatusAreaApp() {
           {panelView && (
             <PanelOpenContext.Provider value={mode === "panel"}>
               <div key={panelView.key} className="status-panel__content">
+                <h2 className="status-panel__title">{panelView.title}</h2>
                 {panelView.panel}
               </div>
             </PanelOpenContext.Provider>

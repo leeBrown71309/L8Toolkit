@@ -14,7 +14,7 @@ import { backend } from "../../../shared/backend";
 import type { AppAudio, AudioDevice, AudioEndpoint, AudioFlow, SoundSnapshot } from "../../../shared/types";
 import { useShellIcon } from "../../../shared/use-shell-icon";
 import { LevelSlider } from "../level-slider";
-import { PanelLink } from "../status-controls";
+import { Disclosure, PanelLink } from "../status-controls";
 import { runAction, useMixer, usePanelOpen } from "../use-status-area";
 import { formatPercent } from "./battery-item";
 
@@ -105,8 +105,26 @@ function LevelRow({ flow, endpoint }: LevelRowProps) {
 }
 
 /** The devices of one direction; the default one is checked, a click makes another the default. */
-function DeviceList({ devices, current, label }: { devices: AudioDevice[]; current: string | null; label: string }) {
+interface DeviceListProps {
+  /** Remembers whether the list was left open. */
+  id: string;
+  devices: AudioDevice[];
+  current: string | null;
+  label: string;
+}
+
+/** The current device, unfolding into the others (folded: the panel stays short). */
+function DeviceList({ id, devices, current, label }: DeviceListProps) {
   if (devices.length < 2) return null;
+  const currentName = devices.find((device) => device.id === current)?.name ?? label;
+  return (
+    <Disclosure id={id} label={<span className="device-current">{currentName}</span>}>
+      <DeviceChoices devices={devices} current={current} label={label} />
+    </Disclosure>
+  );
+}
+
+function DeviceChoices({ devices, current, label }: { devices: AudioDevice[]; current: string | null; label: string }) {
   return (
     <div className="device-list" role="radiogroup" aria-label={label}>
       {devices.map((device) => {
@@ -182,25 +200,35 @@ export function SoundPanel({ sound }: { sound: SoundSnapshot }) {
         ) : (
           <p className="status-note">{t("status.sound.noOutput")}</p>
         )}
-        <DeviceList devices={sound.outputs} current={sound.output?.deviceId ?? null} label={t("status.sound.output")} />
+        <DeviceList
+          id="sound.outputs"
+          devices={sound.outputs}
+          current={sound.output?.deviceId ?? null}
+          label={t("status.sound.output")}
+        />
       </section>
 
       {sound.input && (
         <section className="status-section">
           <h3 className="status-section__title">{t("status.sound.input")}</h3>
           <LevelRow flow="input" endpoint={sound.input} />
-          <DeviceList devices={sound.inputs} current={sound.input.deviceId} label={t("status.sound.input")} />
+          <DeviceList id="sound.inputs" devices={sound.inputs} current={sound.input.deviceId} label={t("status.sound.input")} />
         </section>
       )}
 
       {apps.length > 0 && (
         <section className="status-section">
-          <h3 className="status-section__title">{t("status.sound.mixer")}</h3>
-          <div className="mixer">
-            {apps.map((entry) => (
-              <MixerRow key={entry.id} entry={entry} />
-            ))}
-          </div>
+          <Disclosure
+            id="sound.mixer"
+            label={<span className="status-section__title">{t("status.sound.mixer")}</span>}
+            aside={apps.length}
+          >
+            <div className="mixer">
+              {apps.map((entry) => (
+                <MixerRow key={entry.id} entry={entry} />
+              ))}
+            </div>
+          </Disclosure>
         </section>
       )}
 

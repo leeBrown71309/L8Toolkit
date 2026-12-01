@@ -1,5 +1,5 @@
-import { ArrowUpRight } from "@phosphor-icons/react";
-import type { CSSProperties } from "react";
+import { ArrowUpRight, CaretDown } from "@phosphor-icons/react";
+import { useState, type CSSProperties, type ReactNode } from "react";
 
 import { backend } from "../../shared/backend";
 import type { SystemPage } from "../../shared/types";
@@ -34,6 +34,59 @@ export function SegmentedChoice<T extends string>({ label, options, value, onCha
           {option.label}
         </button>
       ))}
+    </div>
+  );
+}
+
+const DISCLOSURE_STORAGE_PREFIX = "l8.statusArea.open.";
+
+/** Whether a section was left open, remembered on this PC (a convenience, not a setting). */
+function useRemembered(id: string, initial: boolean): [boolean, (open: boolean) => void] {
+  const key = DISCLOSURE_STORAGE_PREFIX + id;
+  const [open, setOpen] = useState(() => {
+    try {
+      const stored = localStorage.getItem(key);
+      return stored === null ? initial : stored === "true";
+    } catch {
+      return initial;
+    }
+  });
+  const remember = (next: boolean) => {
+    setOpen(next);
+    try {
+      localStorage.setItem(key, String(next));
+    } catch (error) {
+      console.warn("Cannot remember the section's state", error);
+    }
+  };
+  return [open, remember];
+}
+
+interface DisclosureProps {
+  /** Remembers the section's state under this name. */
+  id: string;
+  /** The header: what the section holds, or what is chosen in it. */
+  label: ReactNode;
+  /** Shown at the header's end (a count, a value). */
+  aside?: ReactNode;
+  initiallyOpen?: boolean;
+  children: ReactNode;
+}
+
+/**
+ * A section the user folds or unfolds. Its content fades in where it lands;
+ * the panel's shape follows its new height (the shape morphs, not the content).
+ */
+export function Disclosure({ id, label, aside, initiallyOpen = false, children }: DisclosureProps) {
+  const [open, setOpen] = useRemembered(id, initiallyOpen);
+  return (
+    <div className="disclosure" data-open={open}>
+      <button type="button" className="disclosure__header" aria-expanded={open} onClick={() => setOpen(!open)}>
+        <span className="disclosure__label">{label}</span>
+        {aside && <span className="disclosure__aside">{aside}</span>}
+        <CaretDown size={12} weight="bold" className="disclosure__caret" aria-hidden="true" />
+      </button>
+      {open && <div className="disclosure__content">{children}</div>}
     </div>
   );
 }

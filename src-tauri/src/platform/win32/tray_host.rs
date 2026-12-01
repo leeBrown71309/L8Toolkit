@@ -486,7 +486,11 @@ pub fn click_tray_icon(id: &str, click: TrayClick, x: i32, y: i32) -> Result<(),
         let callback = record.callback.ok_or("This icon takes no clicks")?;
         (record.window, record.id, callback, record.version, record.process)
     };
-    // The app may bring its window or menu to the front: let it.
+    // A menu closes on a click elsewhere only while its window is in front.
+    // Explorer can put an app in front; the click reached our page (a
+    // window that never takes the focus), so Windows would refuse the app:
+    // put its window in front first, as Explorer does, then let it act.
+    super::window::force_foreground(window);
     // SAFETY: plain permission grant and messages to a live window.
     unsafe {
         let _ = AllowSetForegroundWindow(process);

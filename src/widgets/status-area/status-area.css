@@ -247,30 +247,6 @@
   color: var(--status-ink-dim);
 }
 
-/* While the panel is open, the top bar names it. */
-.status-title {
-  position: absolute;
-  top: 0;
-  left: 0;
-  height: var(--pill-h);
-  line-height: var(--pill-h);
-  padding-left: 14px;
-  transform: translateX(var(--pill-left));
-  font-size: 12.5px;
-  font-weight: 600;
-  color: var(--text-1);
-  opacity: 0;
-  pointer-events: none;
-  transition: opacity 120ms var(--ease-out);
-}
-
-.status-stage[data-mode="panel"] .status-title {
-  opacity: 1;
-  transition:
-    opacity 220ms var(--ease-out) 140ms,
-    transform var(--morph);
-}
-
 /* ---------- Tongue ---------- */
 
 /* Its natural size is measured (it sets the tongue's); it rides the
@@ -389,17 +365,37 @@
   }
 }
 
+/* The panel names what it shows, inside it: the pill above keeps its icons. */
+.status-panel__title {
+  margin: 0;
+  padding: 12px 16px 0;
+  font-size: 13px;
+  font-weight: 650;
+  letter-spacing: -0.005em;
+  color: var(--text-1);
+}
+
 .status-panel__body {
   display: flex;
   flex-direction: column;
   gap: 14px;
   padding: 10px 16px 14px;
-  max-height: 560px;
+  max-height: 540px;
   /* The sliders' runners extend past their track (they move by transform):
      they must not make the panel scroll sideways. */
   overflow-x: hidden;
   overflow-y: auto;
-  scrollbar-width: thin;
+  /* It scrolls with the wheel; a scrollbar would only add a line. */
+  scrollbar-width: none;
+}
+
+.status-panel__body::-webkit-scrollbar {
+  display: none;
+}
+
+/* A long panel scrolls; its rows keep their height instead of being squeezed. */
+.status-panel__body > * {
+  flex-shrink: 0;
 }
 
 .status-section {
@@ -1036,6 +1032,75 @@
 .mixer-row .level-slider__track {
   height: 4px;
   margin-top: -2px;
+}
+
+/* ---------- Disclosure ---------- */
+
+.disclosure__header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: calc(100% + 16px);
+  height: 30px;
+  margin: 0 -8px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: var(--radius-tile);
+  background: none;
+  color: var(--text-2);
+  font: inherit;
+  font-size: 12px;
+  text-align: left;
+  cursor: default;
+  transition: background-color 140ms var(--ease-out), color 140ms var(--ease-out);
+}
+
+.disclosure__header:hover {
+  background: var(--fill-2);
+  color: var(--text-1);
+}
+
+.disclosure__label {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.disclosure__aside {
+  flex: none;
+  font-size: 11.5px;
+  color: var(--text-3);
+  font-variant-numeric: tabular-nums;
+}
+
+.disclosure__caret {
+  flex: none;
+  color: var(--text-3);
+  transition: transform 220ms var(--ease-out);
+}
+
+.disclosure[data-open="false"] .disclosure__caret {
+  transform: rotate(-90deg);
+}
+
+/* The panel's shape grows to make room; the content fades in where it lands. */
+.disclosure__content {
+  padding-top: 4px;
+  transition:
+    opacity 200ms var(--ease-out) 60ms,
+    transform 240ms var(--ease-out) 60ms;
+
+  @starting-style {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+}
+
+.device-current {
+  color: var(--text-1);
+  font-weight: 550;
 }
 
 /* ---------- Network ---------- */

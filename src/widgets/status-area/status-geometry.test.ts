@@ -7,6 +7,7 @@ import {
   PILL_HEIGHT,
   pillRightEdge,
   shapePath,
+  stepWidth,
   type GeometryInput,
   type StatusShape,
 } from "./status-geometry";
@@ -32,7 +33,7 @@ function input(patch: Partial<GeometryInput>): GeometryInput {
 function isOrdered(shape: StatusShape): boolean {
   return shape.steps.every((part, index) => {
     const previous = shape.steps[index - 1];
-    return part.width >= 0 && (!previous || part.x >= previous.x + previous.width - 0.001);
+    return stepWidth(part) >= 0 && (!previous || part.x >= previous.x + stepWidth(previous) - 0.001);
   });
 }
 
@@ -66,7 +67,7 @@ describe("status area shape", () => {
   test("a tongue reaching an end of the pill makes that end pour straight into it", () => {
     const left = computeShape(input({ anchorX: RIGHT - 200, tongueContent: { width: 180, height: 30 } }));
     expect(left.steps[0].to).toBe(PILL_HEIGHT + 30);
-    expect(left.steps[1].width).toBe(0);
+    expect(stepWidth(left.steps[1])).toBe(0);
     expect(left.pillLeft).toBe(left.tongue?.left);
     expect(isOrdered(left) && isContinuous(left)).toBe(true);
 
