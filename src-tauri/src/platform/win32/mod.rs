@@ -2,6 +2,7 @@
 
 mod app_windows;
 mod apps;
+mod bluetooth;
 mod clipboard;
 mod com;
 mod displays;
@@ -32,6 +33,7 @@ mod window;
 
 pub use app_windows::{activate_window, close_window, list_app_windows, minimize_window, window_process};
 pub use apps::enumerate_installed_apps;
+pub use bluetooth::{bluetooth_snapshot, set_bluetooth, watch_bluetooth};
 pub use clipboard::{
     mark_own_clipboard_write, protect_for_user, start_drag_files, start_drag_text, unprotect_for_user, watch_clipboard,
     write_clipboard_image, write_clipboard_text,

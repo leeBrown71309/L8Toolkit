@@ -329,6 +329,29 @@ pub struct WifiScan {
 /// Called (on a background thread) when the connection may have changed.
 pub type NetworkChangeHandler = Box<dyn Fn() + Send + 'static>;
 
+/// A paired Bluetooth device.
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct BluetoothDevice {
+    pub id: String,
+    pub name: String,
+    pub connected: bool,
+}
+
+/// Bluetooth as the status area shows it.
+#[derive(Debug, Clone, Default, PartialEq, Eq, serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct BluetoothSnapshot {
+    /// The PC has a Bluetooth radio.
+    pub available: bool,
+    pub on: bool,
+    /// Paired devices, connected ones first.
+    pub devices: Vec<BluetoothDevice>,
+}
+
+/// Called (on a Windows thread) when the radio or a paired device changed.
+pub type BluetoothChangeHandler = Box<dyn Fn() + Send + 'static>;
+
 /// An icon another app keeps in the notification area.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct TrayIcon {

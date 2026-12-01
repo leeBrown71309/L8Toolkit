@@ -111,7 +111,7 @@ export interface DockSettings {
 }
 
 /** An item of the status area, the pill in the top-right corner. */
-export type StatusItem = "tray" | "network" | "sound" | "battery" | "clock";
+export type StatusItem = "tray" | "bluetooth" | "network" | "sound" | "battery" | "clock";
 
 export interface StatusAreaSettings {
   enabled: boolean;
@@ -251,11 +251,27 @@ export interface TrayIconView {
 /** A click on a background app's icon, passed on to the app. */
 export type TrayClick = "left" | "right" | "double";
 
+/** A paired Bluetooth device. */
+export interface BluetoothDevice {
+  id: string;
+  name: string;
+  connected: boolean;
+}
+
+export interface BluetoothSnapshot {
+  /** The PC has a Bluetooth radio. */
+  available: boolean;
+  on: boolean;
+  /** Paired devices, connected ones first. */
+  devices: BluetoothDevice[];
+}
+
 export interface StatusAreaSnapshot {
   power: PowerStatus | null;
   sound: SoundView;
   network: NetworkSnapshot;
   tray: TrayIconView[];
+  bluetooth: BluetoothSnapshot;
 }
 
 /** A rectangle the status area draws, in CSS px from its window's top left. */
@@ -267,7 +283,15 @@ export interface DrawnRect {
 }
 
 /** A Windows Settings page the status panels link to. */
-export type SystemPage = "power" | "network" | "sound" | "dateTime" | "notifications" | "wifiNetworks" | "location";
+export type SystemPage =
+  | "power"
+  | "network"
+  | "sound"
+  | "dateTime"
+  | "notifications"
+  | "wifiNetworks"
+  | "location"
+  | "bluetooth";
 
 export interface DockWindow {
   handle: number;

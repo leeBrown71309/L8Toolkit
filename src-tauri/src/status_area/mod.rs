@@ -10,6 +10,7 @@
 //! read once a second (one cheap system call) and sent only when it changes.
 
 mod geometry;
+pub mod bluetooth;
 pub mod network;
 pub mod tray;
 pub mod sound;
@@ -64,6 +65,7 @@ pub struct StatusAreaSnapshot {
     pub sound: sound::SoundView,
     pub network: network::NetworkView,
     pub tray: Vec<tray::TrayIconView>,
+    pub bluetooth: platform::BluetoothSnapshot,
 }
 
 /// A Windows Settings page the panels link to.
@@ -79,6 +81,7 @@ pub enum SystemPage {
     WifiNetworks,
     /// The location switch that lets apps read Wi-Fi names.
     Location,
+    Bluetooth,
 }
 
 impl SystemPage {
@@ -91,6 +94,7 @@ impl SystemPage {
             SystemPage::Notifications => "ms-settings:notifications",
             SystemPage::WifiNetworks => "ms-availablenetworks:",
             SystemPage::Location => "ms-settings:privacy-location",
+            SystemPage::Bluetooth => "ms-settings:bluetooth",
         }
     }
 }
@@ -147,6 +151,7 @@ pub fn initialize(app: &AppHandle) {
     sound::start(app);
     network::start(app);
     tray::start(app);
+    bluetooth::start(app);
     start_watcher(app.clone());
     sync(app);
 }
@@ -285,7 +290,13 @@ pub fn page_ready(app: &AppHandle) {
 
 pub fn snapshot(app: &AppHandle) -> StatusAreaSnapshot {
     let power = app.state::<StatusAreaController>().state().power;
-    StatusAreaSnapshot { power, sound: sound::view(app), network: network::view(app), tray: tray::icons(app) }
+    StatusAreaSnapshot {
+        power,
+        sound: sound::view(app),
+        network: network::view(app),
+        tray: tray::icons(app),
+        bluetooth: bluetooth::view(),
+    }
 }
 
 /// What the page draws now, whether its panel is open, and whether the pill

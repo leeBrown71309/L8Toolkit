@@ -115,7 +115,7 @@ const DEFAULT_SETTINGS: AppSettings = {
   },
   statusArea: {
     enabled: true,
-    items: ["tray", "network", "sound", "battery", "clock"],
+    items: ["tray", "bluetooth", "network", "sound", "battery", "clock"],
     batteryPercent: true,
     clockDate: false,
     appearance: { theme: "dark", material: "solid", accent: "ember", compactFollowsTheme: false },
@@ -370,6 +370,7 @@ export function createPreviewBackend(): Backend {
     statusAreaSetAppVolume: (id, volume) => status.setAppVolume(id, volume),
     statusAreaSetAppMute: (id, muted) => status.setAppMute(id, muted),
     statusAreaTrayClick: (id, click) => status.trayClick(id, click),
+    statusAreaSetBluetooth: (on) => status.setBluetooth(on),
     statusAreaWatchNetworks: (watched) => status.watchNetworks(watched),
     statusAreaConnectWifi: (_adapter, ssid) => status.connectWifi(ssid),
     statusAreaDisconnectWifi: () => status.disconnectWifi(),

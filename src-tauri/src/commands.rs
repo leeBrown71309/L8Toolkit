@@ -20,7 +20,7 @@ use crate::search::{SearchResult, SearchSection, SearchService};
 use crate::settings::{AppSettings, SettingsStore};
 use crate::settings_sync::{self, SettingsSnapshot};
 use crate::settings_window;
-use crate::status_area::{self, network, sound, tray, DrawnRect, StatusAreaSnapshot, SystemPage};
+use crate::status_area::{self, bluetooth, network, sound, tray, DrawnRect, StatusAreaSnapshot, SystemPage};
 use crate::timer::{self, TimerRequest, TimerService, TimerSnapshot};
 use crate::updates::{self, UpdateService, UpdateState};
 use crate::usage::UsageStore;
@@ -396,6 +396,12 @@ pub async fn status_area_watch_networks(
 #[tauri::command]
 pub fn status_area_tray_click(app: AppHandle, id: String, click: platform::TrayClick, x: f64, y: f64) -> Result<(), String> {
     tray::click(&app, &id, click, x, y)
+}
+
+/// Switches the Bluetooth radio.
+#[tauri::command]
+pub async fn status_area_set_bluetooth(on: bool) -> Result<(), String> {
+    off_main_thread(move || bluetooth::set(on)).await
 }
 
 /// Joins a Wi-Fi network Windows already knows.

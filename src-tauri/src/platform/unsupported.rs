@@ -355,6 +355,18 @@ pub fn set_power_mode(_mode: crate::platform::PowerMode) -> Result<(), String> {
     Err(UNSUPPORTED.to_string())
 }
 
+pub fn watch_bluetooth(_on_change: crate::platform::BluetoothChangeHandler) -> Result<(), String> {
+    Err(UNSUPPORTED.to_string())
+}
+
+pub fn bluetooth_snapshot() -> crate::platform::BluetoothSnapshot {
+    crate::platform::BluetoothSnapshot::default()
+}
+
+pub fn set_bluetooth(_on: bool) -> Result<(), String> {
+    Err(UNSUPPORTED.to_string())
+}
+
 pub fn start_tray_host(_on_change: crate::platform::TrayChangeHandler) -> Result<(), String> {
     Err(UNSUPPORTED.to_string())
 }

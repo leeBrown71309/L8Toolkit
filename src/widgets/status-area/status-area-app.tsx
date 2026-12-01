@@ -22,7 +22,7 @@ import "./status-area.css";
 
 const FALLBACK_SETTINGS: StatusAreaSettings = {
   enabled: true,
-  items: ["tray", "network", "sound", "battery", "clock"],
+  items: ["tray", "bluetooth", "network", "sound", "battery", "clock"],
   batteryPercent: true,
   clockDate: false,
   appearance: { theme: "dark", material: "solid", accent: "ember", compactFollowsTheme: false },
@@ -127,11 +127,11 @@ export function StatusAreaApp() {
   // Shared with the notch: hidden at rest, the pill folds into the edge.
   const visibleAtRest = snapshot?.settings.notch.idleDisplay !== "hidden";
 
-  const { power, sound, network, tray } = useStatusSources();
+  const { power, sound, network, tray, bluetooth } = useStatusSources();
   const now = useMinuteClock();
   const [mode, setMode] = useState<StatusMode>("idle");
   const closePanel = useCallback(() => setMode("idle"), []);
-  const items = useStatusItems({ settings, power, sound, network, tray, now, closePanel });
+  const items = useStatusItems({ settings, power, sound, network, tray, bluetooth, now, closePanel });
 
   const [hovered, setHovered] = useState<StatusItem | null>(null);
   const [panelItem, setPanelItem] = useState<StatusItem | null>(null);

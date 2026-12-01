@@ -1335,6 +1335,70 @@
   background: var(--accent-soft);
 }
 
+/* ---------- Bluetooth ---------- */
+
+.bluetooth-list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.bluetooth-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0 -8px;
+  padding: 6px 8px;
+  border: 0;
+  border-radius: var(--radius-row);
+  background: none;
+  color: var(--text-1);
+  font: inherit;
+  text-align: left;
+  cursor: default;
+  transition: background-color 140ms var(--ease-out);
+}
+
+.bluetooth-row:hover {
+  background: var(--fill-2);
+}
+
+.bluetooth-row__icon {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 9px;
+  background: var(--fill-2);
+  color: var(--text-2);
+  transition: background-color 200ms var(--ease-out), color 200ms var(--ease-out);
+}
+
+.bluetooth-row[data-connected] .bluetooth-row__icon {
+  background: var(--accent-soft);
+  color: var(--accent-strong);
+}
+
+.bluetooth-row__text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.bluetooth-row__name {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-size: 12.5px;
+  font-weight: 550;
+}
+
+.bluetooth-row__state {
+  font-size: 11px;
+  color: var(--text-3);
+}
+
 /* ---------- Background apps ---------- */
 
 .tray-pill {

@@ -225,6 +225,7 @@ impl DockSettings {
 pub enum StatusItem {
     /// The icons other apps keep in the notification area.
     Tray,
+    Bluetooth,
     Network,
     Sound,
     Battery,
@@ -232,8 +233,14 @@ pub enum StatusItem {
 }
 
 impl StatusItem {
-    pub const ALL: [StatusItem; 5] =
-        [StatusItem::Tray, StatusItem::Network, StatusItem::Sound, StatusItem::Battery, StatusItem::Clock];
+    pub const ALL: [StatusItem; 6] = [
+        StatusItem::Tray,
+        StatusItem::Bluetooth,
+        StatusItem::Network,
+        StatusItem::Sound,
+        StatusItem::Battery,
+        StatusItem::Clock,
+    ];
 }
 
 /// The status area: the taskbar's system items in a pill at the top right.

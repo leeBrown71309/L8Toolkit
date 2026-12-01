@@ -81,6 +81,8 @@ export const BACKEND_EVENTS = {
   statusNetworks: "status-area:networks",
   /** The background apps' icons changed (TrayIconView[]). */
   statusTray: "status-area:tray",
+  /** The Bluetooth radio or a paired device changed (BluetoothSnapshot). */
+  statusBluetooth: "status-area:bluetooth",
 } as const;
 
 export type Unlisten = () => void;
@@ -166,6 +168,7 @@ export interface Backend {
   statusAreaWatchMixer(watched: boolean): Promise<AppAudio[]>;
   statusAreaSetAppVolume(id: string, volume: number): Promise<void>;
   statusAreaSetAppMute(id: string, muted: boolean): Promise<void>;
+  statusAreaSetBluetooth(on: boolean): Promise<void>;
   /** A click on a background app's icon, at a point of the status area (CSS px). */
   statusAreaTrayClick(id: string, click: TrayClick, x: number, y: number): Promise<void>;
   /** The network panel opened (true, a fresh scan starts) or closed; resolves to the networks in range. */
@@ -261,6 +264,7 @@ const tauriBackend: Backend = {
   statusAreaWatchMixer: (watched) => invoke("status_area_watch_mixer", { watched }),
   statusAreaSetAppVolume: (id, volume) => invoke("status_area_set_app_volume", { id, volume }),
   statusAreaSetAppMute: (id, muted) => invoke("status_area_set_app_mute", { id, muted }),
+  statusAreaSetBluetooth: (on) => invoke("status_area_set_bluetooth", { on }),
   statusAreaTrayClick: (id, click, x, y) => invoke("status_area_tray_click", { id, click, x, y }),
   statusAreaWatchNetworks: (watched, adapter) => invoke("status_area_watch_networks", { watched, adapter }),
   statusAreaConnectWifi: (adapter, ssid) => invoke("status_area_connect_wifi", { adapter, ssid }),

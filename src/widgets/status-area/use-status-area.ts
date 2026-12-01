@@ -1,7 +1,15 @@
 import { createContext, useContext, useEffect, useState } from "react";
 
 import { backend, BACKEND_EVENTS } from "../../shared/backend";
-import type { AppAudio, NetworkSnapshot, PowerStatus, SoundSnapshot, TrayIconView, WifiScan } from "../../shared/types";
+import type {
+  AppAudio,
+  BluetoothSnapshot,
+  NetworkSnapshot,
+  PowerStatus,
+  SoundSnapshot,
+  TrayIconView,
+  WifiScan,
+} from "../../shared/types";
 import { useBackendEvent } from "../../shared/use-backend-event";
 
 export interface StatusSources {
@@ -10,6 +18,7 @@ export interface StatusSources {
   sound: SoundSnapshot | null;
   network: NetworkSnapshot | null;
   tray: TrayIconView[];
+  bluetooth: BluetoothSnapshot | null;
 }
 
 /** The system's state, read once and then kept current by Rust's events. */
@@ -18,6 +27,7 @@ export function useStatusSources(): StatusSources {
   const [sound, setSound] = useState<SoundSnapshot | null>(null);
   const [network, setNetwork] = useState<NetworkSnapshot | null>(null);
   const [tray, setTray] = useState<TrayIconView[]>([]);
+  const [bluetooth, setBluetooth] = useState<BluetoothSnapshot | null>(null);
 
   useEffect(() => {
     let alive = true;
@@ -29,6 +39,7 @@ export function useStatusSources(): StatusSources {
         setSound(snapshot.sound);
         setNetwork(snapshot.network);
         setTray(snapshot.tray);
+        setBluetooth(snapshot.bluetooth);
       })
       .catch((error: unknown) => console.error("Cannot read the status area", error));
     return () => {
@@ -40,7 +51,8 @@ export function useStatusSources(): StatusSources {
   useBackendEvent<SoundSnapshot>(BACKEND_EVENTS.statusSound, setSound);
   useBackendEvent<NetworkSnapshot>(BACKEND_EVENTS.statusNetwork, setNetwork);
   useBackendEvent<TrayIconView[]>(BACKEND_EVENTS.statusTray, setTray);
-  return { power, sound, network, tray };
+  useBackendEvent<BluetoothSnapshot>(BACKEND_EVENTS.statusBluetooth, setBluetooth);
+  return { power, sound, network, tray, bluetooth };
 }
 
 /**

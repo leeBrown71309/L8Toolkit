@@ -1,6 +1,7 @@
 import type {
   AppAudio,
   AudioFlow,
+  BluetoothSnapshot,
   NetworkSnapshot,
   PowerMode,
   PowerStatus,
@@ -72,6 +73,15 @@ export function createPreviewStatusArea(emit: Emit) {
   let sound: SoundSnapshot = structuredClone(PREVIEW_SOUND);
   let apps: AppAudio[] = structuredClone(PREVIEW_APPS);
   let networks: WifiNetwork[] = structuredClone(PREVIEW_NETWORKS);
+  let bluetooth: BluetoothSnapshot = {
+    available: true,
+    on: true,
+    devices: [
+      { id: "buds", name: "Wireless Earbuds", connected: true },
+      { id: "mouse", name: "Travel Mouse", connected: false },
+      { id: "keyboard", name: "Desk Keyboard", connected: false },
+    ],
+  };
   let network: NetworkSnapshot = {
     adapters: [],
     kind: "wifi",
@@ -112,7 +122,17 @@ export function createPreviewStatusArea(emit: Emit) {
   const endpointKey = (flow: AudioFlow) => (flow === "output" ? "output" : "input");
 
   return {
-    snapshot: async (): Promise<StatusAreaSnapshot> => ({ power, sound: { ...sound, apps: [] }, network, tray: PREVIEW_TRAY }),
+    snapshot: async (): Promise<StatusAreaSnapshot> => ({
+      power,
+      sound: { ...sound, apps: [] },
+      network,
+      tray: PREVIEW_TRAY,
+      bluetooth,
+    }),
+    setBluetooth: async (on: boolean) => {
+      bluetooth = { ...bluetooth, on, devices: bluetooth.devices.map((device) => ({ ...device, connected: on && device.connected })) };
+      emit("status-area:bluetooth", bluetooth);
+    },
     trayClick: async (id: string, click: TrayClick) => console.info("[preview] tray click", id, click),
     watchNetworks: async (watched: boolean): Promise<WifiScan> => ({
       networks: watched && network.wifiOn ? networks : [],

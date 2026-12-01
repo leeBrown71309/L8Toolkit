@@ -1,7 +1,9 @@
 import type { ReactNode } from "react";
 
 import { useI18n } from "../../../i18n/i18n-context";
+import { BluetoothPanel, BluetoothPill, BluetoothSummary, describeBluetooth } from "./bluetooth-item";
 import type {
+  BluetoothSnapshot,
   NetworkSnapshot,
   PowerStatus,
   SoundSnapshot,
@@ -35,6 +37,7 @@ interface ItemSources {
   sound: SoundSnapshot | null;
   network: NetworkSnapshot | null;
   tray: TrayIconView[];
+  bluetooth: BluetoothSnapshot | null;
   now: Date;
   /** Folds the open panel (after a click that hands over to another app). */
   closePanel: () => void;
@@ -44,7 +47,16 @@ interface ItemSources {
  * The items to draw, in the user's order. An item with nothing to show
  * (no battery on a desktop PC) is left out rather than drawn empty.
  */
-export function useStatusItems({ settings, power, sound, network, tray, now, closePanel }: ItemSources): StatusItemView[] {
+export function useStatusItems({
+  settings,
+  power,
+  sound,
+  network,
+  tray,
+  bluetooth,
+  now,
+  closePanel,
+}: ItemSources): StatusItemView[] {
   const { t, locale } = useI18n();
   const views: StatusItemView[] = [];
   for (const key of settings.items) {
@@ -81,6 +93,18 @@ export function useStatusItems({ settings, power, sound, network, tray, now, clo
           summary: <SoundSummary sound={sound} />,
           title: t("status.sound.title"),
           panel: <SoundPanel sound={sound} />,
+        });
+        break;
+      case "bluetooth":
+        // A PC without Bluetooth has nothing to show here.
+        if (!bluetooth?.available) break;
+        views.push({
+          key,
+          label: `${t("status.bluetooth.title")}, ${describeBluetooth(t, bluetooth)}`,
+          pill: <BluetoothPill bluetooth={bluetooth} />,
+          summary: <BluetoothSummary bluetooth={bluetooth} />,
+          title: t("status.bluetooth.title"),
+          panel: <BluetoothPanel bluetooth={bluetooth} />,
         });
         break;
       case "network":

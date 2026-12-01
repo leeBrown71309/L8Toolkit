@@ -1,4 +1,4 @@
-import { AppWindow, ArrowDown, ArrowUp, BatteryHigh, Clock, SpeakerHigh, WifiHigh } from "@phosphor-icons/react";
+import { AppWindow, ArrowDown, ArrowUp, BatteryHigh, Bluetooth, Clock, SpeakerHigh, WifiHigh } from "@phosphor-icons/react";
 import type { ComponentType } from "react";
 
 import { useI18n } from "../../i18n/i18n-context";
@@ -13,10 +13,11 @@ interface StatusAreaSectionProps {
 }
 
 /** Every item, in the order offered when none is chosen yet. */
-const ALL_ITEMS: StatusItem[] = ["tray", "network", "sound", "battery", "clock"];
+const ALL_ITEMS: StatusItem[] = ["tray", "bluetooth", "network", "sound", "battery", "clock"];
 
 const ITEM_TEXTS: Record<StatusItem, { label: MessageKey; description: MessageKey }> = {
   tray: { label: "statusSettings.item.tray", description: "statusSettings.item.tray.description" },
+  bluetooth: { label: "statusSettings.item.bluetooth", description: "statusSettings.item.bluetooth.description" },
   network: { label: "statusSettings.item.network", description: "statusSettings.item.network.description" },
   sound: { label: "statusSettings.item.sound", description: "statusSettings.item.sound.description" },
   battery: { label: "statusSettings.item.battery", description: "statusSettings.item.battery.description" },
@@ -25,6 +26,7 @@ const ITEM_TEXTS: Record<StatusItem, { label: MessageKey; description: MessageKe
 
 const ITEM_ICONS: Record<StatusItem, ComponentType<{ size?: number }>> = {
   tray: AppWindow,
+  bluetooth: Bluetooth,
   network: WifiHigh,
   sound: SpeakerHigh,
   battery: BatteryHigh,

@@ -5,7 +5,7 @@ import { moveItem, orderedItems } from "./status-area-section";
 describe("status area items", () => {
   test("shown items keep their order, hidden ones follow", () => {
     const rows = orderedItems(["clock", "battery"]);
-    expect(rows.map(({ item }) => item)).toEqual(["clock", "battery", "tray", "network", "sound"]);
+    expect(rows.map(({ item }) => item)).toEqual(["clock", "battery", "tray", "bluetooth", "network", "sound"]);
     expect(rows.filter(({ shown }) => shown)).toHaveLength(2);
   });
 

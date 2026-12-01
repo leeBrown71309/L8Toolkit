@@ -159,6 +159,7 @@ pub fn run() {
             commands::status_area_set_app_volume,
             commands::status_area_set_app_mute,
             commands::status_area_tray_click,
+            commands::status_area_set_bluetooth,
             commands::status_area_watch_networks,
             commands::status_area_connect_wifi,
             commands::status_area_disconnect_wifi,

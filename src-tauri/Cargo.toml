@@ -33,10 +33,16 @@ walkdir = "2"
 [target.'cfg(windows)'.dependencies]
 # COM objects of our own (the notch drop target) need `windows-core` for `#[implement]`.
 windows-core = "0.62"
+# WinRT collections (Bluetooth's device watcher takes and returns them); the
+# same version the `windows` crate already pulls in.
+windows-collections = "0.3"
 # Same major as the one Tauri pulls in, so the crate is compiled only once.
 windows = { version = "0.62", features = [
     "Foundation",
     "Foundation_Collections",
+    "Devices_Bluetooth",
+    "Devices_Enumeration",
+    "Devices_Radios",
     "Win32_Devices_Display",
     "Media_Control",
     "Storage_Streams",
