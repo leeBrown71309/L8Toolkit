@@ -27,11 +27,6 @@ export function speakerIcon(endpoint: AudioEndpoint | null): Icon {
   return endpoint.volume < LOW_VOLUME ? SpeakerLow : SpeakerHigh;
 }
 
-function deviceName(devices: AudioDevice[], endpoint: AudioEndpoint | null): string | null {
-  if (!endpoint) return null;
-  return devices.find((device) => device.id === endpoint.deviceId)?.name ?? null;
-}
-
 function setVolume(flow: AudioFlow, volume: number) {
   runAction(backend.statusAreaSetVolume(flow, volume), "change the volume");
 }
@@ -53,12 +48,14 @@ export function SoundPill({ sound }: { sound: SoundSnapshot }) {
 }
 
 /** Under this level, the gauge's fill does not reach its icon (at its left end): the icon stays light. */
-const GAUGE_ICON_LEVEL = 0.24;
+const GAUGE_ICON_LEVEL = 0.2;
+/** Over this level, the fill reaches the value (at its right end). */
+const GAUGE_VALUE_LEVEL = 0.72;
 
 /**
- * Under the speaker: a mini gauge filling from the left with the speaker in
- * it, the level beside it, the device in small below. The wheel, a click or
- * a drag on it sets the volume.
+ * Under the speaker: a mini gauge filling from the left, the speaker at its
+ * start and the level at its end, set in the tongue with a thin margin. The
+ * wheel, a click or a drag on it sets the volume.
  */
 export function SoundSummary({ sound }: { sound: SoundSnapshot }) {
   const { t, locale } = useI18n();
@@ -66,28 +63,22 @@ export function SoundSummary({ sound }: { sound: SoundSnapshot }) {
   if (!output) {
     return <span className="status-summary__line">{t("status.sound.noOutput")}</span>;
   }
-  const name = deviceName(sound.outputs, output);
   const Speaker = speakerIcon(output);
+  const covered = (level: number) => (output.volume >= level && !output.muted ? true : undefined);
   return (
     <div className="volume-hud">
-      <div className="volume-hud__row">
-        <LevelSlider
-          variant="gauge"
-          label={t("status.sound.volume")}
-          value={output.volume}
-          muted={output.muted}
-          onChange={(volume) => setVolume("output", volume)}
-        >
-          <Speaker
-            size={11}
-            weight="fill"
-            className="volume-hud__icon"
-            data-covered={output.volume >= GAUGE_ICON_LEVEL && !output.muted ? true : undefined}
-          />
-        </LevelSlider>
-        <span className="volume-hud__value">{describeOutput(t, locale, sound)}</span>
-      </div>
-      {name && <span className="volume-hud__device">{name}</span>}
+      <LevelSlider
+        variant="gauge"
+        label={t("status.sound.volume")}
+        value={output.volume}
+        muted={output.muted}
+        onChange={(volume) => setVolume("output", volume)}
+      >
+        <Speaker size={11} weight="fill" className="volume-hud__icon" data-covered={covered(GAUGE_ICON_LEVEL)} />
+        <span className="volume-hud__value" data-covered={covered(GAUGE_VALUE_LEVEL)}>
+          {describeOutput(t, locale, sound)}
+        </span>
+      </LevelSlider>
     </div>
   );
 }
