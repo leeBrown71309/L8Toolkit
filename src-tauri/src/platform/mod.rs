@@ -187,6 +187,76 @@ pub struct PowerStatus {
     pub mode: Option<PowerMode>,
 }
 
+/// Which way sound goes through a device.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum AudioFlow {
+    /// Speakers, headphones.
+    Output,
+    /// Microphones.
+    Input,
+}
+
+/// A sound device Windows can use.
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AudioDevice {
+    pub id: String,
+    /// "Headphones (Realtek Audio)", as Windows' sound settings name it.
+    pub name: String,
+}
+
+/// The default device of one direction and its level.
+#[derive(Debug, Clone, PartialEq, serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AudioEndpoint {
+    pub device_id: String,
+    /// 0 to 1.
+    pub volume: f32,
+    pub muted: bool,
+}
+
+/// The sound devices and the default ones' levels.
+#[derive(Debug, Clone, Default, PartialEq, serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SoundSnapshot {
+    /// None without any active output (or input) device.
+    pub output: Option<AudioEndpoint>,
+    pub input: Option<AudioEndpoint>,
+    pub outputs: Vec<AudioDevice>,
+    pub inputs: Vec<AudioDevice>,
+}
+
+/// An app's sound in the default output's mixer (all its sessions together).
+#[derive(Debug, Clone, PartialEq, serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AppAudio {
+    /// Stable while the app runs: its executable, or "system" for system sounds.
+    pub id: String,
+    /// Empty for system sounds (the page names them in the user's language).
+    pub name: String,
+    pub executable: Option<String>,
+    pub system: bool,
+    /// 0 to 1.
+    pub volume: f32,
+    pub muted: bool,
+    /// Sound is playing right now.
+    pub playing: bool,
+}
+
+/// What changed in the sound setup.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum SoundChange {
+    /// A device came, went, was renamed or became the default.
+    Devices,
+    /// Only a default device's volume or mute.
+    Levels,
+}
+
+/// Called (on a background thread) after each change; a burst of changes
+/// (a slider being dragged) gives one call.
+pub type SoundChangeHandler = Box<dyn Fn(SoundChange) + Send + 'static>;
+
 /// Windows' virtual desktops: their names (None: Windows' default
 /// "Desktop N") in order, and which one is shown.
 #[derive(Debug, Clone, PartialEq, Eq)]

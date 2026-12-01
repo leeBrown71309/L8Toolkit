@@ -423,6 +423,9 @@
   gap: 14px;
   padding: 10px 16px 14px;
   max-height: 560px;
+  /* The sliders' runners extend past their track (they move by transform):
+     they must not make the panel scroll sideways. */
+  overflow-x: hidden;
   overflow-y: auto;
   scrollbar-width: thin;
 }
@@ -794,6 +797,273 @@
   background: var(--accent);
   color: var(--accent-ink);
   font-weight: 650;
+}
+
+/* ---------- Sound ---------- */
+
+.status-summary__ellipsis {
+  max-width: 220px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* The fill scales and the thumb rides a rail as wide as its travel: both
+   move by transform only. */
+.level-slider {
+  --thumb: 14px;
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  height: 22px;
+  touch-action: none;
+  cursor: default;
+  outline: none;
+}
+
+.level-slider__track {
+  position: absolute;
+  top: 50%;
+  right: 0;
+  left: 0;
+  height: 5px;
+  margin-top: -2.5px;
+  border-radius: 3px;
+  background: var(--fill-4);
+  overflow: hidden;
+}
+
+.level-slider__fill {
+  display: block;
+  height: 100%;
+  background: var(--accent);
+  transform: scaleX(var(--level));
+  transform-origin: left center;
+  transition: transform 140ms var(--ease-out), background-color 200ms var(--ease-out);
+}
+
+.level-slider__rail {
+  position: absolute;
+  top: 50%;
+  left: 0;
+  width: calc(100% - var(--thumb));
+  height: 0;
+}
+
+.level-slider__runner {
+  position: absolute;
+  inset: 0;
+  transform: translateX(calc(var(--level) * 100%));
+  transition: transform 140ms var(--ease-out);
+}
+
+.level-slider__thumb {
+  position: absolute;
+  top: calc(var(--thumb) / -2);
+  left: 0;
+  width: var(--thumb);
+  height: var(--thumb);
+  border-radius: 50%;
+  background: var(--toggle-thumb);
+  box-shadow: 0 1px 3px rgb(0 0 0 / 0.35), 0 0 0 0.5px rgb(0 0 0 / 0.1);
+  transition: transform 140ms var(--ease-out);
+}
+
+/* Dragging follows the pointer exactly: no easing lag behind it. */
+.level-slider[data-dragging] .level-slider__fill,
+.level-slider[data-dragging] .level-slider__runner {
+  transition: none;
+}
+
+.level-slider[data-dragging] .level-slider__thumb,
+.level-slider:active .level-slider__thumb {
+  transform: scale(1.12);
+}
+
+.level-slider[data-muted] .level-slider__fill {
+  background: var(--text-4);
+}
+
+.level-slider:focus-visible .level-slider__thumb {
+  box-shadow: 0 0 0 3px var(--accent-line), 0 1px 3px rgb(0 0 0 / 0.35);
+}
+
+.level-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.level-row__mute {
+  flex: none;
+  margin-left: -5px;
+}
+
+.level-row__mute[data-muted] {
+  color: var(--text-3);
+}
+
+.level-row__value {
+  flex: none;
+  width: 38px;
+  text-align: right;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-2);
+}
+
+.device-list {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.device-list__item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  height: 30px;
+  margin: 0 -8px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: var(--radius-tile);
+  background: none;
+  color: var(--text-2);
+  font: inherit;
+  font-size: 12px;
+  text-align: left;
+  cursor: default;
+  transition: background-color 140ms var(--ease-out), color 140ms var(--ease-out);
+}
+
+.device-list__item:hover {
+  background: var(--fill-2);
+  color: var(--text-1);
+}
+
+.device-list__item[aria-checked="true"] {
+  color: var(--text-1);
+  font-weight: 550;
+}
+
+.device-list__name {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.device-list__check {
+  flex: none;
+  color: var(--accent-strong);
+}
+
+.mixer {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.mixer-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.mixer-row__identity {
+  position: relative;
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border: 0;
+  border-radius: 9px;
+  background: var(--fill-2);
+  color: var(--text-2);
+  cursor: default;
+  transition: transform 140ms var(--ease-out), opacity 160ms var(--ease-out);
+}
+
+.mixer-row__identity:active {
+  transform: scale(0.94);
+}
+
+.mixer-row__identity[data-muted] img,
+.mixer-row__identity[data-muted] .mixer-row__placeholder {
+  opacity: 0.4;
+}
+
+.mixer-row__muted-badge {
+  position: absolute;
+  right: -3px;
+  bottom: -3px;
+  padding: 2px;
+  border-radius: 50%;
+  background: var(--ink-4);
+  color: var(--text-1);
+  width: 14px;
+  height: 14px;
+}
+
+/* A soft light under the icon of an app making sound. */
+.mixer-row__identity::after {
+  content: "";
+  position: absolute;
+  bottom: -4px;
+  left: 50%;
+  width: 4px;
+  height: 4px;
+  margin-left: -2px;
+  border-radius: 50%;
+  background: var(--accent);
+  opacity: 0;
+  transform: scale(0.5);
+  transition: opacity 200ms var(--ease-out), transform 200ms var(--ease-out);
+}
+
+.mixer-row[data-playing] .mixer-row__identity::after {
+  opacity: 1;
+  transform: scale(1);
+}
+
+.mixer-row__main {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+
+.mixer-row__name {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 12px;
+}
+
+.mixer-row__label {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  color: var(--text-1);
+}
+
+.mixer-row__value {
+  flex: none;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-3);
+}
+
+.mixer-row .level-slider {
+  --thumb: 12px;
+  height: 14px;
+}
+
+.mixer-row .level-slider__track {
+  height: 4px;
+  margin-top: -2px;
 }
 
 /* ---------- Motion preferences ---------- */

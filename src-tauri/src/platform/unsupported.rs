@@ -355,6 +355,42 @@ pub fn set_power_mode(_mode: crate::platform::PowerMode) -> Result<(), String> {
     Err(UNSUPPORTED.to_string())
 }
 
+pub fn sound_snapshot() -> crate::platform::SoundSnapshot {
+    crate::platform::SoundSnapshot::default()
+}
+
+pub fn sound_levels() -> (Option<crate::platform::AudioEndpoint>, Option<crate::platform::AudioEndpoint>) {
+    (None, None)
+}
+
+pub fn watch_sound(_on_change: crate::platform::SoundChangeHandler) -> Result<(), String> {
+    Err(UNSUPPORTED.to_string())
+}
+
+pub fn set_endpoint_volume(_flow: crate::platform::AudioFlow, _volume: f32) -> Result<(), String> {
+    Err(UNSUPPORTED.to_string())
+}
+
+pub fn set_endpoint_mute(_flow: crate::platform::AudioFlow, _muted: bool) -> Result<(), String> {
+    Err(UNSUPPORTED.to_string())
+}
+
+pub fn set_default_audio_device(_id: &str) -> Result<(), String> {
+    Err(UNSUPPORTED.to_string())
+}
+
+pub fn audio_apps() -> Vec<crate::platform::AppAudio> {
+    Vec::new()
+}
+
+pub fn set_app_volume(_id: &str, _volume: f32) -> Result<(), String> {
+    Err(UNSUPPORTED.to_string())
+}
+
+pub fn set_app_mute(_id: &str, _muted: bool) -> Result<(), String> {
+    Err(UNSUPPORTED.to_string())
+}
+
 pub fn memory_load() -> Option<u8> {
     None
 }

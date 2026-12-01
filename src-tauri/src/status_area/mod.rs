@@ -10,6 +10,7 @@
 //! read once a second (one cheap system call) and sent only when it changes.
 
 mod geometry;
+pub mod sound;
 
 use std::sync::Mutex;
 use std::thread;
@@ -42,6 +43,8 @@ const HOVER_DWELL_TICKS: u32 = 2;
 /// ~150 ms away before the tongue folds back (crossing a gap between items).
 const LEAVE_TICKS: u32 = 3;
 const POWER_EVERY_TICKS: u32 = 20;
+/// The mixer, while the sound panel shows it (apps start and stop playing).
+const MIXER_EVERY_TICKS: u32 = 10;
 const WINDOW_CHECK_EVERY_TICKS: u32 = 4;
 /// Forgiving margin around the idle pill (CSS px): it is small.
 const IDLE_PADDING: f64 = 4.0;
@@ -50,6 +53,7 @@ const IDLE_PADDING: f64 = 4.0;
 #[serde(rename_all = "camelCase")]
 pub struct StatusAreaSnapshot {
     pub power: Option<PowerStatus>,
+    pub sound: sound::SoundView,
 }
 
 /// A Windows Settings page the panels link to.
@@ -119,6 +123,7 @@ pub fn initialize(app: &AppHandle) {
     let controller = StatusAreaController::default();
     controller.state().power = platform::power_status();
     app.manage(controller);
+    sound::start(app);
     start_watcher(app.clone());
     sync(app);
 }
@@ -230,7 +235,8 @@ pub fn page_ready(app: &AppHandle) {
 }
 
 pub fn snapshot(app: &AppHandle) -> StatusAreaSnapshot {
-    StatusAreaSnapshot { power: app.state::<StatusAreaController>().state().power }
+    let power = app.state::<StatusAreaController>().state().power;
+    StatusAreaSnapshot { power, sound: sound::view(app) }
 }
 
 /// What the page draws now, and whether its panel is open.
@@ -377,6 +383,9 @@ fn start_watcher(app: AppHandle) {
             }
             if tick.is_multiple_of(POWER_EVERY_TICKS) {
                 refresh_power(&app);
+            }
+            if tick.is_multiple_of(MIXER_EVERY_TICKS) {
+                sound::refresh_apps(&app);
             }
             if tick.is_multiple_of(WINDOW_CHECK_EVERY_TICKS) {
                 sync_fullscreen(&app);

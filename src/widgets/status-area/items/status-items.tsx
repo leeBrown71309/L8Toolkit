@@ -1,9 +1,10 @@
 import type { ReactNode } from "react";
 
 import { useI18n } from "../../../i18n/i18n-context";
-import type { PowerStatus, StatusAreaSettings, StatusItem } from "../../../shared/types";
+import type { PowerStatus, SoundSnapshot, StatusAreaSettings, StatusItem } from "../../../shared/types";
 import { BatteryPanel, BatteryPill, BatterySummary, describeBattery, formatPercent } from "./battery-item";
 import { ClockPanel, ClockPill, ClockSummary } from "./clock-item";
+import { describeOutput, SoundPanel, SoundPill, SoundSummary } from "./sound-item";
 
 /** Everything the status area draws for one item. */
 export interface StatusItemView {
@@ -22,6 +23,7 @@ export interface StatusItemView {
 interface ItemSources {
   settings: StatusAreaSettings;
   power: PowerStatus | null;
+  sound: SoundSnapshot | null;
   now: Date;
 }
 
@@ -29,7 +31,7 @@ interface ItemSources {
  * The items to draw, in the user's order. An item with nothing to show
  * (no battery on a desktop PC) is left out rather than drawn empty.
  */
-export function useStatusItems({ settings, power, now }: ItemSources): StatusItemView[] {
+export function useStatusItems({ settings, power, sound, now }: ItemSources): StatusItemView[] {
   const { t, locale } = useI18n();
   const views: StatusItemView[] = [];
   for (const key of settings.items) {
@@ -57,10 +59,20 @@ export function useStatusItems({ settings, power, now }: ItemSources): StatusIte
           panel: <ClockPanel now={now} />,
         });
         break;
-      // Background apps, network and sound arrive with their own sources.
+      case "sound":
+        if (!sound) break;
+        views.push({
+          key,
+          label: `${t("status.sound.title")}, ${describeOutput(t, locale, sound)}`,
+          pill: <SoundPill sound={sound} />,
+          summary: <SoundSummary sound={sound} />,
+          title: t("status.sound.title"),
+          panel: <SoundPanel sound={sound} />,
+        });
+        break;
+      // Background apps and network arrive with their own sources.
       case "tray":
       case "network":
-      case "sound":
         break;
     }
   }

@@ -3,6 +3,8 @@ import { listen } from "@tauri-apps/api/event";
 
 import { createPreviewBackend } from "./preview-backend";
 import type {
+  AppAudio,
+  AudioFlow,
   AccentLanguage,
   AccentPreviewRow,
   ActionOutcome,
@@ -67,6 +69,10 @@ export const BACKEND_EVENTS = {
   statusHover: "status-area:hover",
   /** A press elsewhere: the status panel folds back. */
   statusDismiss: "status-area:dismiss",
+  /** The sound devices or the default devices' levels changed (SoundSnapshot). */
+  statusSound: "status-area:sound",
+  /** The mixer's apps changed (AppAudio[]), only while the sound panel watches it. */
+  statusApps: "status-area:apps",
 } as const;
 
 export type Unlisten = () => void;
@@ -140,6 +146,14 @@ export interface Backend {
   statusAreaLayout(rects: DrawnRect[], panelOpen: boolean): Promise<void>;
   statusAreaSetPowerMode(mode: PowerMode): Promise<void>;
   statusAreaOpenSystemPage(page: SystemPage): Promise<void>;
+  /** The default output's (or microphone's) level, 0 to 1. */
+  statusAreaSetVolume(flow: AudioFlow, volume: number): Promise<void>;
+  statusAreaSetMute(flow: AudioFlow, muted: boolean): Promise<void>;
+  statusAreaSetDefaultDevice(id: string): Promise<void>;
+  /** The sound panel opened (true) or closed; resolves to the mixer's apps while open. */
+  statusAreaWatchMixer(watched: boolean): Promise<AppAudio[]>;
+  statusAreaSetAppVolume(id: string, volume: number): Promise<void>;
+  statusAreaSetAppMute(id: string, muted: boolean): Promise<void>;
   /** Files are dragged onto the idle notch: open it to receive them. */
   recentsList(): Promise<RecentView[]>;
   displaysList(): Promise<DisplayView[]>;
@@ -221,6 +235,12 @@ const tauriBackend: Backend = {
   statusAreaLayout: (rects, panelOpen) => invoke("status_area_layout", { rects, panelOpen }),
   statusAreaSetPowerMode: (mode) => invoke("status_area_set_power_mode", { mode }),
   statusAreaOpenSystemPage: (page) => invoke("status_area_open_system_page", { page }),
+  statusAreaSetVolume: (flow, volume) => invoke("status_area_set_volume", { flow, volume }),
+  statusAreaSetMute: (flow, muted) => invoke("status_area_set_mute", { flow, muted }),
+  statusAreaSetDefaultDevice: (id) => invoke("status_area_set_default_device", { id }),
+  statusAreaWatchMixer: (watched) => invoke("status_area_watch_mixer", { watched }),
+  statusAreaSetAppVolume: (id, volume) => invoke("status_area_set_app_volume", { id, volume }),
+  statusAreaSetAppMute: (id, muted) => invoke("status_area_set_app_mute", { id, muted }),
   recentsList: () => invoke("recents_list"),
   displaysList: () => invoke("displays_list"),
   displaysRefresh: () => invoke("displays_refresh"),

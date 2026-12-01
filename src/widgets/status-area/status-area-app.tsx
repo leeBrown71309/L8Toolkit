@@ -15,7 +15,8 @@ import {
   PILL_HEIGHT,
   type StatusMode,
 } from "./status-geometry";
-import { runAction, useMinuteClock, usePowerStatus } from "./use-status-area";
+import { levelForWheel } from "./level";
+import { PanelOpenContext, runAction, useMinuteClock, useStatusSources } from "./use-status-area";
 
 import "./status-area.css";
 
@@ -103,9 +104,9 @@ export function StatusAreaApp() {
   const wallpaper = useWallpaper(refracts);
   const backdrop = refracts ? wallpaper : null;
 
-  const power = usePowerStatus();
+  const { power, sound } = useStatusSources();
   const now = useMinuteClock();
-  const items = useStatusItems({ settings, power, now });
+  const items = useStatusItems({ settings, power, sound, now });
 
   const [mode, setMode] = useState<StatusMode>("idle");
   const [hovered, setHovered] = useState<StatusItem | null>(null);
@@ -196,6 +197,22 @@ export function StatusAreaApp() {
   );
 
   useEffect(() => () => window.clearTimeout(foldTimer.current), []);
+
+  // The wheel over the speaker turns the volume, like the taskbar's.
+  const outputRef = useRef(sound?.output ?? null);
+  outputRef.current = sound?.output ?? null;
+  useEffect(() => {
+    const rowElement = rowRef.current;
+    if (!rowElement) return;
+    const turn = (event: WheelEvent) => {
+      const output = outputRef.current;
+      if (itemAt(event.target) !== "sound" || !output) return;
+      event.preventDefault();
+      runAction(backend.statusAreaSetVolume("output", levelForWheel(output.volume, event.deltaY)), "change the volume");
+    };
+    rowElement.addEventListener("wheel", turn, { passive: false });
+    return () => rowElement.removeEventListener("wheel", turn);
+  }, []);
 
   // Rust made the window take the pointer ([x, y]: where it is) or gave it back (null).
   useBackendEvent<[number, number] | null>(BACKEND_EVENTS.statusHover, (point) => {
@@ -307,9 +324,11 @@ export function StatusAreaApp() {
       <div className="status-panel" inert={mode !== "panel"}>
         <div ref={panelRef} className="status-panel__frame" style={{ width: panelWidth(windowWidth, row.width) }}>
           {panelView && (
-            <div key={panelView.key} className="status-panel__content">
-              {panelView.panel}
-            </div>
+            <PanelOpenContext.Provider value={mode === "panel"}>
+              <div key={panelView.key} className="status-panel__content">
+                {panelView.panel}
+              </div>
+            </PanelOpenContext.Provider>
           )}
         </div>
       </div>

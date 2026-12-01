@@ -20,7 +20,7 @@ use crate::search::{SearchResult, SearchSection, SearchService};
 use crate::settings::{AppSettings, SettingsStore};
 use crate::settings_sync::{self, SettingsSnapshot};
 use crate::settings_window;
-use crate::status_area::{self, DrawnRect, StatusAreaSnapshot, SystemPage};
+use crate::status_area::{self, sound, DrawnRect, StatusAreaSnapshot, SystemPage};
 use crate::timer::{self, TimerRequest, TimerService, TimerSnapshot};
 use crate::updates::{self, UpdateService, UpdateState};
 use crate::usage::UsageStore;
@@ -345,6 +345,44 @@ pub fn status_area_set_power_mode(app: AppHandle, mode: platform::PowerMode) -> 
 #[tauri::command]
 pub fn status_area_open_system_page(page: SystemPage) -> Result<(), String> {
     status_area::open_system_page(page)
+}
+
+/// Sound calls go through COM: off the main thread, which draws the windows.
+async fn off_main_thread<T: Send + 'static>(work: impl FnOnce() -> Result<T, String> + Send + 'static) -> Result<T, String> {
+    tauri::async_runtime::spawn_blocking(work).await.map_err(|error| error.to_string())?
+}
+
+/// The default output's (or microphone's) level, 0 to 1.
+#[tauri::command]
+pub async fn status_area_set_volume(flow: platform::AudioFlow, volume: f32) -> Result<(), String> {
+    off_main_thread(move || sound::set_volume(flow, volume)).await
+}
+
+#[tauri::command]
+pub async fn status_area_set_mute(flow: platform::AudioFlow, muted: bool) -> Result<(), String> {
+    off_main_thread(move || sound::set_mute(flow, muted)).await
+}
+
+/// Makes a device the default one for its direction.
+#[tauri::command]
+pub async fn status_area_set_default_device(id: String) -> Result<(), String> {
+    off_main_thread(move || sound::set_default_device(&id)).await
+}
+
+/// The sound panel opened (true) or closed: returns the mixer's apps while it is open.
+#[tauri::command]
+pub async fn status_area_watch_mixer(app: AppHandle, watched: bool) -> Result<Vec<platform::AppAudio>, String> {
+    off_main_thread(move || Ok(sound::watch_mixer(&app, watched))).await
+}
+
+#[tauri::command]
+pub async fn status_area_set_app_volume(app: AppHandle, id: String, volume: f32) -> Result<(), String> {
+    off_main_thread(move || sound::set_app_volume(&app, &id, volume)).await
+}
+
+#[tauri::command]
+pub async fn status_area_set_app_mute(app: AppHandle, id: String, muted: bool) -> Result<(), String> {
+    off_main_thread(move || sound::set_app_mute(&app, &id, muted)).await
 }
 
 #[tauri::command]

@@ -19,6 +19,7 @@ mod power;
 mod process;
 mod screen;
 mod shell;
+mod sound;
 mod system_colors;
 mod system_glance;
 mod taskbar;
@@ -54,6 +55,10 @@ pub use media::MediaSessions;
 pub use power::{power_status, set_power_mode};
 pub use screen::{capture_screen_rgba, desktop_wallpaper_path};
 pub use shell::{lock_workstation, reveal_in_file_manager, shell_open};
+pub use sound::{
+    audio_apps, set_app_mute, set_app_volume, set_default_audio_device, set_endpoint_mute, set_endpoint_volume,
+    sound_levels, sound_snapshot, watch_sound,
+};
 pub use system_colors::{system_accent_color, system_prefers_light};
 pub use system_glance::{battery_status, memory_load, uptime_ms, user_display_name};
 pub use taskbar::{

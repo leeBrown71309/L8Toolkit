@@ -140,8 +140,54 @@ export interface PowerStatus {
   mode: PowerMode | null;
 }
 
+/** Which way sound goes through a device. */
+export type AudioFlow = "output" | "input";
+
+export interface AudioDevice {
+  id: string;
+  /** "Headphones (Realtek Audio)", as Windows names it. */
+  name: string;
+}
+
+/** The default device of one direction and its level. */
+export interface AudioEndpoint {
+  deviceId: string;
+  /** 0 to 1. */
+  volume: number;
+  muted: boolean;
+}
+
+export interface SoundSnapshot {
+  /** null without any active output (or input) device. */
+  output: AudioEndpoint | null;
+  input: AudioEndpoint | null;
+  outputs: AudioDevice[];
+  inputs: AudioDevice[];
+}
+
+/** An app in the default output's mixer (all its sessions together). */
+export interface AppAudio {
+  /** Its executable, or "system" for system sounds. */
+  id: string;
+  /** Empty for system sounds (named in the user's language). */
+  name: string;
+  executable: string | null;
+  system: boolean;
+  /** 0 to 1. */
+  volume: number;
+  muted: boolean;
+  /** Sound is playing right now. */
+  playing: boolean;
+}
+
+export interface SoundView extends SoundSnapshot {
+  /** Filled only while the sound panel watches the mixer. */
+  apps: AppAudio[];
+}
+
 export interface StatusAreaSnapshot {
   power: PowerStatus | null;
+  sound: SoundView;
 }
 
 /** A rectangle the status area draws, in CSS px from its window's top left. */
