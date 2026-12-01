@@ -7,7 +7,10 @@ use windows::Win32::Graphics::Dwm::{
     DWM_WINDOW_CORNER_PREFERENCE,
 };
 use windows::Win32::Graphics::Gdi::{GetMonitorInfoW, MonitorFromWindow, MONITORINFO, MONITOR_DEFAULTTONEAREST};
-use windows::Win32::System::Threading::{AttachThreadInput, GetCurrentThreadId};
+use windows::Win32::Foundation::{CloseHandle, WAIT_OBJECT_0};
+use windows::Win32::System::Threading::{
+    AttachThreadInput, GetCurrentThreadId, OpenProcess, WaitForSingleObject, INFINITE, PROCESS_SYNCHRONIZE,
+};
 use windows::Win32::UI::WindowsAndMessaging::{
     BringWindowToTop, GetClassNameW, GetCursorPos, GetDesktopWindow, GetForegroundWindow, GetShellWindow,
     GetWindowRect, GetWindowThreadProcessId, IsWindow, IsZoomed, SetForegroundWindow, SetWindowPos, ShowWindow,
@@ -183,6 +186,24 @@ pub fn raise_window(handle: isize) {
     if let Err(error) = raised {
         log::debug!("Cannot raise window {handle:#x}: {error}");
     }
+}
+
+/// Blocks until the process `pid` ends, however it ends (quit, crash, or
+/// killed from the Task Manager). True once it is gone, including when it
+/// ended before it could be opened (a process of the same user can always be
+/// opened for this while it runs).
+pub fn wait_for_process_exit(pid: u32) -> bool {
+    // SAFETY: a plain handle request; it is closed below.
+    let Ok(process) = (unsafe { OpenProcess(PROCESS_SYNCHRONIZE, false, pid) }) else {
+        return true;
+    };
+    // SAFETY: the handle is valid until closed right after.
+    let outcome = unsafe { WaitForSingleObject(process, INFINITE) };
+    // SAFETY: opened above, closed once.
+    unsafe {
+        let _ = CloseHandle(process);
+    }
+    outcome == WAIT_OBJECT_0
 }
 
 /// DWMWA_BORDER_COLOR value asking Windows 11 for no border at all.

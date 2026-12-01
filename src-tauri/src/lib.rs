@@ -59,6 +59,11 @@ const DISPLAYS_FOLDER_NAME: &str = "displays";
 const TOGGLE_SEARCH_ARGUMENT: &str = "--toggle-search";
 
 pub fn run() {
+    // The dock's taskbar guard is this executable started again: it must not
+    // reach the single-instance check, which would hand it to the app.
+    if dock::run_taskbar_guard_if_requested() {
+        return;
+    }
     let app = tauri::Builder::default()
         // Launching the app a second time opens its settings instead of a
         // duplicate process fighting over the same hotkey. `--toggle-search`

@@ -31,6 +31,7 @@ pub use menu::MenuAction;
 pub use popover::{PreviewSlot, POPOVER_WINDOW_LABEL};
 pub use start_menu::StartAction;
 use takeover::Takeover;
+pub use takeover::run_guard_if_requested as run_taskbar_guard_if_requested;
 
 use crate::notch;
 use crate::platform::{self, ScreenRect, ShellVerb, SystemShortcut, VolumeState};

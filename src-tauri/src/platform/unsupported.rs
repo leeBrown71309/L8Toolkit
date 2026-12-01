@@ -255,6 +255,11 @@ pub fn raise_window(_handle: isize) {}
 
 pub fn remove_window_frame(_handle: isize) {}
 
+/// No taskbar to give back here: the guard has nothing to wait for.
+pub fn wait_for_process_exit(_pid: u32) -> bool {
+    false
+}
+
 pub fn cursor_position() -> Option<(i32, i32)> {
     None
 }
