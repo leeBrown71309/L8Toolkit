@@ -7,7 +7,8 @@
 //!
 //! Installed copies check shortly after startup and then every few hours;
 //! when a new version exists the user is told once (Windows notification,
-//! tray item) and installs it from Settings > Updates in one click.
+//! tray item, a notice in the notch) and installs it in one click from the
+//! notice or Settings > Updates, or not at all when "automatic updates" is on.
 
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Mutex;
@@ -116,8 +117,30 @@ pub fn spawn_periodic_check(app: &AppHandle) {
     }
 }
 
-/// Asks GitHub whether a newer version exists and publishes the result.
+/// Asks GitHub whether a newer version exists and publishes the result. With
+/// "automatic updates" on, a version found installs by itself.
 pub async fn check(app: &AppHandle) -> UpdateState {
+    let state = check_once(app).await;
+    if matches!(state, UpdateState::Available { .. }) && auto_install_wanted(app) {
+        // Apart from this call: the install reports itself through events, and
+        // a manual check must not wait for the whole download.
+        let app = app.clone();
+        tauri::async_runtime::spawn(async move {
+            if let Err(error) = install(&app).await {
+                log::warn!("Automatic update failed: {error}");
+            }
+        });
+    }
+    state
+}
+
+/// Development builds are not releases: their installer would replace the
+/// test copy with the published app.
+fn auto_install_wanted(app: &AppHandle) -> bool {
+    !cfg!(debug_assertions) && app.state::<SettingsStore>().read(|settings| settings.auto_update)
+}
+
+async fn check_once(app: &AppHandle) -> UpdateState {
     let service = app.state::<UpdateService>();
     if !service.try_begin() {
         return service.state();

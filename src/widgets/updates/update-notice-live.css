@@ -1,0 +1,176 @@
+/* The update notice inside the black notch (fixed light colors). The shell
+   ignores the pointer; only the two buttons take it. */
+.update-notice {
+  position: absolute;
+  top: 0;
+  left: 50%;
+  width: var(--notch-w);
+  height: var(--notch-h);
+  translate: -50% 0;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 160ms var(--ease-out);
+}
+
+.update-notice[data-visible="true"] {
+  opacity: 1;
+  transition-duration: 260ms;
+  transition-delay: 80ms;
+}
+
+.update-notice__main,
+.update-notice__install,
+.update-notice__close {
+  appearance: none;
+  border: 0;
+  font: inherit;
+  cursor: pointer;
+}
+
+.update-notice[data-visible="false"] .update-notice__main,
+.update-notice[data-visible="false"] .update-notice__install,
+.update-notice[data-visible="false"] .update-notice__close {
+  pointer-events: none;
+}
+
+.update-notice__main {
+  position: absolute;
+  /* Room on the right for the Install button and the cross. */
+  inset: 0 142px 0 0;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 0 0 0 14px;
+  text-align: left;
+  color: inherit;
+  background: transparent;
+  pointer-events: auto;
+  border-radius: 0 0 0 24px;
+}
+
+.update-notice__icon {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 12px;
+  color: #f3f2ef;
+  background: color-mix(in srgb, var(--accent, #4c8dff) 78%, #000);
+  box-shadow: 0 0 0 1px rgb(255 255 255 / 0.14);
+  transform: scale(0.9);
+  transition: transform 360ms var(--ease-liquid);
+}
+
+.update-notice[data-visible="true"] .update-notice__icon {
+  transform: none;
+}
+
+.update-notice__text {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.update-notice__title,
+.update-notice__subtitle {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.update-notice__title {
+  font-size: 13.5px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  color: #f3f2ef;
+}
+
+.update-notice__subtitle {
+  font-size: 12px;
+  color: rgb(243 242 239 / 0.58);
+}
+
+/* While it installs there are no buttons: the text takes the whole width. */
+.update-notice:not([data-stage="available"]) .update-notice__main {
+  right: 14px;
+  cursor: default;
+}
+
+.update-notice__actions {
+  position: absolute;
+  top: 50%;
+  right: 14px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  translate: 0 -50%;
+}
+
+.update-notice__install {
+  height: 28px;
+  padding: 0 14px;
+  border-radius: 999px;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: #111;
+  background: #f3f2ef;
+  pointer-events: auto;
+  transition:
+    background-color 140ms var(--ease-out),
+    scale 140ms var(--ease-out);
+}
+
+.update-notice__install:hover {
+  background: #fff;
+}
+
+.update-notice__install:active {
+  scale: 0.96;
+}
+
+.update-notice__close {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 999px;
+  color: rgb(243 242 239 / 0.7);
+  background: rgb(255 255 255 / 0.1);
+  pointer-events: auto;
+  transition:
+    background-color 140ms var(--ease-out),
+    color 140ms var(--ease-out),
+    scale 140ms var(--ease-out);
+}
+
+.update-notice__main:hover .update-notice__title {
+  text-decoration: underline;
+  text-decoration-color: rgb(243 242 239 / 0.35);
+  text-underline-offset: 3px;
+}
+
+.update-notice__close:hover {
+  color: #f3f2ef;
+  background: rgb(255 255 255 / 0.2);
+}
+
+.update-notice__close:active {
+  scale: 0.92;
+}
+
+.update-notice__main:focus-visible,
+.update-notice__install:focus-visible,
+.update-notice__close:focus-visible {
+  outline: 2px solid rgb(243 242 239 / 0.7);
+  outline-offset: -2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .update-notice__icon,
+  .update-notice[data-visible="true"] .update-notice__icon {
+    transform: none;
+    transition: none;
+  }
+}

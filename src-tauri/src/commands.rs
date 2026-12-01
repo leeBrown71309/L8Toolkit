@@ -190,6 +190,19 @@ pub fn notch_set_layout(controller: State<'_, NotchController>, bubble: bool, id
     controller.set_layout(bubble, idle_width);
 }
 
+/// The web layer shows (or removes) the update notice on the folded notch:
+/// the window stays visible and takes clicks over it.
+#[tauri::command]
+pub fn notch_set_notice(app: AppHandle, active: bool) {
+    notch::set_notice(&app, active);
+}
+
+/// The update notice was clicked: Settings opens on its Updates section.
+#[tauri::command]
+pub fn open_updates_settings(app: AppHandle) {
+    settings_window::open_section(&app, settings_window::SettingsSection::Updates);
+}
+
 /// What the dock shows when its page loads (then events keep it current).
 #[tauri::command]
 pub fn dock_state(app: AppHandle) -> dock::DockSnapshot {

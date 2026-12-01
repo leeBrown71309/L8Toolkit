@@ -138,6 +138,15 @@ export const en = {
   "recents.drop.text": "It stays in Recents, ready to be dragged anywhere.",
   "recents.screenshot.title": "Screenshot saved",
   "recents.screenshot.text": "Hover the notch to drag it into an app",
+  "updates.notice.title": "Update available",
+  "updates.notice.text": "Version {version} is ready",
+  "updates.notice.install": "Install",
+  "updates.notice.updating": "Updating L8 Toolkit",
+  "updates.notice.downloading": "Downloading… {percent}%",
+  "updates.notice.downloadingUnknown": "Downloading…",
+  "updates.notice.installing": "Installing, the app restarts",
+  "updates.notice.open": "Open the update settings",
+  "updates.notice.dismiss": "Dismiss",
 
   // Displays
   "displays.turnOff": "Turn off screens",
@@ -607,6 +616,10 @@ export const en = {
   "updates.upToDate": "L8 Toolkit is up to date",
   "updates.automatic": "Checked automatically in the background.",
   "updates.checkNow": "Check now",
+  "updates.automaticGroup": "Automatic updates",
+  "updates.autoInstall": "Install updates automatically",
+  "updates.autoInstall.description":
+    "When a new version is found in the background, it is downloaded and installed without asking, and the app restarts.",
   "updates.available": "L8 Toolkit {version} is available",
   "updates.publishedOn": "Published on {date}",
   "updates.install": "Update",
