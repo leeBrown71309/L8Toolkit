@@ -127,9 +127,9 @@ export function StatusAreaApp() {
   // Shared with the notch: hidden at rest, the pill folds into the edge.
   const visibleAtRest = snapshot?.settings.notch.idleDisplay !== "hidden";
 
-  const { power, sound } = useStatusSources();
+  const { power, sound, network } = useStatusSources();
   const now = useMinuteClock();
-  const items = useStatusItems({ settings, power, sound, now });
+  const items = useStatusItems({ settings, power, sound, network, now });
 
   const [mode, setMode] = useState<StatusMode>("idle");
   const [hovered, setHovered] = useState<StatusItem | null>(null);

@@ -1,4 +1,14 @@
-import type { AppAudio, AudioFlow, PowerMode, PowerStatus, SoundSnapshot, StatusAreaSnapshot } from "./types";
+import type {
+  AppAudio,
+  AudioFlow,
+  NetworkSnapshot,
+  PowerMode,
+  PowerStatus,
+  SoundSnapshot,
+  StatusAreaSnapshot,
+  WifiNetwork,
+  WifiScan,
+} from "./types";
 
 type Emit = (event: string, payload: unknown) => void;
 
@@ -24,6 +34,13 @@ const PREVIEW_APPS: AppAudio[] = [
   { id: "system", name: "", executable: null, system: true, volume: 0.5, muted: false, playing: false },
 ];
 
+const PREVIEW_NETWORKS: WifiNetwork[] = [
+  { ssid: "Home Network", signal: 82, secured: true, connected: true, known: true },
+  { ssid: "Home Network 5G", signal: 64, secured: true, connected: false, known: true },
+  { ssid: "Neighbour", signal: 41, secured: true, connected: false, known: false },
+  { ssid: "Cafe Guest", signal: 23, secured: false, connected: false, known: false },
+];
+
 /**
  * Status area state for `?window=status-area` in a browser.
  * Console: `l8Preview.status.setBattery(12, false)`, `l8Preview.status.unplug()`,
@@ -38,7 +55,21 @@ export function createPreviewStatusArea(emit: Emit) {
   };
   let sound: SoundSnapshot = structuredClone(PREVIEW_SOUND);
   let apps: AppAudio[] = structuredClone(PREVIEW_APPS);
+  let networks: WifiNetwork[] = structuredClone(PREVIEW_NETWORKS);
+  let network: NetworkSnapshot = {
+    kind: "wifi",
+    internet: true,
+    wifiAdapter: true,
+    wifiOn: true,
+    ssid: "Home Network",
+    signal: 82,
+    locationBlocked: false,
+  };
 
+  const publishNetwork = () => {
+    emit("status-area:network", network);
+    emit("status-area:networks", { networks: network.wifiOn ? networks : [], locationBlocked: false });
+  };
   const publishPower = () => emit("status-area:power", power);
   const publishSound = () => emit("status-area:sound", sound);
   const publishApps = () => emit("status-area:apps", apps);
@@ -46,7 +77,28 @@ export function createPreviewStatusArea(emit: Emit) {
   const endpointKey = (flow: AudioFlow) => (flow === "output" ? "output" : "input");
 
   return {
-    snapshot: async (): Promise<StatusAreaSnapshot> => ({ power, sound: { ...sound, apps: [] } }),
+    snapshot: async (): Promise<StatusAreaSnapshot> => ({ power, sound: { ...sound, apps: [] }, network }),
+    watchNetworks: async (watched: boolean): Promise<WifiScan> => ({
+      networks: watched && network.wifiOn ? networks : [],
+      locationBlocked: false,
+    }),
+    connectWifi: async (ssid: string) => {
+      const target = networks.find((candidate) => candidate.ssid === ssid);
+      networks = networks.map((candidate) => ({ ...candidate, connected: candidate.ssid === ssid }));
+      network = { ...network, kind: "wifi", internet: true, ssid, signal: target?.signal ?? 50 };
+      publishNetwork();
+    },
+    disconnectWifi: async () => {
+      networks = networks.map((candidate) => ({ ...candidate, connected: false }));
+      network = { ...network, kind: "offline", internet: false, ssid: null, signal: null };
+      publishNetwork();
+    },
+    setWifi: async (on: boolean) => {
+      network = on
+        ? { ...network, wifiOn: true }
+        : { ...network, wifiOn: false, kind: "offline", internet: false, ssid: null, signal: null };
+      publishNetwork();
+    },
     setPowerMode: async (mode: PowerMode) => {
       if (!power) return;
       power = { ...power, mode };

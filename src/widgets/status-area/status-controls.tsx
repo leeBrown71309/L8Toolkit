@@ -38,6 +38,28 @@ export function SegmentedChoice<T extends string>({ label, options, value, onCha
   );
 }
 
+interface StatusSwitchProps {
+  label: string;
+  checked: boolean;
+  onChange: (checked: boolean) => void;
+}
+
+/** An on/off switch; the thumb slides by transform. */
+export function StatusSwitch({ label, checked, onChange }: StatusSwitchProps) {
+  return (
+    <button
+      type="button"
+      role="switch"
+      aria-checked={checked}
+      aria-label={label}
+      className="status-switch"
+      onClick={() => onChange(!checked)}
+    >
+      <span className="status-switch__thumb" />
+    </button>
+  );
+}
+
 /** The panel's way out to the matching page of Windows' Settings. */
 export function PanelLink({ page, label }: { page: SystemPage; label: string }) {
   return (

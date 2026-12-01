@@ -257,6 +257,60 @@ pub enum SoundChange {
 /// (a slider being dragged) gives one call.
 pub type SoundChangeHandler = Box<dyn Fn(SoundChange) + Send + 'static>;
 
+/// How the PC reaches the network.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+pub enum NetworkKind {
+    #[default]
+    Offline,
+    Wired,
+    Wifi,
+}
+
+/// The connection as the status area shows it.
+#[derive(Debug, Clone, Default, PartialEq, Eq, serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct NetworkSnapshot {
+    pub kind: NetworkKind,
+    /// Windows reaches the internet (not just a local network).
+    pub internet: bool,
+    /// The PC has a Wi-Fi adapter.
+    pub wifi_adapter: bool,
+    /// Its radio is on.
+    pub wifi_on: bool,
+    /// The connected Wi-Fi network; None when Windows hides it (see below).
+    pub ssid: Option<String>,
+    /// 0 to 100.
+    pub signal: Option<u8>,
+    /// Windows 11 shows Wi-Fi names to apps only with the location
+    /// permission (Settings › Privacy › Location), and it is off.
+    pub location_blocked: bool,
+}
+
+/// A Wi-Fi network in range.
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct WifiNetwork {
+    pub ssid: String,
+    /// 0 to 100.
+    pub signal: u8,
+    pub secured: bool,
+    pub connected: bool,
+    /// Windows has a profile for it (it joined before): it connects without a password.
+    pub known: bool,
+}
+
+/// The networks in range, or why Windows does not list them.
+#[derive(Debug, Clone, Default, PartialEq, Eq, serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct WifiScan {
+    pub networks: Vec<WifiNetwork>,
+    pub location_blocked: bool,
+}
+
+/// Called (on a background thread) when the connection may have changed.
+pub type NetworkChangeHandler = Box<dyn Fn() + Send + 'static>;
+
 /// Windows' virtual desktops: their names (None: Windows' default
 /// "Desktop N") in order, and which one is shown.
 #[derive(Debug, Clone, PartialEq, Eq)]

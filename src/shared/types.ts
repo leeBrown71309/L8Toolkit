@@ -193,9 +193,42 @@ export interface SoundView extends SoundSnapshot {
   apps: AppAudio[];
 }
 
+/** How the PC reaches the network. */
+export type NetworkKind = "offline" | "wired" | "wifi";
+
+export interface NetworkSnapshot {
+  kind: NetworkKind;
+  /** Windows reaches the internet (not just a local network). */
+  internet: boolean;
+  wifiAdapter: boolean;
+  wifiOn: boolean;
+  /** null when Windows hides it (see locationBlocked). */
+  ssid: string | null;
+  /** 0 to 100. */
+  signal: number | null;
+  /** Windows 11 shows Wi-Fi names to apps only with the location permission, and it is off. */
+  locationBlocked: boolean;
+}
+
+export interface WifiNetwork {
+  ssid: string;
+  /** 0 to 100. */
+  signal: number;
+  secured: boolean;
+  connected: boolean;
+  /** Windows joined it before: it connects without a password. */
+  known: boolean;
+}
+
+export interface WifiScan {
+  networks: WifiNetwork[];
+  locationBlocked: boolean;
+}
+
 export interface StatusAreaSnapshot {
   power: PowerStatus | null;
   sound: SoundView;
+  network: NetworkSnapshot;
 }
 
 /** A rectangle the status area draws, in CSS px from its window's top left. */
@@ -207,7 +240,7 @@ export interface DrawnRect {
 }
 
 /** A Windows Settings page the status panels link to. */
-export type SystemPage = "power" | "network" | "sound" | "dateTime" | "notifications";
+export type SystemPage = "power" | "network" | "sound" | "dateTime" | "notifications" | "wifiNetworks" | "location";
 
 export interface DockWindow {
   handle: number;

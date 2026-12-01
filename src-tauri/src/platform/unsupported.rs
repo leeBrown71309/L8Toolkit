@@ -355,6 +355,30 @@ pub fn set_power_mode(_mode: crate::platform::PowerMode) -> Result<(), String> {
     Err(UNSUPPORTED.to_string())
 }
 
+pub fn network_snapshot() -> crate::platform::NetworkSnapshot {
+    crate::platform::NetworkSnapshot::default()
+}
+
+pub fn wifi_networks(_scan: bool) -> crate::platform::WifiScan {
+    crate::platform::WifiScan::default()
+}
+
+pub fn connect_wifi(_ssid: &str) -> Result<(), String> {
+    Err(UNSUPPORTED.to_string())
+}
+
+pub fn disconnect_wifi() -> Result<(), String> {
+    Err(UNSUPPORTED.to_string())
+}
+
+pub fn set_wifi_radio(_on: bool) -> Result<(), String> {
+    Err(UNSUPPORTED.to_string())
+}
+
+pub fn watch_network(_on_change: crate::platform::NetworkChangeHandler) -> Result<(), String> {
+    Err(UNSUPPORTED.to_string())
+}
+
 pub fn sound_snapshot() -> crate::platform::SoundSnapshot {
     crate::platform::SoundSnapshot::default()
 }

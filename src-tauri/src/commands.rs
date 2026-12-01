@@ -20,7 +20,7 @@ use crate::search::{SearchResult, SearchSection, SearchService};
 use crate::settings::{AppSettings, SettingsStore};
 use crate::settings_sync::{self, SettingsSnapshot};
 use crate::settings_window;
-use crate::status_area::{self, sound, DrawnRect, StatusAreaSnapshot, SystemPage};
+use crate::status_area::{self, network, sound, DrawnRect, StatusAreaSnapshot, SystemPage};
 use crate::timer::{self, TimerRequest, TimerService, TimerSnapshot};
 use crate::updates::{self, UpdateService, UpdateState};
 use crate::usage::UsageStore;
@@ -379,6 +379,28 @@ pub async fn status_area_watch_mixer(app: AppHandle, watched: bool) -> Result<Ve
 #[tauri::command]
 pub async fn status_area_set_app_volume(app: AppHandle, id: String, volume: f32) -> Result<(), String> {
     off_main_thread(move || sound::set_app_volume(&app, &id, volume)).await
+}
+
+/// The network panel opened (true) or closed: returns the networks in range while it is open.
+#[tauri::command]
+pub async fn status_area_watch_networks(app: AppHandle, watched: bool) -> Result<platform::WifiScan, String> {
+    off_main_thread(move || Ok(network::watch_networks(&app, watched))).await
+}
+
+/// Joins a Wi-Fi network Windows already knows.
+#[tauri::command]
+pub async fn status_area_connect_wifi(app: AppHandle, ssid: String) -> Result<(), String> {
+    off_main_thread(move || network::connect(&app, &ssid)).await
+}
+
+#[tauri::command]
+pub async fn status_area_disconnect_wifi(app: AppHandle) -> Result<(), String> {
+    off_main_thread(move || network::disconnect(&app)).await
+}
+
+#[tauri::command]
+pub async fn status_area_set_wifi(app: AppHandle, on: bool) -> Result<(), String> {
+    off_main_thread(move || network::set_wifi(&app, on)).await
 }
 
 #[tauri::command]

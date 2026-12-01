@@ -30,6 +30,7 @@ import type {
   TimerRequest,
   TimerSnapshot,
   UpdateState,
+  WifiScan,
 } from "./types";
 
 export const BACKEND_EVENTS = {
@@ -73,6 +74,10 @@ export const BACKEND_EVENTS = {
   statusSound: "status-area:sound",
   /** The mixer's apps changed (AppAudio[]), only while the sound panel watches it. */
   statusApps: "status-area:apps",
+  /** The connection changed (NetworkSnapshot). */
+  statusNetwork: "status-area:network",
+  /** The networks in range changed (WifiScan), only while the network panel lists them. */
+  statusNetworks: "status-area:networks",
 } as const;
 
 export type Unlisten = () => void;
@@ -158,6 +163,12 @@ export interface Backend {
   statusAreaWatchMixer(watched: boolean): Promise<AppAudio[]>;
   statusAreaSetAppVolume(id: string, volume: number): Promise<void>;
   statusAreaSetAppMute(id: string, muted: boolean): Promise<void>;
+  /** The network panel opened (true, a fresh scan starts) or closed; resolves to the networks in range. */
+  statusAreaWatchNetworks(watched: boolean): Promise<WifiScan>;
+  /** Joins a network Windows already knows. */
+  statusAreaConnectWifi(ssid: string): Promise<void>;
+  statusAreaDisconnectWifi(): Promise<void>;
+  statusAreaSetWifi(on: boolean): Promise<void>;
   /** Files are dragged onto the idle notch: open it to receive them. */
   recentsList(): Promise<RecentView[]>;
   displaysList(): Promise<DisplayView[]>;
@@ -245,6 +256,10 @@ const tauriBackend: Backend = {
   statusAreaWatchMixer: (watched) => invoke("status_area_watch_mixer", { watched }),
   statusAreaSetAppVolume: (id, volume) => invoke("status_area_set_app_volume", { id, volume }),
   statusAreaSetAppMute: (id, muted) => invoke("status_area_set_app_mute", { id, muted }),
+  statusAreaWatchNetworks: (watched) => invoke("status_area_watch_networks", { watched }),
+  statusAreaConnectWifi: (ssid) => invoke("status_area_connect_wifi", { ssid }),
+  statusAreaDisconnectWifi: () => invoke("status_area_disconnect_wifi"),
+  statusAreaSetWifi: (on) => invoke("status_area_set_wifi", { on }),
   recentsList: () => invoke("recents_list"),
   displaysList: () => invoke("displays_list"),
   displaysRefresh: () => invoke("displays_refresh"),

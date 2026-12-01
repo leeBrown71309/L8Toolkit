@@ -10,6 +10,7 @@
 //! read once a second (one cheap system call) and sent only when it changes.
 
 mod geometry;
+pub mod network;
 pub mod sound;
 
 use std::sync::Mutex;
@@ -60,6 +61,7 @@ const FOLD_SETTLE_DELAY: Duration = Duration::from_millis(420);
 pub struct StatusAreaSnapshot {
     pub power: Option<PowerStatus>,
     pub sound: sound::SoundView,
+    pub network: network::NetworkView,
 }
 
 /// A Windows Settings page the panels link to.
@@ -71,6 +73,10 @@ pub enum SystemPage {
     Sound,
     DateTime,
     Notifications,
+    /// Windows' own Wi-Fi picker, which asks for passwords.
+    WifiNetworks,
+    /// The location switch that lets apps read Wi-Fi names.
+    Location,
 }
 
 impl SystemPage {
@@ -81,6 +87,8 @@ impl SystemPage {
             SystemPage::Sound => "ms-settings:sound",
             SystemPage::DateTime => "ms-settings:dateandtime",
             SystemPage::Notifications => "ms-settings:notifications",
+            SystemPage::WifiNetworks => "ms-availablenetworks:",
+            SystemPage::Location => "ms-settings:privacy-location",
         }
     }
 }
@@ -135,6 +143,7 @@ pub fn initialize(app: &AppHandle) {
     controller.state().power = platform::power_status();
     app.manage(controller);
     sound::start(app);
+    network::start(app);
     start_watcher(app.clone());
     sync(app);
 }
@@ -265,7 +274,7 @@ pub fn page_ready(app: &AppHandle) {
 
 pub fn snapshot(app: &AppHandle) -> StatusAreaSnapshot {
     let power = app.state::<StatusAreaController>().state().power;
-    StatusAreaSnapshot { power, sound: sound::view(app) }
+    StatusAreaSnapshot { power, sound: sound::view(app), network: network::view(app) }
 }
 
 /// What the page draws now, whether its panel is open, and whether the pill

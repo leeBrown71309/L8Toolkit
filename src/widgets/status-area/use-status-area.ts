@@ -1,19 +1,21 @@
 import { createContext, useContext, useEffect, useState } from "react";
 
 import { backend, BACKEND_EVENTS } from "../../shared/backend";
-import type { AppAudio, PowerStatus, SoundSnapshot } from "../../shared/types";
+import type { AppAudio, NetworkSnapshot, PowerStatus, SoundSnapshot, WifiScan } from "../../shared/types";
 import { useBackendEvent } from "../../shared/use-backend-event";
 
 export interface StatusSources {
   power: PowerStatus | null;
   /** null until the first read. */
   sound: SoundSnapshot | null;
+  network: NetworkSnapshot | null;
 }
 
 /** The system's state, read once and then kept current by Rust's events. */
 export function useStatusSources(): StatusSources {
   const [power, setPower] = useState<PowerStatus | null>(null);
   const [sound, setSound] = useState<SoundSnapshot | null>(null);
+  const [network, setNetwork] = useState<NetworkSnapshot | null>(null);
 
   useEffect(() => {
     let alive = true;
@@ -23,6 +25,7 @@ export function useStatusSources(): StatusSources {
         if (!alive) return;
         setPower(snapshot.power);
         setSound(snapshot.sound);
+        setNetwork(snapshot.network);
       })
       .catch((error: unknown) => console.error("Cannot read the status area", error));
     return () => {
@@ -32,7 +35,36 @@ export function useStatusSources(): StatusSources {
 
   useBackendEvent<PowerStatus | null>(BACKEND_EVENTS.statusPower, setPower);
   useBackendEvent<SoundSnapshot>(BACKEND_EVENTS.statusSound, setSound);
-  return { power, sound };
+  useBackendEvent<NetworkSnapshot>(BACKEND_EVENTS.statusNetwork, setNetwork);
+  return { power, sound, network };
+}
+
+/**
+ * The Wi-Fi networks in range, followed only while `watched` (the network
+ * panel is open): opening asks the adapter for a fresh scan.
+ */
+export function useWifiScan(watched: boolean): WifiScan | null {
+  const [scan, setScan] = useState<WifiScan | null>(null);
+
+  useEffect(() => {
+    if (!watched) return;
+    let alive = true;
+    backend
+      .statusAreaWatchNetworks(true)
+      .then((current) => {
+        if (alive) setScan(current);
+      })
+      .catch((error: unknown) => console.error("Cannot list the Wi-Fi networks", error));
+    return () => {
+      alive = false;
+      runAction(backend.statusAreaWatchNetworks(false), "stop following the Wi-Fi networks");
+    };
+  }, [watched]);
+
+  useBackendEvent<WifiScan>(BACKEND_EVENTS.statusNetworks, (next) => {
+    if (watched) setScan(next);
+  });
+  return scan;
 }
 
 /** True inside the panel while it is open (it stays mounted to fade out). */
