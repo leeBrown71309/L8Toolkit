@@ -196,7 +196,22 @@ export interface SoundView extends SoundSnapshot {
 /** How the PC reaches the network. */
 export type NetworkKind = "offline" | "wired" | "wifi";
 
+/** A Wi-Fi adapter (a PC may have its own card and a USB key). */
+export interface WifiAdapter {
+  id: string;
+  /** Windows' name for its connection ("Wi-Fi", "Wi-Fi 2"). */
+  name: string;
+  /** The hardware ("Intel(R) Wi-Fi 6 AX201"). */
+  description: string;
+  radioOn: boolean;
+  connected: boolean;
+  ssid: string | null;
+  signal: number | null;
+}
+
 export interface NetworkSnapshot {
+  /** Every Wi-Fi adapter; the fields below sum them up (the connected one first). */
+  adapters: WifiAdapter[];
   kind: NetworkKind;
   /** Windows reaches the internet (not just a local network). */
   internet: boolean;

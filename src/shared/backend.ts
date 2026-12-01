@@ -169,11 +169,11 @@ export interface Backend {
   /** A click on a background app's icon, at a point of the status area (CSS px). */
   statusAreaTrayClick(id: string, click: TrayClick, x: number, y: number): Promise<void>;
   /** The network panel opened (true, a fresh scan starts) or closed; resolves to the networks in range. */
-  statusAreaWatchNetworks(watched: boolean): Promise<WifiScan>;
+  statusAreaWatchNetworks(watched: boolean, adapter: string | null): Promise<WifiScan>;
   /** Joins a network Windows already knows. */
-  statusAreaConnectWifi(ssid: string): Promise<void>;
-  statusAreaDisconnectWifi(): Promise<void>;
-  statusAreaSetWifi(on: boolean): Promise<void>;
+  statusAreaConnectWifi(adapter: string | null, ssid: string): Promise<void>;
+  statusAreaDisconnectWifi(adapter: string | null): Promise<void>;
+  statusAreaSetWifi(adapter: string | null, on: boolean): Promise<void>;
   /** Files are dragged onto the idle notch: open it to receive them. */
   recentsList(): Promise<RecentView[]>;
   displaysList(): Promise<DisplayView[]>;
@@ -262,10 +262,10 @@ const tauriBackend: Backend = {
   statusAreaSetAppVolume: (id, volume) => invoke("status_area_set_app_volume", { id, volume }),
   statusAreaSetAppMute: (id, muted) => invoke("status_area_set_app_mute", { id, muted }),
   statusAreaTrayClick: (id, click, x, y) => invoke("status_area_tray_click", { id, click, x, y }),
-  statusAreaWatchNetworks: (watched) => invoke("status_area_watch_networks", { watched }),
-  statusAreaConnectWifi: (ssid) => invoke("status_area_connect_wifi", { ssid }),
-  statusAreaDisconnectWifi: () => invoke("status_area_disconnect_wifi"),
-  statusAreaSetWifi: (on) => invoke("status_area_set_wifi", { on }),
+  statusAreaWatchNetworks: (watched, adapter) => invoke("status_area_watch_networks", { watched, adapter }),
+  statusAreaConnectWifi: (adapter, ssid) => invoke("status_area_connect_wifi", { adapter, ssid }),
+  statusAreaDisconnectWifi: (adapter) => invoke("status_area_disconnect_wifi", { adapter }),
+  statusAreaSetWifi: (adapter, on) => invoke("status_area_set_wifi", { adapter, on }),
   recentsList: () => invoke("recents_list"),
   displaysList: () => invoke("displays_list"),
   displaysRefresh: () => invoke("displays_refresh"),

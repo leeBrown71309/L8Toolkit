@@ -267,10 +267,28 @@ pub enum NetworkKind {
     Wifi,
 }
 
+/// A Wi-Fi adapter (a PC may have its own card and a USB key).
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct WifiAdapter {
+    /// Stable while the adapter is plugged in.
+    pub id: String,
+    /// Windows' name for its connection ("Wi-Fi", "Wi-Fi 2").
+    pub name: String,
+    /// The hardware ("Intel(R) Wi-Fi 6 AX201").
+    pub description: String,
+    pub radio_on: bool,
+    pub connected: bool,
+    pub ssid: Option<String>,
+    pub signal: Option<u8>,
+}
+
 /// The connection as the status area shows it.
 #[derive(Debug, Clone, Default, PartialEq, Eq, serde::Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct NetworkSnapshot {
+    /// Every Wi-Fi adapter; the fields below sum them up (the connected one first).
+    pub adapters: Vec<WifiAdapter>,
     pub kind: NetworkKind,
     /// Windows reaches the internet (not just a local network).
     pub internet: bool,

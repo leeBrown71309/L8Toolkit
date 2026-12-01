@@ -13,10 +13,12 @@ import {
   type Icon,
 } from "@phosphor-icons/react";
 
+import { useState } from "react";
+
 import { useI18n, type Translate } from "../../../i18n/i18n-context";
 import { backend } from "../../../shared/backend";
-import type { NetworkSnapshot, WifiNetwork } from "../../../shared/types";
-import { PanelLink, StatusSwitch } from "../status-controls";
+import type { NetworkSnapshot, WifiAdapter, WifiNetwork } from "../../../shared/types";
+import { PanelLink, SegmentedChoice, StatusSwitch } from "../status-controls";
 import { runAction, usePanelOpen, useWifiScan } from "../use-status-area";
 
 /** Windows' own thresholds for its signal bars, roughly. */
@@ -86,13 +88,13 @@ export function NetworkSummary({ network }: { network: NetworkSnapshot }) {
   );
 }
 
-function NetworkRow({ entry }: { entry: WifiNetwork }) {
+function NetworkRow({ entry, adapter }: { entry: WifiNetwork; adapter: string | null }) {
   const { t } = useI18n();
   const Glyph = wifiIcon(entry.signal);
   const join = () => {
     if (entry.connected) return;
     // Windows has its password: join here. Otherwise its own picker asks for it.
-    if (entry.known) runAction(backend.statusAreaConnectWifi(entry.ssid), "join the network");
+    if (entry.known) runAction(backend.statusAreaConnectWifi(adapter, entry.ssid), "join the network");
     else runAction(backend.statusAreaOpenSystemPage("wifiNetworks"), "open Windows' Wi-Fi list");
   };
   return (
@@ -106,42 +108,75 @@ function NetworkRow({ entry }: { entry: WifiNetwork }) {
   );
 }
 
+/**
+ * The connection as one adapter sees it: its own Wi-Fi network, or (when it
+ * is not connected) the PC's connection, so a cable still shows.
+ */
+function adapterView(network: NetworkSnapshot, adapter: WifiAdapter | null): NetworkSnapshot {
+  if (!adapter) return network;
+  if (adapter.connected) {
+    return { ...network, kind: "wifi", ssid: adapter.ssid, signal: adapter.signal, wifiOn: adapter.radioOn };
+  }
+  const wired = network.kind === "wired";
+  return { ...network, kind: wired ? "wired" : "offline", ssid: null, signal: null, wifiOn: adapter.radioOn };
+}
+
 export function NetworkPanel({ network }: { network: NetworkSnapshot }) {
   const { t } = useI18n();
   const open = usePanelOpen();
-  const listing = open && network.wifiAdapter && network.wifiOn;
-  const scan = useWifiScan(listing);
-  const Glyph = networkIcon(network);
+  // Several adapters (a card and a USB key): the panel shows one at a time.
+  const [chosen, setChosen] = useState<string | null>(null);
+  const adapter =
+    network.adapters.find((candidate) => candidate.id === chosen) ??
+    network.adapters.find((candidate) => candidate.connected) ??
+    network.adapters[0] ??
+    null;
+  const shown = adapterView(network, adapter);
+  const listing = open && adapter !== null && adapter.radioOn;
+  const scan = useWifiScan(listing, adapter?.id ?? null);
+  const Glyph = networkIcon(shown);
   const blocked = network.locationBlocked || Boolean(scan?.locationBlocked);
   // The connected network is shown above: the list holds the others.
   const others = scan?.networks.filter((entry) => !entry.connected) ?? [];
 
   return (
     <div className="status-panel__body">
-      {network.wifiAdapter && (
+      {network.adapters.length > 1 && adapter && (
+        <div className="adapter-choice">
+          <SegmentedChoice
+            label={t("status.network.adapter")}
+            options={network.adapters.map((candidate) => ({ value: candidate.id, label: candidate.name }))}
+            value={adapter.id}
+            onChange={setChosen}
+          />
+          <span className="adapter-choice__hardware">{adapter.description}</span>
+        </div>
+      )}
+
+      {adapter && (
         <div className="status-switch-row">
-          <span className="status-switch-row__label">{t("status.network.wifi")}</span>
+          <span className="status-switch-row__label">{network.adapters.length > 1 ? adapter.name : t("status.network.wifi")}</span>
           <StatusSwitch
-            label={t("status.network.wifi")}
-            checked={network.wifiOn}
-            onChange={(on) => runAction(backend.statusAreaSetWifi(on), on ? "turn Wi-Fi on" : "turn Wi-Fi off")}
+            label={adapter.name}
+            checked={adapter.radioOn}
+            onChange={(on) => runAction(backend.statusAreaSetWifi(adapter.id, on), on ? "turn Wi-Fi on" : "turn Wi-Fi off")}
           />
         </div>
       )}
 
-      <div className="connection-card" data-kind={network.kind} data-internet={network.internet}>
+      <div className="connection-card" data-kind={shown.kind} data-internet={shown.internet}>
         <span className="connection-card__icon">
           <Glyph size={20} weight="bold" />
         </span>
         <span className="connection-card__text">
-          <span className="connection-card__name">{connectionName(t, network)}</span>
-          <span className="connection-card__state">{connectionState(t, network)}</span>
+          <span className="connection-card__name">{connectionName(t, shown)}</span>
+          <span className="connection-card__state">{connectionState(t, shown)}</span>
         </span>
-        {network.kind === "wifi" && (
+        {shown.kind === "wifi" && (
           <button
             type="button"
             className="status-pill-button"
-            onClick={() => runAction(backend.statusAreaDisconnectWifi(), "leave the network")}
+            onClick={() => runAction(backend.statusAreaDisconnectWifi(adapter?.id ?? null), "leave the network")}
           >
             {t("status.network.disconnect")}
           </button>
@@ -171,7 +206,7 @@ export function NetworkPanel({ network }: { network: NetworkSnapshot }) {
           ) : (
             <div className="wifi-list">
               {others.map((entry) => (
-                <NetworkRow key={entry.ssid} entry={entry} />
+                <NetworkRow key={entry.ssid} entry={entry} adapter={adapter?.id ?? null} />
               ))}
             </div>
           )}

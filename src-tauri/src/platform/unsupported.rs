@@ -369,19 +369,19 @@ pub fn network_snapshot() -> crate::platform::NetworkSnapshot {
     crate::platform::NetworkSnapshot::default()
 }
 
-pub fn wifi_networks(_scan: bool) -> crate::platform::WifiScan {
+pub fn wifi_networks(_adapter: Option<&str>, _scan: bool) -> crate::platform::WifiScan {
     crate::platform::WifiScan::default()
 }
 
-pub fn connect_wifi(_ssid: &str) -> Result<(), String> {
+pub fn connect_wifi(_adapter: Option<&str>, _ssid: &str) -> Result<(), String> {
     Err(UNSUPPORTED.to_string())
 }
 
-pub fn disconnect_wifi() -> Result<(), String> {
+pub fn disconnect_wifi(_adapter: Option<&str>) -> Result<(), String> {
     Err(UNSUPPORTED.to_string())
 }
 
-pub fn set_wifi_radio(_on: bool) -> Result<(), String> {
+pub fn set_wifi_radio(_adapter: Option<&str>, _on: bool) -> Result<(), String> {
     Err(UNSUPPORTED.to_string())
 }
 

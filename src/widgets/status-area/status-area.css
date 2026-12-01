@@ -1105,6 +1105,20 @@
 
 /* ---------- Network ---------- */
 
+.adapter-choice {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.adapter-choice__hardware {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-size: 11px;
+  color: var(--text-3);
+}
+
 .status-switch-row {
   display: flex;
   align-items: center;

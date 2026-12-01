@@ -383,8 +383,12 @@ pub async fn status_area_set_app_volume(app: AppHandle, id: String, volume: f32)
 
 /// The network panel opened (true) or closed: returns the networks in range while it is open.
 #[tauri::command]
-pub async fn status_area_watch_networks(app: AppHandle, watched: bool) -> Result<platform::WifiScan, String> {
-    off_main_thread(move || Ok(network::watch_networks(&app, watched))).await
+pub async fn status_area_watch_networks(
+    app: AppHandle,
+    watched: bool,
+    adapter: Option<String>,
+) -> Result<platform::WifiScan, String> {
+    off_main_thread(move || Ok(network::watch_networks(&app, watched, adapter))).await
 }
 
 /// A click on a background app's icon, at a point of the status area (CSS px),
@@ -396,18 +400,18 @@ pub fn status_area_tray_click(app: AppHandle, id: String, click: platform::TrayC
 
 /// Joins a Wi-Fi network Windows already knows.
 #[tauri::command]
-pub async fn status_area_connect_wifi(app: AppHandle, ssid: String) -> Result<(), String> {
-    off_main_thread(move || network::connect(&app, &ssid)).await
+pub async fn status_area_connect_wifi(app: AppHandle, adapter: Option<String>, ssid: String) -> Result<(), String> {
+    off_main_thread(move || network::connect(&app, adapter.as_deref(), &ssid)).await
 }
 
 #[tauri::command]
-pub async fn status_area_disconnect_wifi(app: AppHandle) -> Result<(), String> {
-    off_main_thread(move || network::disconnect(&app)).await
+pub async fn status_area_disconnect_wifi(app: AppHandle, adapter: Option<String>) -> Result<(), String> {
+    off_main_thread(move || network::disconnect(&app, adapter.as_deref())).await
 }
 
 #[tauri::command]
-pub async fn status_area_set_wifi(app: AppHandle, on: bool) -> Result<(), String> {
-    off_main_thread(move || network::set_wifi(&app, on)).await
+pub async fn status_area_set_wifi(app: AppHandle, adapter: Option<String>, on: bool) -> Result<(), String> {
+    off_main_thread(move || network::set_wifi(&app, adapter.as_deref(), on)).await
 }
 
 #[tauri::command]

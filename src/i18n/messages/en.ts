@@ -656,6 +656,7 @@ export const en = {
   "status.tray.hint": "Click an app to open it, right-click for its menu.",
   "status.network.title": "Network",
   "status.network.wifi": "Wi-Fi",
+  "status.network.adapter": "Wi-Fi adapter",
   "status.network.wired": "Ethernet",
   "status.network.wifiOff": "Wi-Fi off",
   "status.network.offline": "Offline",

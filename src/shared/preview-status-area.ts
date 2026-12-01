@@ -73,6 +73,7 @@ export function createPreviewStatusArea(emit: Emit) {
   let apps: AppAudio[] = structuredClone(PREVIEW_APPS);
   let networks: WifiNetwork[] = structuredClone(PREVIEW_NETWORKS);
   let network: NetworkSnapshot = {
+    adapters: [],
     kind: "wifi",
     internet: true,
     wifiAdapter: true,
@@ -82,7 +83,25 @@ export function createPreviewStatusArea(emit: Emit) {
     locationBlocked: false,
   };
 
+  // Two adapters, as with a laptop's own card and a USB key; the first one connects.
+  const withAdapters = (state: NetworkSnapshot): NetworkSnapshot => ({
+    ...state,
+    adapters: [
+      {
+        id: "card",
+        name: "Wi-Fi",
+        description: "Wireless network card",
+        radioOn: state.wifiOn,
+        connected: state.kind === "wifi",
+        ssid: state.ssid,
+        signal: state.signal,
+      },
+      { id: "usb", name: "Wi-Fi 2", description: "USB wireless adapter", radioOn: true, connected: false, ssid: null, signal: null },
+    ],
+  });
+  network = withAdapters(network);
   const publishNetwork = () => {
+    network = withAdapters(network);
     emit("status-area:network", network);
     emit("status-area:networks", { networks: network.wifiOn ? networks : [], locationBlocked: false });
   };

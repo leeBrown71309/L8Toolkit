@@ -14,6 +14,8 @@ use std::time::Duration;
 
 use windows::core::{GUID, PCWSTR};
 use windows::Win32::Foundation::{ERROR_ACCESS_DENIED, ERROR_SUCCESS, HANDLE};
+use windows::Win32::NetworkManagement::IpHelper::{ConvertInterfaceGuidToLuid, ConvertInterfaceLuidToAlias};
+use windows::Win32::NetworkManagement::Ndis::NET_LUID_LH;
 use windows::Win32::NetworkManagement::WiFi::{
     dot11_BSS_type_any, dot11_radio_state_off, dot11_radio_state_on, wlan_connection_mode_profile,
     wlan_interface_state_connected, wlan_intf_opcode_current_connection, wlan_intf_opcode_radio_state,
@@ -31,7 +33,7 @@ use windows::Win32::Networking::NetworkListManager::{
 use windows::Win32::System::Com::{CoCreateInstance, CoInitializeEx, CoUninitialize, CLSCTX_ALL, COINIT_MULTITHREADED};
 
 use super::com::enter_com;
-use crate::platform::{NetworkChangeHandler, NetworkKind, NetworkSnapshot, WifiNetwork, WifiScan};
+use crate::platform::{NetworkChangeHandler, NetworkKind, NetworkSnapshot, WifiAdapter, WifiNetwork, WifiScan};
 
 /// The WLAN API version of Windows Vista and later.
 const WLAN_CLIENT_VERSION: u32 = 2;
@@ -139,31 +141,79 @@ fn read_snapshot() -> NetworkSnapshot {
     let mut snapshot = NetworkSnapshot { internet, ..NetworkSnapshot::default() };
 
     if let Some(client) = WlanClient::open() {
-        let interfaces = client.interfaces();
-        snapshot.wifi_adapter = !interfaces.is_empty();
-        snapshot.wifi_on = interfaces.iter().any(|interface| radio_on(&client, &interface.InterfaceGuid));
-        if let Some(connected) = interfaces.iter().find(|interface| interface.isState == wlan_interface_state_connected) {
-            snapshot.kind = NetworkKind::Wifi;
-            match client.query::<WLAN_CONNECTION_ATTRIBUTES, _>(
-                &connected.InterfaceGuid,
-                wlan_intf_opcode_current_connection,
-                |attributes| {
-                    let association = &attributes.wlanAssociationAttributes;
-                    (ssid_text(&association.dot11Ssid), association.wlanSignalQuality.min(100) as u8)
-                },
-            ) {
-                Ok((ssid, signal)) => {
-                    snapshot.ssid = Some(ssid).filter(|ssid| !ssid.is_empty());
-                    snapshot.signal = Some(signal);
-                }
-                Err(status) => snapshot.location_blocked = status == ERROR_ACCESS_DENIED.0,
-            }
+        for interface in client.interfaces() {
+            let (adapter, blocked) = read_adapter(&client, &interface);
+            snapshot.location_blocked |= blocked;
+            snapshot.adapters.push(adapter);
         }
     }
-    if snapshot.kind == NetworkKind::Offline && any_network {
+    snapshot.wifi_adapter = !snapshot.adapters.is_empty();
+    snapshot.wifi_on = snapshot.adapters.iter().any(|adapter| adapter.radio_on);
+    if let Some(connected) = snapshot.adapters.iter().find(|adapter| adapter.connected) {
+        snapshot.kind = NetworkKind::Wifi;
+        snapshot.ssid = connected.ssid.clone();
+        snapshot.signal = connected.signal;
+    } else if any_network {
         snapshot.kind = NetworkKind::Wired;
     }
     snapshot
+}
+
+/// An adapter's id: its interface GUID as 32 hex digits.
+fn adapter_id(guid: &GUID) -> String {
+    format!("{:032x}", guid.to_u128())
+}
+
+/// Windows' name for an adapter's connection ("Wi-Fi 2"), as in its settings.
+fn connection_alias(guid: &GUID) -> Option<String> {
+    let mut luid = NET_LUID_LH::default();
+    let mut alias = [0u16; 257];
+    // SAFETY: writes the LUID and the alias into locals sized for them.
+    unsafe {
+        if ConvertInterfaceGuidToLuid(guid, &mut luid) != ERROR_SUCCESS {
+            return None;
+        }
+        if ConvertInterfaceLuidToAlias(&luid, &mut alias) != ERROR_SUCCESS {
+            return None;
+        }
+    }
+    let length = alias.iter().position(|&unit| unit == 0).unwrap_or(alias.len());
+    Some(String::from_utf16_lossy(&alias[..length])).filter(|alias| !alias.is_empty())
+}
+
+/// One adapter's state; true as second value when Windows hid the network's name.
+fn read_adapter(client: &WlanClient, interface: &WLAN_INTERFACE_INFO) -> (WifiAdapter, bool) {
+    let guid = interface.InterfaceGuid;
+    let length = interface
+        .strInterfaceDescription
+        .iter()
+        .position(|&unit| unit == 0)
+        .unwrap_or(interface.strInterfaceDescription.len());
+    let description = String::from_utf16_lossy(&interface.strInterfaceDescription[..length]);
+    let connected = interface.isState == wlan_interface_state_connected;
+    let mut adapter = WifiAdapter {
+        id: adapter_id(&guid),
+        name: connection_alias(&guid).unwrap_or_else(|| description.clone()),
+        description,
+        radio_on: radio_on(client, &guid),
+        connected,
+        ssid: None,
+        signal: None,
+    };
+    let mut blocked = false;
+    if connected {
+        match client.query::<WLAN_CONNECTION_ATTRIBUTES, _>(&guid, wlan_intf_opcode_current_connection, |attributes| {
+            let association = &attributes.wlanAssociationAttributes;
+            (ssid_text(&association.dot11Ssid), association.wlanSignalQuality.min(100) as u8)
+        }) {
+            Ok((ssid, signal)) => {
+                adapter.ssid = Some(ssid).filter(|ssid| !ssid.is_empty());
+                adapter.signal = Some(signal);
+            }
+            Err(status) => blocked = status == ERROR_ACCESS_DENIED.0,
+        }
+    }
+    (adapter, blocked)
 }
 
 /// How the PC is connected, read now.
@@ -172,8 +222,14 @@ pub fn network_snapshot() -> NetworkSnapshot {
     read_snapshot()
 }
 
-fn first_interface(client: &WlanClient) -> Result<GUID, String> {
-    client.interfaces().first().map(|interface| interface.InterfaceGuid).ok_or_else(|| "No Wi-Fi adapter".to_string())
+/// The adapter asked for (by id), or the first one when none is named.
+fn interface_for(client: &WlanClient, adapter: Option<&str>) -> Result<GUID, String> {
+    let interfaces = client.interfaces();
+    let found = match adapter {
+        Some(id) => interfaces.iter().find(|interface| adapter_id(&interface.InterfaceGuid) == id),
+        None => interfaces.first(),
+    };
+    found.map(|interface| interface.InterfaceGuid).ok_or_else(|| "No such Wi-Fi adapter".to_string())
 }
 
 fn check(status: u32, action: &str) -> Result<(), String> {
@@ -189,11 +245,11 @@ fn check(status: u32, action: &str) -> Result<(), String> {
 /// The networks in range, strongest first, one entry per name. `scan` asks
 /// the adapter for a fresh look (its results arrive a few seconds later,
 /// with a notification).
-pub fn wifi_networks(scan: bool) -> WifiScan {
+pub fn wifi_networks(adapter: Option<&str>, scan: bool) -> WifiScan {
     let Some(client) = WlanClient::open() else {
         return WifiScan::default();
     };
-    let Ok(interface) = first_interface(&client) else {
+    let Ok(interface) = interface_for(&client, adapter) else {
         return WifiScan::default();
     };
     if scan {
@@ -275,9 +331,9 @@ fn profile_name(client: &WlanClient, interface: &GUID, ssid: &str) -> Option<Str
 
 /// Joins a network Windows knows (it has its password). Unknown networks
 /// go through Windows' own picker, which asks for the password.
-pub fn connect_wifi(ssid: &str) -> Result<(), String> {
+pub fn connect_wifi(adapter: Option<&str>, ssid: &str) -> Result<(), String> {
     let client = WlanClient::open().ok_or("No Wi-Fi service")?;
-    let interface = first_interface(&client)?;
+    let interface = interface_for(&client, adapter)?;
     let profile = profile_name(&client, &interface, ssid).ok_or_else(|| format!("No saved profile for {ssid}"))?;
     let profile: Vec<u16> = profile.encode_utf16().chain(std::iter::once(0)).collect();
     let parameters = WLAN_CONNECTION_PARAMETERS {
@@ -292,17 +348,17 @@ pub fn connect_wifi(ssid: &str) -> Result<(), String> {
     check(unsafe { WlanConnect(client.0, &interface, &parameters, None) }, "join the network")
 }
 
-pub fn disconnect_wifi() -> Result<(), String> {
+pub fn disconnect_wifi(adapter: Option<&str>) -> Result<(), String> {
     let client = WlanClient::open().ok_or("No Wi-Fi service")?;
-    let interface = first_interface(&client)?;
+    let interface = interface_for(&client, adapter)?;
     // SAFETY: plain request on a live interface.
     check(unsafe { WlanDisconnect(client.0, &interface, None) }, "leave the network")
 }
 
 /// Switches the Wi-Fi radio (the software switch, like Windows' quick settings).
-pub fn set_wifi_radio(on: bool) -> Result<(), String> {
+pub fn set_wifi_radio(adapter: Option<&str>, on: bool) -> Result<(), String> {
     let client = WlanClient::open().ok_or("No Wi-Fi service")?;
-    let interface = first_interface(&client)?;
+    let interface = interface_for(&client, adapter)?;
     let state = WLAN_PHY_RADIO_STATE {
         dwPhyIndex: 0,
         dot11SoftwareRadioState: if on { dot11_radio_state_on } else { dot11_radio_state_off },

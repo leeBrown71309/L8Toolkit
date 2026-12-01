@@ -47,23 +47,25 @@ export function useStatusSources(): StatusSources {
  * The Wi-Fi networks in range, followed only while `watched` (the network
  * panel is open): opening asks the adapter for a fresh scan.
  */
-export function useWifiScan(watched: boolean): WifiScan | null {
+export function useWifiScan(watched: boolean, adapter: string | null): WifiScan | null {
   const [scan, setScan] = useState<WifiScan | null>(null);
 
   useEffect(() => {
     if (!watched) return;
     let alive = true;
+    // Another adapter: its own networks, not the previous one's.
+    setScan(null);
     backend
-      .statusAreaWatchNetworks(true)
+      .statusAreaWatchNetworks(true, adapter)
       .then((current) => {
         if (alive) setScan(current);
       })
       .catch((error: unknown) => console.error("Cannot list the Wi-Fi networks", error));
     return () => {
       alive = false;
-      runAction(backend.statusAreaWatchNetworks(false), "stop following the Wi-Fi networks");
+      runAction(backend.statusAreaWatchNetworks(false, null), "stop following the Wi-Fi networks");
     };
-  }, [watched]);
+  }, [watched, adapter]);
 
   useBackendEvent<WifiScan>(BACKEND_EVENTS.statusNetworks, (next) => {
     if (watched) setScan(next);

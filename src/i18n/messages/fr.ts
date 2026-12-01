@@ -666,6 +666,7 @@ export const fr: Record<MessageKey, string> = {
   "status.tray.hint": "Cliquez sur une appli pour l'ouvrir, clic droit pour son menu.",
   "status.network.title": "Réseau",
   "status.network.wifi": "Wi-Fi",
+  "status.network.adapter": "Adaptateur Wi-Fi",
   "status.network.wired": "Ethernet",
   "status.network.wifiOff": "Wi-Fi désactivé",
   "status.network.offline": "Hors ligne",

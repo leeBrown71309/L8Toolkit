@@ -1,6 +1,6 @@
 //! The status area's network: the connection, kept current by Windows'
-//! Wi-Fi notifications and a light poll, plus the networks in range, listed
-//! only while the network panel shows them.
+//! Wi-Fi notifications and a light poll, plus the networks in range of the
+//! adapter the panel shows, listed only while the network panel is open.
 
 use std::sync::Mutex;
 
@@ -21,8 +21,8 @@ pub mod events {
 struct State {
     snapshot: NetworkSnapshot,
     scan: WifiScan,
-    /// The network panel is open: the networks in range are followed.
-    list_watched: bool,
+    /// The adapter whose networks the open panel lists; None: not listing.
+    listed_adapter: Option<Option<String>>,
 }
 
 #[derive(Default)]
@@ -78,15 +78,15 @@ fn refresh(app: &AppHandle) {
     if changed {
         log_failure("update the network state", app.emit_to(WINDOW_LABEL, events::NETWORK, next));
     }
-    refresh_networks(app, false);
+    refresh_networks(app);
 }
 
-fn refresh_networks(app: &AppHandle, scan: bool) {
+fn refresh_networks(app: &AppHandle) {
     let service = app.state::<NetworkService>();
-    if !service.state().list_watched {
+    let Some(adapter) = service.state().listed_adapter.clone() else {
         return;
-    }
-    let next = platform::wifi_networks(scan);
+    };
+    let next = platform::wifi_networks(adapter.as_deref(), false);
     let changed = {
         let mut state = service.state();
         let changed = state.scan != next;
@@ -98,33 +98,35 @@ fn refresh_networks(app: &AppHandle, scan: bool) {
     }
 }
 
-/// The network panel opened (true) or closed. Opening asks the adapter for
-/// a fresh scan; its results come back through the monitor.
-pub fn watch_networks(app: &AppHandle, watched: bool) -> WifiScan {
+/// The network panel lists an adapter's networks (`watched`), or stopped.
+/// Listing asks the adapter for a fresh scan; its results come back through the monitor.
+pub fn watch_networks(app: &AppHandle, watched: bool, adapter: Option<String>) -> WifiScan {
     let service = app.state::<NetworkService>();
-    service.state().list_watched = watched;
     if !watched {
+        service.state().listed_adapter = None;
         return WifiScan::default();
     }
-    let scan = platform::wifi_networks(true);
-    service.state().scan = scan.clone();
+    let scan = platform::wifi_networks(adapter.as_deref(), true);
+    let mut state = service.state();
+    state.listed_adapter = Some(adapter);
+    state.scan = scan.clone();
     scan
 }
 
-pub fn connect(app: &AppHandle, ssid: &str) -> Result<(), String> {
-    platform::connect_wifi(ssid)?;
+pub fn connect(app: &AppHandle, adapter: Option<&str>, ssid: &str) -> Result<(), String> {
+    platform::connect_wifi(adapter, ssid)?;
     refresh(app);
     Ok(())
 }
 
-pub fn disconnect(app: &AppHandle) -> Result<(), String> {
-    platform::disconnect_wifi()?;
+pub fn disconnect(app: &AppHandle, adapter: Option<&str>) -> Result<(), String> {
+    platform::disconnect_wifi(adapter)?;
     refresh(app);
     Ok(())
 }
 
-pub fn set_wifi(app: &AppHandle, on: bool) -> Result<(), String> {
-    platform::set_wifi_radio(on)?;
+pub fn set_wifi(app: &AppHandle, adapter: Option<&str>, on: bool) -> Result<(), String> {
+    platform::set_wifi_radio(adapter, on)?;
     refresh(app);
     Ok(())
 }
