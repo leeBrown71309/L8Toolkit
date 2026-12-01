@@ -2,6 +2,10 @@ use std::ffi::c_void;
 use std::mem::size_of;
 
 use windows::Win32::Foundation::{HWND, POINT, RECT};
+use windows::Win32::Graphics::Dwm::{
+    DwmSetWindowAttribute, DWMWA_BORDER_COLOR, DWMWA_WINDOW_CORNER_PREFERENCE, DWMWCP_DONOTROUND,
+    DWM_WINDOW_CORNER_PREFERENCE,
+};
 use windows::Win32::Graphics::Gdi::{GetMonitorInfoW, MonitorFromWindow, MONITORINFO, MONITOR_DEFAULTTONEAREST};
 use windows::Win32::System::Threading::{AttachThreadInput, GetCurrentThreadId};
 use windows::Win32::UI::WindowsAndMessaging::{
@@ -178,5 +182,36 @@ pub fn raise_window(handle: isize) {
     };
     if let Err(error) = raised {
         log::debug!("Cannot raise window {handle:#x}: {error}");
+    }
+}
+
+/// DWMWA_BORDER_COLOR value asking Windows 11 for no border at all.
+const DWM_COLOR_NONE: u32 = 0xFFFF_FFFE;
+
+/// Windows 11 frames every top-level window with a 1px border and rounded
+/// corners, even undecorated transparent ones: around a window that only
+/// draws a shape (the dock's previews), that frame reads as a pale card.
+/// Asks for neither. Older Windows ignore both attributes.
+pub fn remove_window_frame(handle: isize) {
+    if handle == 0 {
+        return;
+    }
+    let hwnd = HWND(handle as _);
+    let border = DWM_COLOR_NONE;
+    let corners = DWMWCP_DONOTROUND;
+    // SAFETY: each value lives on the stack for the call, with its exact size.
+    unsafe {
+        let _ = DwmSetWindowAttribute(
+            hwnd,
+            DWMWA_BORDER_COLOR,
+            (&border as *const u32).cast(),
+            size_of::<u32>() as u32,
+        );
+        let _ = DwmSetWindowAttribute(
+            hwnd,
+            DWMWA_WINDOW_CORNER_PREFERENCE,
+            (&corners as *const DWM_WINDOW_CORNER_PREFERENCE).cast(),
+            size_of_val(&corners) as u32,
+        );
     }
 }

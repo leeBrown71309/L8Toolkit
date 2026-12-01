@@ -103,12 +103,15 @@ export interface DockSettings {
   showSettingsButton: boolean;
   /** What the Start button opens: L8's Start panel or Windows' Start menu. */
   startMenu: StartMenuKind;
+  runningIndicator: RunningIndicator;
   /** The Start panel's phone card (Phone Link). */
   startShowPhone: boolean;
   /** The Start panel dims and lightly blurs the screen behind it. */
   startBackdrop: boolean;
   /** The mouse wheel over the dock turns the volume up and down. */
   wheelVolume: boolean;
+  /** The level in numbers inside the dock's volume bar. */
+  volumePercent: boolean;
   animation: DockAnimation;
 }
 
@@ -121,6 +124,8 @@ export interface StatusAreaSettings {
   items: StatusItem[];
   /** The charge in numbers beside the battery icon. */
   batteryPercent: boolean;
+  /** The level in numbers inside the volume gauge. */
+  volumePercent: boolean;
   /** The date beside the time. */
   clockDate: boolean;
   /** The status area's own theme, material and accent. */
@@ -363,6 +368,9 @@ export interface DesktopView {
 
 export type StartMenuKind = "l8" | "windows";
 
+/** How the dock marks the apps with open windows. */
+export type RunningIndicator = "dots" | "dashes" | "line";
+
 export interface BatteryStatus {
   percent: number;
   /** On mains power (charging or full). */
@@ -426,7 +434,13 @@ export type StartAction =
 
 export type PopoverContent =
   | { kind: "menu"; app: PopoverApp | null; categories: JumpCategory[]; entries: DockMenuEntry[] }
-  | { kind: "previews"; app: PopoverApp; windows: PreviewWindow[] }
+  | {
+      kind: "previews";
+      app: PopoverApp;
+      windows: PreviewWindow[];
+      /** CSS px of the dock's flat top edge: the previews stay within it. */
+      maxWidth: number | null;
+    }
   | { kind: "start" }
   | { kind: "desktops"; desktops: DesktopView[] }
   | {

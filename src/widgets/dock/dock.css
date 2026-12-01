@@ -34,6 +34,19 @@
   initial-value: 16px;
 }
 
+/* The small dock rising out of the middle of the dock (the volume bar). */
+@property --bump-w {
+  syntax: "<length>";
+  inherits: true;
+  initial-value: 128px;
+}
+
+@property --bump-h {
+  syntax: "<length>";
+  inherits: true;
+  initial-value: 0px;
+}
+
 .dock-stage {
   --bar-h: 58px;
   --item: 46px;
@@ -51,6 +64,13 @@
   --dock-h: var(--bar-h);
   --dock-r: 20px;
   --dock-shoulder: 16px;
+  /* The small dock: folded into the dock until the volume shows. */
+  --bump-full-w: 212px;
+  --bump-full-h: 34px;
+  --bump-w: calc(var(--bump-full-w) * 0.6);
+  --bump-h: 0px;
+  --bump-r: 14px;
+  --bump-shoulder: 11px;
 
   position: fixed;
   inset: 0;
@@ -61,7 +81,22 @@
     --dock-w calc(460ms * var(--speed)) var(--dock-ease-in),
     --dock-h calc(380ms * var(--speed)) var(--ease-drawer),
     --dock-r calc(380ms * var(--speed)) var(--ease-drawer),
-    --dock-shoulder calc(380ms * var(--speed)) var(--ease-drawer);
+    --dock-shoulder calc(380ms * var(--speed)) var(--ease-drawer),
+    --bump-h calc(200ms * var(--speed)) var(--ease-out),
+    --bump-w calc(240ms * var(--speed)) var(--ease-out);
+}
+
+/* The volume shows: the small dock pours up out of the dock's top edge. */
+.dock-stage[data-bump="true"] {
+  --bump-w: var(--bump-full-w);
+  --bump-h: var(--bump-full-h);
+  transition:
+    --dock-w calc(460ms * var(--speed)) var(--dock-ease-in),
+    --dock-h calc(380ms * var(--speed)) var(--ease-drawer),
+    --dock-r calc(380ms * var(--speed)) var(--ease-drawer),
+    --dock-shoulder calc(380ms * var(--speed)) var(--ease-drawer),
+    --bump-h calc(340ms * var(--speed)) var(--ease-drawer),
+    --bump-w calc(420ms * var(--speed)) var(--dock-ease-in);
 }
 
 html[data-theme="light"] .dock-stage {
@@ -74,11 +109,13 @@ html[data-theme="light"] .dock-stage {
   --dock-h: 0px;
   --dock-r: 0px;
   --dock-shoulder: 0px;
+  --bump-h: 0px;
   transition:
     --dock-w calc(260ms * var(--speed)) var(--ease-out),
     --dock-h calc(220ms * var(--speed)) var(--ease-out),
     --dock-r calc(200ms * var(--speed)) var(--ease-out),
-    --dock-shoulder calc(200ms * var(--speed)) var(--ease-out);
+    --dock-shoulder calc(200ms * var(--speed)) var(--ease-out),
+    --bump-h calc(160ms * var(--speed)) var(--ease-out);
 }
 
 /* ---------- The shape ---------- */
@@ -88,12 +125,30 @@ html[data-theme="light"] .dock-stage {
   inset: 0;
   pointer-events: none;
   filter: drop-shadow(0 -6px 16px var(--dock-shadow));
+  transition: filter 200ms var(--ease-out);
+}
+
+/* The small dock (the volume) casts no halo: the dock's shadow would rise
+   with it and darken the screen above it. The dock lets it go meanwhile. */
+.dock-stage[data-bump="true"] .dock-shape,
+.dock-stage[data-attached="true"] .dock-shape {
+  filter: drop-shadow(0 -6px 16px transparent);
+}
+
+/* Previews stand on the dock: its rim light would draw a line across the
+   join, so the two read as one piece without it. */
+.dock-stage[data-attached="true"] .dock-rim {
+  opacity: 0;
+  transition: opacity 120ms ease-out;
 }
 
 /*
- * Bottom-left shoulder, up the left side, rounded top corners, down the
- * right side, bottom-right shoulder. Corner and shoulder radii never exceed
- * what the current height allows, so the outline stays clean mid-morph.
+ * Bottom-left shoulder, up the left side, rounded top corners, along the
+ * top with the small dock rising from its middle (its own concave
+ * shoulders and rounded corners; flat while folded), down the right side,
+ * bottom-right shoulder. Radii never exceed what the current heights
+ * allow, so the outline stays clean mid-morph. One outline: the small dock
+ * is the dock's own material, shadow and rim.
  */
 .dock-clip {
   --cw: var(--dock-w);
@@ -102,16 +157,31 @@ html[data-theme="light"] .dock-stage {
   --cs: min(var(--dock-shoulder), var(--dock-h));
   --left: calc(50% - var(--cw) / 2);
   --right: calc(50% + var(--cw) / 2);
+  --top: calc(100% - var(--ch));
+  --bw: var(--bump-w);
+  --bh: var(--bump-h);
+  --br: min(var(--bump-r), var(--bh) / 2);
+  --bs: min(var(--bump-shoulder), var(--bh));
+  --bump-left: calc(50% - var(--bw) / 2);
+  --bump-right: calc(50% + var(--bw) / 2);
 
   position: absolute;
   inset: 0;
   clip-path: shape(
     from calc(var(--left) - var(--cs)) 100%,
     arc to var(--left) calc(100% - var(--cs)) of var(--cs) ccw,
-    line to var(--left) calc(100% - var(--ch) + var(--cr)),
-    arc to calc(var(--left) + var(--cr)) calc(100% - var(--ch)) of var(--cr) cw,
-    line to calc(var(--right) - var(--cr)) calc(100% - var(--ch)),
-    arc to var(--right) calc(100% - var(--ch) + var(--cr)) of var(--cr) cw,
+    line to var(--left) calc(var(--top) + var(--cr)),
+    arc to calc(var(--left) + var(--cr)) var(--top) of var(--cr) cw,
+    line to calc(var(--bump-left) - var(--bs)) var(--top),
+    arc to var(--bump-left) calc(var(--top) - var(--bs)) of var(--bs) ccw,
+    line to var(--bump-left) calc(var(--top) - var(--bh) + var(--br)),
+    arc to calc(var(--bump-left) + var(--br)) calc(var(--top) - var(--bh)) of var(--br) cw,
+    line to calc(var(--bump-right) - var(--br)) calc(var(--top) - var(--bh)),
+    arc to var(--bump-right) calc(var(--top) - var(--bh) + var(--br)) of var(--br) cw,
+    line to var(--bump-right) calc(var(--top) - var(--bs)),
+    arc to calc(var(--bump-right) + var(--bs)) var(--top) of var(--bs) ccw,
+    line to calc(var(--right) - var(--cr)) var(--top),
+    arc to var(--right) calc(var(--top) + var(--cr)) of var(--cr) cw,
     line to var(--right) calc(100% - var(--cs)),
     arc to calc(var(--right) + var(--cs)) 100% of var(--cs) ccw,
     close
@@ -131,6 +201,9 @@ html[data-theme="light"] .dock-stage {
   --cw: calc(var(--dock-w) + 2px);
   --ch: calc(var(--dock-h) + 1px);
   --cr: min(calc(var(--dock-r) + 1px), var(--dock-h) / 2 + 1px);
+  /* Folded, the small dock must not leave a 1px bump in the rim. */
+  --bw: calc(var(--bump-w) + 2px);
+  --bh: calc(var(--bump-h) + min(var(--bump-h), 1px));
 
   background: linear-gradient(to bottom, var(--notch-rim) 0, transparent 70%);
   transition: opacity 300ms var(--ease-out) 60ms;
@@ -412,6 +485,23 @@ html[data-theme="light"] .dock-stage {
   background: var(--text-3);
   animation: dock-dot-in 320ms var(--ease-out);
   transition: background-color 300ms ease;
+}
+
+/* Dashes: a short bar per window. */
+.dock-item__dots[data-style="dashes"] .dock-item__dot {
+  width: 8px;
+  height: 3px;
+  border-radius: 2px;
+}
+
+/* Line: one bar, a little longer with each window. */
+.dock-item__dots[data-style="line"] .dock-item__dot {
+  width: calc(8px + var(--windows, 1) * 5px);
+  height: 3px;
+  border-radius: 2px;
+  transition:
+    width 240ms var(--ease-out),
+    background-color 300ms ease;
 }
 
 .dock-item[data-active="true"] .dock-item__dot {

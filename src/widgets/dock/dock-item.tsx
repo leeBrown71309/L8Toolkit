@@ -1,7 +1,7 @@
-import { useEffect, useRef, useState, type MouseEvent } from "react";
+import { useEffect, useRef, useState, type CSSProperties, type MouseEvent } from "react";
 
 import { useI18n } from "../../i18n/i18n-context";
-import type { DockApp } from "../../shared/types";
+import type { RunningIndicator, DockApp } from "../../shared/types";
 import { useShellIcon } from "../../shared/use-shell-icon";
 
 /** Dots under an app: one per window, up to this many. */
@@ -20,6 +20,8 @@ function centreOf(element: Element): number {
 interface DockItemProps {
   app: DockApp;
   showDots: boolean;
+  /** How the open windows are marked under the icon. */
+  indicator: RunningIndicator;
   onActivate: (id: string) => void;
   /** Right-click: the app's menu, above `anchorX` (the icon's centre). */
   onContextMenu: (id: string, anchorX: number) => void;
@@ -27,7 +29,7 @@ interface DockItemProps {
 }
 
 /** One app of the dock: its real icon, and a dot per open window. */
-export function DockItem({ app, showDots, onActivate, onContextMenu, onPreview }: DockItemProps) {
+export function DockItem({ app, showDots, indicator, onActivate, onContextMenu, onPreview }: DockItemProps) {
   const { t } = useI18n();
   const icon = useShellIcon(app.executable);
   const running = app.windows.length > 0;
@@ -75,6 +77,7 @@ export function DockItem({ app, showDots, onActivate, onContextMenu, onPreview }
       data-dock-item=""
       data-app-id={app.id}
       data-active={app.active}
+      data-running={running}
       data-minimized={minimized}
       data-launching={launching}
       aria-current={app.active ? "true" : undefined}
@@ -96,10 +99,17 @@ export function DockItem({ app, showDots, onActivate, onContextMenu, onPreview }
         )}
       </span>
       {showDots && running && (
-        <span className="dock-item__dots" aria-hidden="true">
-          {Array.from({ length: Math.min(app.windows.length, MAX_WINDOW_DOTS) }, (_, index) => (
-            <span key={index} className="dock-item__dot" />
-          ))}
+        <span className="dock-item__dots" data-style={indicator} aria-hidden="true">
+          {indicator === "line" ? (
+            <span
+              className="dock-item__dot"
+              style={{ "--windows": Math.min(app.windows.length, MAX_WINDOW_DOTS) } as CSSProperties}
+            />
+          ) : (
+            Array.from({ length: Math.min(app.windows.length, MAX_WINDOW_DOTS) }, (_, index) => (
+              <span key={index} className="dock-item__dot" />
+            ))
+          )}
         </span>
       )}
     </button>

@@ -15,6 +15,8 @@ pub const BAR_HEIGHT: f64 = 58.0;
 /// Room on each side of the bar: its concave shoulders (16px) and its shadow.
 pub const SIDE_ROOM: f64 = 40.0;
 const SHOULDER: f64 = 16.0;
+/// The bar's rounded top corners; keep in sync with `--dock-r` in dock.css.
+const TOP_CORNER: f64 = 20.0;
 /// The pointer is "at the bottom edge" within this many logical pixels of it.
 const EDGE_DEPTH: f64 = 2.0;
 
@@ -61,6 +63,13 @@ impl DockGeometry {
     pub fn is_over_dock(&self, x: i32, y: i32, with_lift: bool) -> bool {
         let top = if with_lift { self.bar.1 - self.lift_band } else { self.bar.1 };
         x >= self.bar.0 && x < self.bar.2 && y >= top && y < self.bar.3
+    }
+
+    /// The flat part of the bar's top edge (between its rounded corners),
+    /// physical px: what stands on the dock must stay within it.
+    pub fn flat_top(&self, scale: f64) -> (i32, i32) {
+        let inset = scaled(SHOULDER + TOP_CORNER, scale);
+        (self.bar.0 + inset, self.bar.2 - inset)
     }
 
     /// The pointer pushed against the bottom edge of the dock's monitor.

@@ -57,13 +57,14 @@ export const NAVIGATION_GROUPS: NavigationGroup[] = [
     labelKey: "nav.group.notch",
     icon: NotchGlyph,
     items: [
-      { key: "notchAppearance", labelKey: "nav.notchAppearance", icon: Palette },
       { key: "spotlight", labelKey: "nav.spotlight", icon: MagnifyingGlass },
       { key: "music", labelKey: "nav.music", icon: MusicNotesSimple },
       { key: "timer", labelKey: "nav.timer", icon: Timer },
       { key: "recents", labelKey: "nav.recents", icon: ClockCounterClockwise },
       { key: "displays", labelKey: "nav.displays", icon: Monitor },
       { key: "quickAccent", labelKey: "nav.quickAccent", icon: TextAa },
+      // Appearance last, as in the other groups: the features come first.
+      { key: "notchAppearance", labelKey: "nav.notchAppearance", icon: Palette },
     ],
   },
   {

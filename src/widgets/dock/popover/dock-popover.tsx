@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from "react";
 
 import { useApplyAppearance, useSettingsSnapshot } from "../../../shared/appearance";
 import { backend, BACKEND_EVENTS } from "../../../shared/backend";
@@ -18,7 +18,7 @@ async function decodeBackdrop(backdrop: LauncherBackdrop): Promise<void> {
 import { useBackendEvent } from "../../../shared/use-backend-event";
 import { useWallpaper } from "../use-dock";
 import { DockMenu } from "./dock-menu";
-import { DockPreviews } from "./dock-previews";
+import { DockPreviews, fitPreviews } from "./dock-previews";
 import { Launcher } from "./launcher/launcher";
 import { DesktopsMenu, StartMenu } from "./system-menus";
 
@@ -28,6 +28,11 @@ import "./popover.css";
 const WINDOW_PADDING = 16;
 /** The timer's default focus period, until the settings arrive. */
 const DEFAULT_FOCUS_MINUTES = 25;
+
+/** The previews stand on the dock's top edge: no room under them (Rust places them flush). */
+function bottomPaddingOf(content: PopoverContent): number {
+  return content.kind === "previews" ? 0 : WINDOW_PADDING;
+}
 
 /** Position of an element in the window, untouched by transforms (the entrance animation). */
 function offsetInWindow(element: HTMLElement): { left: number; top: number } {
@@ -93,7 +98,12 @@ export function DockPopover() {
       return { handle: Number(slot.dataset.previewSlot), left, top, width: slot.offsetWidth, height: slot.offsetHeight };
     });
     backend
-      .dockPopoverLayout(content.generation, card.offsetWidth + WINDOW_PADDING * 2, card.offsetHeight + WINDOW_PADDING * 2, slots)
+      .dockPopoverLayout(
+        content.generation,
+        card.offsetWidth + WINDOW_PADDING * 2,
+        card.offsetHeight + WINDOW_PADDING + bottomPaddingOf(content.value),
+        slots,
+      )
       .catch((error: unknown) => console.error("Cannot place the dock popover", error));
   }, [content]);
 
@@ -137,9 +147,28 @@ export function DockPopover() {
     );
   }
 
+  // Previews wider than the dock stand on it through a neck as wide as its flat top.
+  const previewsFit =
+    content.value.kind === "previews" ? fitPreviews(content.value.windows, content.value.maxWidth) : null;
+  const neckStyle =
+    previewsFit?.overhang && content.value.kind === "previews" && content.value.maxWidth !== null
+      ? ({ "--neck-w": `${content.value.maxWidth}px` } as CSSProperties)
+      : undefined;
+
   return (
-    <div className="popover-stage" style={{ padding: WINDOW_PADDING }}>
-      <div ref={cardRef} className="popover" data-kind={content.value.kind} data-shown={isShown}>
+    <div
+      className="popover-stage"
+      style={{ padding: `${WINDOW_PADDING}px ${WINDOW_PADDING}px ${bottomPaddingOf(content.value)}px` }}
+    >
+      <div
+        ref={cardRef}
+        className="popover"
+        data-kind={content.value.kind}
+        data-overhang={previewsFit?.overhang || undefined}
+        style={neckStyle}
+        data-shown={isShown && closing !== content.generation}
+        data-leaving={closing === content.generation}
+      >
         <div className="popover__surface" aria-hidden="true">
           {wallpaper && refracts && (
             <div ref={backdropRef} className="popover__backdrop" style={{ backgroundImage: `url("${wallpaper}")` }} />

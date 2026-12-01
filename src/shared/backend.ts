@@ -62,6 +62,8 @@ export const BACKEND_EVENTS = {
   dockReveal: "dock:reveal",
   /** The pointer came onto the dock (true) or left it (false). */
   dockHover: "dock:hover",
+  /** Window previews stand on the dock (true) or are gone (false). */
+  dockPreviews: "dock:previews",
   /** What the dock's popover shows: [generation, PopoverContent | null]. */
   dockPopoverContent: "dock-popover:content",
   /** The popover window is on screen (its generation). */
@@ -130,6 +132,8 @@ export interface Backend {
   dockContextMenu(id: string | null, anchorX: number): Promise<void>;
   /** The pointer rests on a running app: its window previews above it. */
   dockShowPreviews(id: string, anchorX: number): Promise<void>;
+  /** Puts the window previews away (a menu stays open). */
+  dockHidePreviews(): Promise<void>;
   dockPopoverReady(): Promise<void>;
   /** The popover's laid-out size, and where its live previews go (CSS px). */
   dockPopoverLayout(generation: number, width: number, height: number, slots: PreviewSlot[]): Promise<void>;
@@ -242,6 +246,7 @@ const tauriBackend: Backend = {
   dockReady: () => invoke("dock_ready"),
   dockContextMenu: (id, anchorX) => invoke("dock_context_menu", { id, anchorX }),
   dockShowPreviews: (id, anchorX) => invoke("dock_show_previews", { id, anchorX }),
+  dockHidePreviews: () => invoke("dock_hide_previews"),
   dockPopoverReady: () => invoke("dock_popover_ready"),
   dockPopoverLayout: (generation, width, height, slots) => invoke("dock_popover_layout", { generation, width, height, slots }),
   dockPopoverClose: (restoreFocus) => invoke("dock_popover_close", { restoreFocus }),

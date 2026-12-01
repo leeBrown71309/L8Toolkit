@@ -1,104 +1,18 @@
 /*
- * The volume's small dock: a second, smaller dock standing on the dock's
- * top edge, middle, flowing into it through two concave shoulders. Its
- * outline is the dock's own `shape()` on registered properties, so it pours
- * up out of the dock when the wheel turns and sinks back into it after.
- * Only the outline's properties and the content's opacity / transform move.
+ * The volume bar, inside the small dock that rises out of the middle of the
+ * dock (its outline is part of the dock's own shape, in dock.css: same
+ * material, rim and shadow). Only opacity and transform move here.
  */
 
-@property --volume-h {
-  syntax: "<length>";
-  inherits: true;
-  initial-value: 0px;
-}
-
-@property --volume-w {
-  syntax: "<length>";
-  inherits: true;
-  initial-value: 120px;
-}
-
 .dock-volume {
-  --volume-full-w: 212px;
-  --volume-full-h: 34px;
-  --volume-r: 14px;
-  --volume-shoulder: 11px;
-  --volume-h: 0px;
-  --volume-w: calc(var(--volume-full-w) * 0.6);
-
   position: absolute;
   left: 0;
   right: 0;
-  /* One pixel into the dock: no seam where the two meet. */
-  bottom: calc(var(--dock-h) - 1px);
+  /* In the small dock, which rises above the dock's top edge. */
+  bottom: var(--dock-h);
   z-index: 3;
-  height: calc(var(--volume-full-h) + 2px);
+  height: var(--bump-full-h);
   pointer-events: none;
-  filter: drop-shadow(0 -4px 10px var(--dock-shadow));
-  /* Going back in: quick and plain. */
-  transition:
-    --volume-h calc(200ms * var(--speed)) var(--ease-out),
-    --volume-w calc(240ms * var(--speed)) var(--ease-out);
-}
-
-/* Coming out: the height pours up, the width settles with the dock's ease. */
-.dock-volume[data-visible="true"] {
-  --volume-h: var(--volume-full-h);
-  --volume-w: var(--volume-full-w);
-  transition:
-    --volume-h calc(340ms * var(--speed)) var(--ease-drawer),
-    --volume-w calc(420ms * var(--speed)) var(--dock-ease-in);
-}
-
-/* Up the left shoulder, rounded top corners, down to the right shoulder. */
-.dock-volume__clip {
-  --cw: var(--volume-w);
-  --ch: var(--volume-h);
-  --cr: min(var(--volume-r), var(--volume-h) / 2);
-  --cs: min(var(--volume-shoulder), var(--volume-h));
-  --left: calc(50% - var(--cw) / 2);
-  --right: calc(50% + var(--cw) / 2);
-
-  position: absolute;
-  inset: 0;
-  clip-path: shape(
-    from calc(var(--left) - var(--cs)) 100%,
-    arc to var(--left) calc(100% - var(--cs)) of var(--cs) ccw,
-    line to var(--left) calc(100% - var(--ch) + var(--cr)),
-    arc to calc(var(--left) + var(--cr)) calc(100% - var(--ch)) of var(--cr) cw,
-    line to calc(var(--right) - var(--cr)) calc(100% - var(--ch)),
-    arc to var(--right) calc(100% - var(--ch) + var(--cr)) of var(--cr) cw,
-    line to var(--right) calc(100% - var(--cs)),
-    arc to calc(var(--right) + var(--cs)) 100% of var(--cs) ccw,
-    close
-  );
-}
-
-@supports not (clip-path: shape(from 0 0, line to 1px 1px)) {
-  .dock-volume__clip {
-    clip-path: inset(calc(100% - var(--ch)) calc(50% - var(--cw) / 2) 0 round var(--cr) var(--cr) 0 0);
-  }
-}
-
-/* The dock's own surface at its top edge, so the two read as one piece. */
-.dock-volume__body {
-  background: var(--notch-surface);
-}
-
-/* Mica and Acrylic blur the screen under the dock; this small piece has no
-   backdrop of its own, so it takes a denser tint instead of showing the
-   screen sharp through it. */
-html[data-material="mica"] .dock-volume__body,
-html[data-material="acrylic"] .dock-volume__body {
-  background: color-mix(in srgb, var(--ink-1) 90%, transparent);
-}
-
-/* The rim catching the light, 1px larger, like the dock's. */
-.dock-volume__rim {
-  --cw: calc(var(--volume-w) + 2px);
-  --ch: calc(var(--volume-h) + 1px);
-
-  background: linear-gradient(to bottom, var(--notch-rim) 0, transparent 70%);
 }
 
 /* ---------- The volume bar ---------- */
@@ -106,8 +20,8 @@ html[data-material="acrylic"] .dock-volume__body {
 .dock-volume__content {
   position: absolute;
   left: 50%;
-  bottom: 8px;
-  width: calc(var(--volume-full-w) - 26px);
+  bottom: 7px;
+  width: calc(var(--bump-full-w) - 26px);
   opacity: 0;
   transform: translate(-50%, 8px) scale(0.96);
   transition:
@@ -146,16 +60,33 @@ html[data-material="acrylic"] .dock-volume__body {
   background: var(--text-3);
 }
 
-/* White, then inverted by what is under it: dark on the fill, light on the
-   empty track, whatever the theme. */
-.dock-volume__glyph {
+/* The speaker at the left, the level at the right; each turns to the dock's
+   own color once the fill covers it, as in the status area's gauge. */
+.dock-volume__labels {
   position: absolute;
-  top: 50%;
-  left: 7px;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 8px;
+}
+
+.dock-volume__glyph,
+.dock-volume__value {
   display: grid;
-  color: #fff;
-  mix-blend-mode: difference;
-  transform: translateY(-50%);
+  color: var(--text-1);
+  transition: color 160ms var(--ease-out);
+}
+
+.dock-volume__glyph[data-covered],
+.dock-volume__value[data-covered] {
+  color: var(--ink-1);
+}
+
+.dock-volume__value {
+  font-size: 11px;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
 }
 
 @media (prefers-reduced-motion: reduce) {

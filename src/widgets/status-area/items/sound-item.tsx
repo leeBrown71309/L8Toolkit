@@ -57,7 +57,7 @@ const GAUGE_VALUE_LEVEL = 0.72;
  * start and the level at its end, set in the tongue with a thin margin. The
  * wheel, a click or a drag on it sets the volume.
  */
-export function SoundSummary({ sound }: { sound: SoundSnapshot }) {
+export function SoundSummary({ sound, showPercent }: { sound: SoundSnapshot; showPercent: boolean }) {
   const { t, locale } = useI18n();
   const output = sound.output;
   if (!output) {
@@ -75,9 +75,11 @@ export function SoundSummary({ sound }: { sound: SoundSnapshot }) {
         onChange={(volume) => setVolume("output", volume)}
       >
         <Speaker size={11} weight="fill" className="volume-hud__icon" data-covered={covered(GAUGE_ICON_LEVEL)} />
-        <span className="volume-hud__value" data-covered={covered(GAUGE_VALUE_LEVEL)}>
-          {describeOutput(t, locale, sound)}
-        </span>
+        {showPercent && (
+          <span className="volume-hud__value" data-covered={covered(GAUGE_VALUE_LEVEL)}>
+            {describeOutput(t, locale, sound)}
+          </span>
+        )}
       </LevelSlider>
     </div>
   );

@@ -1,4 +1,4 @@
-import { Fragment, useCallback, useEffect, useLayoutEffect, useRef, type MouseEvent } from "react";
+import { Fragment, useCallback, useEffect, useLayoutEffect, useRef, useState, type MouseEvent } from "react";
 
 import { GearSix, SquaresFour } from "@phosphor-icons/react";
 
@@ -10,6 +10,7 @@ import { DEFAULT_DOCK_ANIMATION, dockAnimationStyle, NO_WAVE_RANGE, WAVE_RANGE }
 import { DockItem } from "./dock-item";
 import { useDock, useWallpaper } from "./use-dock";
 import { useMagnification } from "./use-magnification";
+import { usePreviewHandoff } from "./use-preview-handoff";
 import { useWheelVolume } from "./use-wheel-volume";
 import { VolumeDock } from "./volume-dock";
 
@@ -111,6 +112,9 @@ export function DockApp() {
   const refracts = appearance?.material === "mica" || appearance?.material === "acrylic";
   const wallpaper = useWallpaper(refracts);
   const { apps, revealed } = useDock();
+  // Previews standing on the dock: one piece with it, no rim or shadow between.
+  const [previewsShown, setPreviewsShown] = useState(false);
+  useBackendEvent<boolean>(BACKEND_EVENTS.dockPreviews, setPreviewsShown);
 
   const stageRef = useRef<HTMLDivElement>(null);
   const rowRef = useRef<HTMLDivElement>(null);
@@ -190,9 +194,7 @@ export function DockApp() {
     backend.dockContextMenu(id, anchorX).catch((error: unknown) => console.error("Cannot open the dock menu", error));
   }, []);
 
-  const showPreviews = useCallback((id: string, anchorX: number) => {
-    backend.dockShowPreviews(id, anchorX).catch((error: unknown) => console.error("Cannot show the previews", error));
-  }, []);
+  const showPreviews = usePreviewHandoff(rowRef, Boolean(volume?.visible));
 
   // A press on the dock puts away whatever the popover shows.
   const closePopover = useCallback(() => {
@@ -200,7 +202,14 @@ export function DockApp() {
   }, []);
 
   return (
-    <div ref={stageRef} className="dock-stage" data-revealed={revealed} style={dockAnimationStyle(animation)}>
+    <div
+      ref={stageRef}
+      className="dock-stage"
+      data-revealed={revealed}
+      data-bump={Boolean(volume?.visible)}
+      data-attached={previewsShown}
+      style={dockAnimationStyle(animation)}
+    >
       <div className="dock-shape" aria-hidden="true">
         <div className="dock-rim dock-clip">
           <div className="dock-rim__light" />
@@ -212,7 +221,7 @@ export function DockApp() {
         </div>
       </div>
 
-      <VolumeDock volume={volume} />
+      <VolumeDock volume={volume} showPercent={dock?.volumePercent ?? true} />
 
       <div
         ref={rowRef}
@@ -271,6 +280,7 @@ export function DockApp() {
             <DockItem
               app={app}
               showDots={showDots}
+              indicator={dock?.runningIndicator ?? "dots"}
               onActivate={activate}
               onContextMenu={openMenu}
               onPreview={showPreviews}

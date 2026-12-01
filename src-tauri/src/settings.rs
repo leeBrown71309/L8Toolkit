@@ -155,6 +155,19 @@ pub struct PinnedApp {
     pub name: String,
 }
 
+/// How the dock marks the apps with open windows.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum RunningIndicator {
+    /// A dot per window, up to three.
+    #[default]
+    Dots,
+    /// A short dash per window, up to three.
+    Dashes,
+    /// One line under the icon, longer with more windows.
+    Line,
+}
+
 /// What the dock's Start button opens.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
@@ -176,8 +189,9 @@ pub struct DockSettings {
     pub appearance: AppearanceSettings,
     /// In the order the user sees them.
     pub pinned: Vec<PinnedApp>,
-    /// Dots under apps with open windows.
+    /// Marks under apps with open windows.
     pub show_running_indicators: bool,
+    pub running_indicator: RunningIndicator,
     /// A button listing the virtual desktops (switch, add), after Start.
     pub show_desktops: bool,
     /// A button opening L8 Toolkit's settings, at the end of the dock.
@@ -189,6 +203,8 @@ pub struct DockSettings {
     pub start_backdrop: bool,
     /// The mouse wheel over the dock turns the volume up and down.
     pub wheel_volume: bool,
+    /// The level in numbers inside the dock's volume bar.
+    pub volume_percent: bool,
     pub animation: DockAnimation,
 }
 
@@ -200,12 +216,14 @@ impl Default for DockSettings {
             appearance: AppearanceSettings::default(),
             pinned: Vec::new(),
             show_running_indicators: true,
+            running_indicator: RunningIndicator::default(),
             show_desktops: false,
             show_settings_button: false,
             start_menu: StartMenuKind::L8,
             start_show_phone: false,
             start_backdrop: true,
             wheel_volume: true,
+            volume_percent: true,
             animation: DockAnimation::default(),
         }
     }
@@ -255,6 +273,8 @@ pub struct StatusAreaSettings {
     pub items: Vec<StatusItem>,
     /// The charge in numbers beside the battery icon.
     pub battery_percent: bool,
+    /// The level in numbers inside the volume gauge.
+    pub volume_percent: bool,
     /// The date beside the time.
     pub clock_date: bool,
     /// Theme, material and accent of the status area: the notch has its own.
@@ -273,6 +293,7 @@ impl Default for StatusAreaSettings {
             enabled: false,
             items: StatusItem::ALL.to_vec(),
             battery_percent: true,
+            volume_percent: true,
             clock_date: false,
             appearance: AppearanceSettings::default(),
             show_shape: true,

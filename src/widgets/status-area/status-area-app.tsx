@@ -25,6 +25,7 @@ const FALLBACK_SETTINGS: StatusAreaSettings = {
   enabled: true,
   items: ["tray", "bluetooth", "network", "sound", "battery", "clock"],
   batteryPercent: true,
+  volumePercent: true,
   clockDate: false,
   appearance: { theme: "dark", material: "solid", accent: "ember", compactFollowsTheme: false },
   showShape: true,

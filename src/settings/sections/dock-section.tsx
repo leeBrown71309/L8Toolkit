@@ -117,6 +117,19 @@ export function DockSection({ snapshot, controller }: DockSectionProps) {
             />
           }
         />
+        <SettingRow
+          label={t("dockSettings.volumePercent")}
+          description={t("dockSettings.volumePercent.description")}
+          disabled={!dock.wheelVolume}
+          control={
+            <Toggle
+              label={t("dockSettings.volumePercent")}
+              checked={dock.volumePercent}
+              disabled={!dock.wheelVolume}
+              onChange={(volumePercent) => update({ volumePercent })}
+            />
+          }
+        />
       </SettingsGroup>
 
       <SettingsGroup title={t("dockSettings.start")}>
@@ -193,6 +206,23 @@ export function DockSection({ snapshot, controller }: DockSectionProps) {
               label={t("dockSettings.running")}
               checked={dock.showRunningIndicators}
               onChange={(showRunningIndicators) => update({ showRunningIndicators })}
+            />
+          }
+        />
+        <SettingRow
+          label={t("dockSettings.indicator")}
+          description={t("dockSettings.indicator.description")}
+          disabled={!dock.showRunningIndicators}
+          control={
+            <Segmented
+              label={t("dockSettings.indicator")}
+              value={dock.runningIndicator}
+              options={[
+                { value: "dots", label: t("dockSettings.indicator.dots") },
+                { value: "dashes", label: t("dockSettings.indicator.dashes") },
+                { value: "line", label: t("dockSettings.indicator.line") },
+              ]}
+              onChange={(runningIndicator) => update({ runningIndicator })}
             />
           }
         />

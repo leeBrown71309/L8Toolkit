@@ -47,6 +47,9 @@ pub mod events {
     pub const REVEAL: &str = "dock:reveal";
     /// The pointer came onto the dock (true) or left it (false).
     pub const HOVER: &str = "dock:hover";
+    /// Window previews stand on the dock (true) or are gone (false): one
+    /// piece with it, the dock drops its rim light and shadow meanwhile.
+    pub const PREVIEWS: &str = "dock:previews";
 }
 
 /// Bar width used until the page reports the one its content needs.
@@ -556,8 +559,20 @@ pub fn show_previews(app: &AppHandle, id: &str, anchor_x: f64) {
     let Some(entry) = find_app(app, id) else {
         return;
     };
-    let active_window = app.state::<DockController>().state().active_window;
-    popover::show_previews(app, entry, active_window, x, bottom);
+    let (active_window, geometry) = {
+        let controller = app.state::<DockController>();
+        let state = controller.state();
+        (state.active_window, state.geometry)
+    };
+    let scale = dock_window(app).and_then(|window| window.scale_factor().ok()).unwrap_or(1.0);
+    let flat_top = geometry.map(|geometry| geometry.flat_top(scale));
+    popover::show_previews(app, entry, active_window, x, bottom, flat_top);
+}
+
+/// The pointer is on a part of the dock without previews (an app with no
+/// window, a button, a gap), or the volume bar takes the room.
+pub fn hide_previews(app: &AppHandle) {
+    popover::hide_previews(app);
 }
 
 pub fn popover_ready(app: &AppHandle) {
@@ -672,6 +687,8 @@ fn refresh_apps(app: &AppHandle) {
         changed.then(|| state.apps.clone())
     };
     if let Some(apps) = changed {
+        let active_window = app.state::<DockController>().state().active_window;
+        popover::sync_previews(app, &apps, active_window);
         log_failure("update the dock's apps", app.emit_to(DOCK_WINDOW_LABEL, events::APPS, apps));
     }
 }
@@ -751,7 +768,14 @@ fn follow_pointer(app: &AppHandle, at_edge: &mut Dwell, away: &mut Dwell, previe
             popover::close(app, false);
         }
     }
-    let over = over || (popover.is_some() && over_popover) || popover.as_ref().is_some_and(|(_, menu, _)| *menu);
+    // The previews stand on the dock, under it in the z-order (its grown
+    // icons stay in front): above the bar, over the previews, the pointer
+    // goes to them, not to the dock's room for grown icons.
+    let menu_open = popover.as_ref().is_some_and(|(_, menu, _)| *menu);
+    let previews_open = popover.as_ref().is_some_and(|(_, menu, _)| !*menu);
+    let in_previews = previews_open && over_popover && y < geometry.bar.1;
+    let takes_pointer = (over && !in_previews) || menu_open;
+    let over = over || (popover.is_some() && over_popover) || menu_open;
     let hide_delay_ticks = (dock.animation.hide_delay_ms / TICK.as_millis() as u32).max(1);
 
     if dock.mode == DockMode::AutoHide {
@@ -774,8 +798,8 @@ fn follow_pointer(app: &AppHandle, at_edge: &mut Dwell, away: &mut Dwell, previe
         }
     }
     // Keep the pointer while a button is held on the dock (a press, a drag).
-    if over != interactive && !(interactive && button_down) {
-        set_interactive(app, over && revealed);
+    if takes_pointer != interactive && !(interactive && button_down) {
+        set_interactive(app, takes_pointer && revealed);
     }
 }
 

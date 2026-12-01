@@ -253,6 +253,8 @@ pub fn force_foreground(_handle: isize) {}
 
 pub fn raise_window(_handle: isize) {}
 
+pub fn remove_window_frame(_handle: isize) {}
+
 pub fn cursor_position() -> Option<(i32, i32)> {
     None
 }

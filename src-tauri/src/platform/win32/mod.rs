@@ -78,5 +78,5 @@ pub use virtual_desktops::virtual_desktops;
 pub use volume::{change_master_volume, master_volume};
 pub use window::{
     cursor_position, force_foreground, foreground_window, foreground_window_class, fullscreen_foreground_rect,
-    left_button_down, local_minutes_of_day, raise_window, restore_foreground, show_without_activation,
+    left_button_down, local_minutes_of_day, raise_window, remove_window_frame, restore_foreground, show_without_activation,
 };

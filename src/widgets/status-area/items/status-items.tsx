@@ -90,7 +90,7 @@ export function useStatusItems({
           key,
           label: `${t("status.sound.title")}, ${describeOutput(t, locale, sound)}`,
           pill: <SoundPill sound={sound} />,
-          summary: <SoundSummary sound={sound} />,
+          summary: <SoundSummary sound={sound} showPercent={settings.volumePercent} />,
           title: t("status.sound.title"),
           panel: <SoundPanel sound={sound} />,
         });

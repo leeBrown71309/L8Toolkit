@@ -148,6 +148,17 @@ export function StatusAreaSection({ snapshot, controller }: StatusAreaSectionPro
           }
         />
         <SettingRow
+          label={t("statusSettings.volumePercent")}
+          description={t("statusSettings.volumePercent.description")}
+          control={
+            <Toggle
+              label={t("statusSettings.volumePercent")}
+              checked={status.volumePercent}
+              onChange={(volumePercent) => update({ volumePercent })}
+            />
+          }
+        />
+        <SettingRow
           label={t("statusSettings.clockDate")}
           description={t("statusSettings.clockDate.description")}
           control={<Toggle label={t("statusSettings.clockDate")} checked={status.clockDate} onChange={(clockDate) => update({ clockDate })} />}

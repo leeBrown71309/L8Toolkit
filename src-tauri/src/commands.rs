@@ -233,6 +233,12 @@ pub fn dock_show_previews(app: AppHandle, id: String, anchor_x: f64) {
     dock::show_previews(&app, &id, anchor_x);
 }
 
+/// Puts the window previews away (a menu stays open).
+#[tauri::command]
+pub fn dock_hide_previews(app: AppHandle) {
+    dock::hide_previews(&app);
+}
+
 /// The popover's page has loaded.
 #[tauri::command]
 pub fn dock_popover_ready(app: AppHandle) {

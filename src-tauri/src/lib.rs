@@ -146,6 +146,7 @@ pub fn run() {
             commands::dock_new_desktop,
             commands::dock_task_view,
             commands::dock_volume,
+            commands::dock_hide_previews,
             commands::dock_set_width,
             commands::status_area_state,
             commands::status_area_ready,
