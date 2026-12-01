@@ -48,6 +48,8 @@ export interface AppearanceSettings {
   theme: ThemeMode;
   material: Material;
   accent: AccentColor;
+  /** The folded shape (idle notch, status pill) takes the light theme too, instead of staying black. */
+  compactFollowsTheme: boolean;
 }
 
 export type OpenSource = "hotkey" | "hover" | "tray" | "drop";
@@ -109,6 +111,189 @@ export interface DockSettings {
   wheelVolume: boolean;
   animation: DockAnimation;
 }
+
+/** An item of the status area, the pill in the top-right corner. */
+export type StatusItem = "tray" | "bluetooth" | "network" | "sound" | "battery" | "clock";
+
+export interface StatusAreaSettings {
+  enabled: boolean;
+  /** The items shown, left to right. */
+  items: StatusItem[];
+  /** The charge in numbers beside the battery icon. */
+  batteryPercent: boolean;
+  /** The date beside the time. */
+  clockDate: boolean;
+  /** The status area's own theme, material and accent. */
+  appearance: AppearanceSettings;
+  /** The pill's body is drawn; off, the icons float on the wallpaper. */
+  showShape: boolean;
+  /** A faint light along the pill's lower edge. */
+  glow: boolean;
+}
+
+export interface BatteryDetails {
+  percent: number;
+  charging: boolean;
+  /** Windows' estimate of the time left on battery; null on mains or while it measures. */
+  secondsLeft: number | null;
+}
+
+/** Windows' power mode (its three-step slider). */
+export type PowerMode = "efficiency" | "balanced" | "performance";
+
+export interface PowerStatus {
+  /** null on a PC without a battery. */
+  battery: BatteryDetails | null;
+  onMains: boolean;
+  saverOn: boolean;
+  /** null where Windows has no power modes. */
+  mode: PowerMode | null;
+}
+
+/** Which way sound goes through a device. */
+export type AudioFlow = "output" | "input";
+
+export interface AudioDevice {
+  id: string;
+  /** "Headphones (Realtek Audio)", as Windows names it. */
+  name: string;
+}
+
+/** The default device of one direction and its level. */
+export interface AudioEndpoint {
+  deviceId: string;
+  /** 0 to 1. */
+  volume: number;
+  muted: boolean;
+}
+
+export interface SoundSnapshot {
+  /** null without any active output (or input) device. */
+  output: AudioEndpoint | null;
+  input: AudioEndpoint | null;
+  outputs: AudioDevice[];
+  inputs: AudioDevice[];
+}
+
+/** An app in the default output's mixer (all its sessions together). */
+export interface AppAudio {
+  /** Its executable, or "system" for system sounds. */
+  id: string;
+  /** Empty for system sounds (named in the user's language). */
+  name: string;
+  executable: string | null;
+  system: boolean;
+  /** 0 to 1. */
+  volume: number;
+  muted: boolean;
+  /** Sound is playing right now. */
+  playing: boolean;
+}
+
+export interface SoundView extends SoundSnapshot {
+  /** Filled only while the sound panel watches the mixer. */
+  apps: AppAudio[];
+}
+
+/** How the PC reaches the network. */
+export type NetworkKind = "offline" | "wired" | "wifi";
+
+/** A Wi-Fi adapter (a PC may have its own card and a USB key). */
+export interface WifiAdapter {
+  id: string;
+  /** Windows' name for its connection ("Wi-Fi", "Wi-Fi 2"). */
+  name: string;
+  /** The hardware ("Intel(R) Wi-Fi 6 AX201"). */
+  description: string;
+  radioOn: boolean;
+  connected: boolean;
+  ssid: string | null;
+  signal: number | null;
+}
+
+export interface NetworkSnapshot {
+  /** Every Wi-Fi adapter; the fields below sum them up (the connected one first). */
+  adapters: WifiAdapter[];
+  kind: NetworkKind;
+  /** Windows reaches the internet (not just a local network). */
+  internet: boolean;
+  wifiAdapter: boolean;
+  wifiOn: boolean;
+  /** null when Windows hides it (see locationBlocked). */
+  ssid: string | null;
+  /** 0 to 100. */
+  signal: number | null;
+  /** Windows 11 shows Wi-Fi names to apps only with the location permission, and it is off. */
+  locationBlocked: boolean;
+}
+
+export interface WifiNetwork {
+  ssid: string;
+  /** 0 to 100. */
+  signal: number;
+  secured: boolean;
+  connected: boolean;
+  /** Windows joined it before: it connects without a password. */
+  known: boolean;
+}
+
+export interface WifiScan {
+  networks: WifiNetwork[];
+  locationBlocked: boolean;
+}
+
+/** An icon another app keeps in the notification area. */
+export interface TrayIconView {
+  id: string;
+  tooltip: string;
+  /** PNG data URL. */
+  icon: string;
+}
+
+/** A click on a background app's icon, passed on to the app. */
+export type TrayClick = "left" | "right" | "double";
+
+/** A paired Bluetooth device. */
+export interface BluetoothDevice {
+  id: string;
+  name: string;
+  connected: boolean;
+}
+
+export interface BluetoothSnapshot {
+  /** The PC has a Bluetooth radio. */
+  available: boolean;
+  on: boolean;
+  /** Paired devices, connected ones first. */
+  devices: BluetoothDevice[];
+}
+
+export interface StatusAreaSnapshot {
+  power: PowerStatus | null;
+  sound: SoundView;
+  network: NetworkSnapshot;
+  tray: TrayIconView[];
+  bluetooth: BluetoothSnapshot;
+}
+
+/** A rectangle the status area draws, in CSS px from its window's top left. */
+export interface DrawnRect {
+  left: number;
+  top: number;
+  right: number;
+  bottom: number;
+}
+
+/** A Windows Settings page the status panels link to. */
+export type SystemPage =
+  | "power"
+  | "network"
+  | "sound"
+  | "dateTime"
+  | "notifications"
+  | "wifiNetworks"
+  | "location"
+  | "bluetooth";
 
 export interface DockWindow {
   handle: number;
@@ -413,6 +598,7 @@ export interface AppSettings {
   recents: RecentsSettings;
   displays: DisplaysSettings;
   dock: DockSettings;
+  statusArea: StatusAreaSettings;
 }
 
 export interface AppStatus {

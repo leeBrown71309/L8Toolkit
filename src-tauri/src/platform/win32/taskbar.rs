@@ -19,7 +19,7 @@ use windows::Win32::UI::Shell::{
     SHAppBarMessage, ABE_BOTTOM, ABM_GETSTATE, ABM_NEW, ABM_QUERYPOS, ABM_REMOVE, ABM_SETPOS, ABM_SETSTATE,
     ABS_ALWAYSONTOP, ABS_AUTOHIDE, APPBARDATA,
 };
-use windows::Win32::UI::WindowsAndMessaging::{FindWindowW, ShowWindow, SW_SHOWNA, WM_APP};
+use windows::Win32::UI::WindowsAndMessaging::{FindWindowExW, ShowWindow, SW_SHOWNA, WM_APP};
 
 use crate::platform::ScreenRect;
 
@@ -33,9 +33,20 @@ fn app_bar_data(hwnd: HWND) -> APPBARDATA {
     APPBARDATA { cbSize: size_of::<APPBARDATA>() as u32, hWnd: hwnd, ..Default::default() }
 }
 
+/// Explorer's taskbar, skipping the hidden window of the same class the
+/// status area creates to receive the notification-area icons (it sits above
+/// Explorer's in the z-order on purpose).
 fn primary_taskbar() -> Option<HWND> {
-    // SAFETY: plain window lookup by class name.
-    unsafe { FindWindowW(PRIMARY_TASKBAR_CLASS, PCWSTR::null()) }.ok()
+    let own_process = std::process::id();
+    let mut after: Option<HWND> = None;
+    loop {
+        // SAFETY: plain window lookups by class name, from the top of the z-order.
+        let found = unsafe { FindWindowExW(None, after, PRIMARY_TASKBAR_CLASS, PCWSTR::null()) }.ok()?;
+        if super::process::window_process_id(found) != own_process {
+            return Some(found);
+        }
+        after = Some(found);
+    }
 }
 
 /// Handle of the primary taskbar, 0 while Explorer is not running (it

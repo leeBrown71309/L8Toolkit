@@ -2,6 +2,7 @@
 
 mod app_windows;
 mod apps;
+mod bluetooth;
 mod clipboard;
 mod com;
 mod displays;
@@ -15,19 +16,25 @@ mod keyboard;
 mod locale;
 mod loopback;
 mod media;
+mod network;
+mod power;
 mod process;
 mod screen;
 mod shell;
+mod sound;
 mod system_colors;
 mod system_glance;
 mod taskbar;
 mod thumbnails;
+mod tray_host;
+mod tray_protocol;
 mod virtual_desktops;
 mod volume;
 mod window;
 
 pub use app_windows::{activate_window, close_window, list_app_windows, minimize_window, window_process};
 pub use apps::enumerate_installed_apps;
+pub use bluetooth::{bluetooth_snapshot, set_bluetooth, watch_bluetooth};
 pub use clipboard::{
     mark_own_clipboard_write, protect_for_user, start_drag_files, start_drag_text, unprotect_for_user, watch_clipboard,
     write_clipboard_image, write_clipboard_text,
@@ -51,8 +58,14 @@ pub use keyboard::{caps_lock_on, install_keyboard_hook, pressed_modifiers, type_
 pub use locale::system_primary_language;
 pub use loopback::LoopbackCapture;
 pub use media::MediaSessions;
+pub use network::{connect_wifi, disconnect_wifi, network_snapshot, set_wifi_radio, watch_network, wifi_networks};
+pub use power::{power_status, set_power_mode};
 pub use screen::{capture_screen_rgba, capture_screen_scaled_rgba, desktop_wallpaper_path};
 pub use shell::{lock_workstation, reveal_in_file_manager, shell_open};
+pub use sound::{
+    audio_apps, set_app_mute, set_app_volume, set_default_audio_device, set_endpoint_mute, set_endpoint_volume,
+    sound_levels, sound_snapshot, watch_sound,
+};
 pub use system_colors::{system_accent_color, system_prefers_light};
 pub use system_glance::{battery_status, memory_load, uptime_ms, user_display_name};
 pub use taskbar::{
@@ -60,6 +73,7 @@ pub use taskbar::{
     set_taskbar_auto_hide, taskbar_auto_hides,
 };
 pub use thumbnails::{place_thumbnail, register_thumbnail, unregister_thumbnail, window_frame_size};
+pub use tray_host::{click_tray_icon, start_tray_host, stop_tray_host};
 pub use virtual_desktops::virtual_desktops;
 pub use volume::{change_master_volume, master_volume};
 pub use window::{

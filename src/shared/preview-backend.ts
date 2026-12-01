@@ -1,6 +1,7 @@
 import { createPreviewDisplays } from "./preview-displays";
 import { createPreviewDock } from "./preview-dock";
 import { createPreviewRecents } from "./preview-recents";
+import { createPreviewStatusArea } from "./preview-status-area";
 import { createPreviewTimer } from "./preview-timer";
 import type { Backend, Unlisten } from "./backend";
 import type {
@@ -75,12 +76,12 @@ function previewTrack(): NowPlaying {
 }
 
 const DEFAULT_SETTINGS: AppSettings = {
-  schemaVersion: 5,
+  schemaVersion: 6,
   language: "system",
   appTheme: "dark",
   launchAtStartup: false,
   pauseInFullscreen: true,
-  appearance: { theme: "dark", material: "solid", accent: "ember" },
+  appearance: { theme: "dark", material: "solid", accent: "ember", compactFollowsTheme: false },
   notch: { idleDisplay: "visible", hoverToOpen: true, openFromTopEdge: true },
   spotlight: {
     enabled: true,
@@ -105,7 +106,7 @@ const DEFAULT_SETTINGS: AppSettings = {
   dock: {
     enabled: false,
     mode: "reserved",
-    appearance: { theme: "dark", material: "solid", accent: "ember" },
+    appearance: { theme: "dark", material: "solid", accent: "ember", compactFollowsTheme: false },
     pinned: [{ path: "C:\\Apps\\Mail.exe", name: "Mail" }],
     showRunningIndicators: true,
     showDesktops: true,
@@ -115,6 +116,15 @@ const DEFAULT_SETTINGS: AppSettings = {
     startBackdrop: true,
     wheelVolume: true,
     animation: { magnification: "medium", wave: true, speed: "normal", bounce: true, hideDelayMs: 500 },
+  },
+  statusArea: {
+    enabled: true,
+    items: ["tray", "bluetooth", "network", "sound", "battery", "clock"],
+    batteryPercent: true,
+    clockDate: false,
+    appearance: { theme: "dark", material: "solid", accent: "ember", compactFollowsTheme: false },
+    showShape: true,
+    glow: true,
   },
   displays: {
     enabled: true,
@@ -274,9 +284,10 @@ export function createPreviewBackend(): Backend {
   const recents = createPreviewRecents(emit);
   const displays = createPreviewDisplays(emit);
   const dock = createPreviewDock(emit);
+  const status = createPreviewStatusArea(emit);
   let eveningActive = false;
 
-  (window as unknown as { l8Preview: unknown }).l8Preview = { emit, setMedia, previewTrack, setRemoteAudio, setUpdateState, timer, recents, displays, dock };
+  (window as unknown as { l8Preview: unknown }).l8Preview = { emit, setMedia, previewTrack, setRemoteAudio, setUpdateState, timer, recents, displays, dock, status };
 
   return {
     search: async (query) => previewSearch(query),
@@ -354,6 +365,23 @@ export function createPreviewBackend(): Backend {
       return { level: previewVolume, muted: false };
     },
     dockSetWidth: async () => undefined,
+    statusAreaState: () => status.snapshot(),
+    statusAreaReady: async () => undefined,
+    statusAreaLayout: async () => undefined,
+    statusAreaSetPowerMode: (mode) => status.setPowerMode(mode),
+    statusAreaOpenSystemPage: async (page) => console.info("[preview] Windows settings", page),
+    statusAreaSetVolume: (flow, volume) => status.setEndpointVolume(flow, volume),
+    statusAreaSetMute: (flow, muted) => status.setEndpointMute(flow, muted),
+    statusAreaSetDefaultDevice: (id) => status.setDefaultDevice(id),
+    statusAreaWatchMixer: (watched) => status.watchMixer(watched),
+    statusAreaSetAppVolume: (id, volume) => status.setAppVolume(id, volume),
+    statusAreaSetAppMute: (id, muted) => status.setAppMute(id, muted),
+    statusAreaTrayClick: (id, click) => status.trayClick(id, click),
+    statusAreaSetBluetooth: (on) => status.setBluetooth(on),
+    statusAreaWatchNetworks: (watched) => status.watchNetworks(watched),
+    statusAreaConnectWifi: (_adapter, ssid) => status.connectWifi(ssid),
+    statusAreaDisconnectWifi: () => status.disconnectWifi(),
+    statusAreaSetWifi: (_adapter, on) => status.setWifi(on),
     recentsList: async () => recents.list(),
     displaysList: async () => displays.list(),
     displaysRefresh: async () => displays.refresh(),

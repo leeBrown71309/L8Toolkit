@@ -17,6 +17,16 @@ export function NotchGlyph({ size = 16 }: GlyphProps) {
   );
 }
 
+/** A screen with a small pill hanging in its top-right corner. */
+export function StatusGlyph({ size = 16 }: GlyphProps) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 256 256" fill="none" aria-hidden="true">
+      <rect x="32" y="48" width="192" height="160" rx="16" stroke="currentColor" strokeWidth="16" strokeLinejoin="round" />
+      <path d="M124 48c8 0 10 4 10 10s4 16 16 16h40c8 0 12-6 12-14V48" fill="currentColor" />
+    </svg>
+  );
+}
+
 /** A screen with a dock of app icons resting on its bottom edge. */
 export function DockGlyph({ size = 16 }: GlyphProps) {
   return (

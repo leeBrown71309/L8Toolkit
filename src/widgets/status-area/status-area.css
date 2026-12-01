@@ -1,0 +1,1572 @@
+/*
+ * The status area: one liquid silhouette (see status-geometry.ts) that
+ * morphs between a pill, a pill pouring a tongue under one item, and a
+ * panel. The silhouette is one SVG path; the browser interpolates it (`d`)
+ * and the panel layers are cut by the same path (`clip-path`), with the same
+ * timing, so the body, its edge light and the panel move as one.
+ *
+ * Like the idle notch, the pill and its tongue are black whatever the theme,
+ * unless the user lets them follow the light theme (tokens.css). The panel
+ * cross-fades into the status area's material.
+ */
+.status-stage {
+  --status-ink: var(--idle-ink);
+  --status-ink-dim: var(--idle-ink-dim);
+  --status-hover: color-mix(in srgb, var(--idle-ink) 11%, transparent);
+  --status-current: color-mix(in srgb, var(--idle-ink) 16%, transparent);
+  /* Folding is quick and plain: the user is done, get out of the way. */
+  --morph: 200ms var(--ease-out);
+
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+  font-family: var(--font-sans);
+  color: var(--status-ink);
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+/* The tongue pours out under an item, then glides from item to item. */
+.status-stage[data-mode="hover"] {
+  --morph: 280ms var(--ease-out);
+}
+
+/* The panel pours down from the pill, like a drawer. */
+.status-stage[data-mode="panel"] {
+  --morph: 380ms var(--ease-drawer);
+  --status-ink: var(--text-1);
+  --status-ink-dim: var(--text-3);
+  --status-hover: var(--fill-3);
+  --status-current: var(--fill-4);
+}
+
+/* Coming and going (switched on or off, hidden at rest): out of the
+   screen's edge, and back into it. */
+.status-stage[data-present="false"] {
+  --morph: 260ms var(--ease-out);
+}
+
+/* ---------- Shape ---------- */
+
+.status-body {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  pointer-events: none;
+}
+
+.status-body__fill,
+.status-body__edge {
+  transition:
+    d var(--morph),
+    opacity 200ms var(--ease-out);
+}
+
+.status-body__fill {
+  fill: var(--bezel-black);
+  transition:
+    d var(--morph),
+    opacity 200ms var(--ease-out),
+    fill 200ms var(--ease-out);
+}
+
+/* The edge light catches only the lower contour (its gradient is clear at
+   the screen's edge), like light on the rim of the notch. */
+.status-body__edge {
+  fill: none;
+  stroke: url(#status-edge);
+  stroke-width: 1;
+  opacity: 0;
+}
+
+.status-stage[data-glow="true"] .status-body__edge {
+  opacity: 0.9;
+}
+
+/* Without the pill, the icons float on the wallpaper; the body comes back
+   under the tongue and the panel, whose text needs it. */
+.status-stage[data-shape="false"][data-mode="idle"] .status-body__fill,
+.status-stage[data-shape="false"][data-mode="idle"] .status-body__edge {
+  opacity: 0;
+}
+
+.status-stage[data-shape="false"][data-mode="idle"] .status-item {
+  filter: drop-shadow(0 1px 2px rgb(0 0 0 / 0.55));
+}
+
+/* The panel's material: a window-sized layer cut by the silhouette. */
+.status-surface {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  opacity: 0;
+  pointer-events: none;
+  transition:
+    clip-path var(--morph),
+    opacity 160ms var(--ease-out);
+}
+
+.status-surface__tint {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(to bottom, var(--notch-surface-top), var(--notch-surface) 120px);
+}
+
+.status-surface__tint::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  opacity: var(--grain-opacity);
+  mix-blend-mode: screen;
+}
+
+.status-backdrop {
+  position: absolute;
+  background-repeat: no-repeat;
+  background-size: cover;
+  background-position: center;
+  filter: blur(var(--backdrop-blur, 40px)) saturate(var(--backdrop-saturation, 1.4));
+  transform: scale(1.06);
+}
+
+/* Opening cross-fades the body into the material; closing fades it back
+   first, so the shape never shows through. */
+.status-stage[data-mode="panel"] .status-surface {
+  opacity: 1;
+  transition:
+    clip-path var(--morph),
+    opacity 220ms var(--ease-out);
+}
+
+.status-stage[data-mode="panel"] .status-body__fill {
+  opacity: 0;
+  transition:
+    d var(--morph),
+    opacity 160ms var(--ease-out) 140ms;
+}
+
+/* A soft shadow under the open panel, once it has poured out. */
+.status-shadow {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 0;
+  height: 0;
+  border-radius: 0 0 22px 22px;
+  box-shadow:
+    0 24px 50px -18px var(--drop-shadow),
+    0 8px 20px -8px var(--drop-shadow);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 120ms var(--ease-out);
+}
+
+.status-stage[data-mode="panel"] .status-shadow {
+  opacity: 1;
+  transition: opacity 260ms var(--ease-out) 180ms;
+}
+
+/* ---------- Pill ---------- */
+
+.status-row {
+  position: absolute;
+  top: 0;
+  right: var(--pill-right-gap);
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  height: var(--pill-h);
+  padding: 0 6px 0 10px;
+  transition:
+    opacity 200ms var(--ease-out),
+    transform 260ms var(--ease-out);
+}
+
+/* Folded away: the icons rise into the edge with the pill. */
+.status-stage[data-present="false"] .status-row {
+  opacity: 0;
+  transform: translateY(-8px);
+  transition:
+    opacity 140ms var(--ease-out),
+    transform 200ms var(--ease-out);
+}
+
+.status-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 22px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: 11px;
+  background: transparent;
+  color: var(--status-ink);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 560;
+  letter-spacing: 0.01em;
+  cursor: default;
+  transition:
+    background-color 140ms var(--ease-out),
+    color 200ms var(--ease-out),
+    transform 140ms var(--ease-out),
+    filter 200ms var(--ease-out);
+}
+
+.status-item:hover {
+  background: var(--status-hover);
+}
+
+.status-item[data-current] {
+  background: var(--status-current);
+}
+
+.status-item:active {
+  transform: scale(0.95);
+}
+
+.status-item:focus-visible {
+  outline: 1.5px solid var(--accent);
+  outline-offset: 1px;
+}
+
+.status-item__text {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.status-item__text--clock {
+  display: inline-flex;
+  gap: 6px;
+}
+
+.status-item__date {
+  color: var(--status-ink-dim);
+}
+
+/* ---------- Tongue ---------- */
+
+/* Its natural size is measured (it sets the tongue's); it rides the
+   tongue's centre with a transform, so it never re-lays out while gliding. */
+.status-summary {
+  position: absolute;
+  top: var(--pill-h);
+  left: 0;
+  width: max-content;
+  max-width: 400px;
+  padding: 4px 16px 10px;
+  transform: translateX(var(--summary-x)) translateX(-50%);
+  font-size: 12px;
+  color: var(--status-ink);
+  opacity: 0;
+  pointer-events: none;
+  transition:
+    opacity 90ms var(--ease-out),
+    transform var(--morph);
+}
+
+.status-stage[data-mode="hover"] .status-summary {
+  opacity: 1;
+  pointer-events: auto;
+  transition:
+    opacity 180ms var(--ease-out) 70ms,
+    transform var(--morph);
+}
+
+/* A new item's line blurs in over the old one's place: one object changing,
+   not two swapping. */
+.status-summary__content {
+  transition:
+    opacity 160ms var(--ease-out),
+    filter 160ms var(--ease-out);
+
+  @starting-style {
+    opacity: 0;
+    filter: blur(3px);
+  }
+}
+
+.status-summary__line {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  white-space: nowrap;
+  color: var(--status-ink-dim);
+}
+
+.status-summary__line strong {
+  color: var(--status-ink);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.status-summary__line--capitalized::first-letter {
+  text-transform: uppercase;
+}
+
+.status-summary__line--capitalized {
+  display: inline-block;
+  color: var(--status-ink);
+}
+
+.status-summary__dot {
+  width: 3px;
+  height: 3px;
+  border-radius: 50%;
+  background: currentColor;
+  opacity: 0.7;
+}
+
+/* ---------- Panel ---------- */
+
+/* A window-sized layer cut by the silhouette: the content is revealed by
+   the shape as it pours down, never drawn outside it. */
+.status-panel {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  color: var(--text-1);
+  opacity: 0;
+  visibility: hidden;
+  transition:
+    clip-path var(--morph),
+    opacity 110ms var(--ease-out),
+    visibility 0s linear 110ms;
+}
+
+.status-stage[data-mode="panel"] .status-panel {
+  opacity: 1;
+  visibility: visible;
+  transition:
+    clip-path var(--morph),
+    opacity 220ms var(--ease-out) 100ms,
+    visibility 0s;
+}
+
+/* Anchored where the panel's right edge is (it grows leftward). */
+.status-panel__frame {
+  position: absolute;
+  top: var(--pill-h);
+  right: var(--pill-right-gap);
+  pointer-events: auto;
+}
+
+.status-panel__content {
+  transition:
+    opacity 200ms var(--ease-out),
+    transform 260ms var(--ease-out);
+
+  @starting-style {
+    opacity: 0;
+    transform: translateY(-6px);
+  }
+}
+
+/* The panel names what it shows, inside it: the pill above keeps its icons. */
+.status-panel__title {
+  margin: 0;
+  padding: 12px 16px 0;
+  font-size: 13px;
+  font-weight: 650;
+  letter-spacing: -0.005em;
+  color: var(--text-1);
+}
+
+.status-panel__body {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 10px 16px 14px;
+  max-height: 540px;
+  /* The sliders' runners extend past their track (they move by transform):
+     they must not make the panel scroll sideways. */
+  overflow-x: hidden;
+  overflow-y: auto;
+  /* It scrolls with the wheel; a scrollbar would only add a line. */
+  scrollbar-width: none;
+}
+
+.status-panel__body::-webkit-scrollbar {
+  display: none;
+}
+
+/* A long panel scrolls; its rows keep their height instead of being squeezed. */
+.status-panel__body > * {
+  flex-shrink: 0;
+}
+
+.status-section {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.status-section__title {
+  margin: 0;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--text-3);
+}
+
+.status-note {
+  margin: 0;
+  padding: 7px 10px;
+  border-radius: var(--radius-row);
+  background: var(--fill-2);
+  font-size: 12px;
+  color: var(--text-2);
+}
+
+.status-meter {
+  height: 6px;
+  border-radius: 3px;
+  background: var(--fill-4);
+  overflow: hidden;
+}
+
+.status-meter__fill {
+  display: block;
+  height: 100%;
+  background: var(--text-1);
+  transform-origin: left center;
+  transition: transform 500ms var(--ease-out);
+}
+
+.status-meter[data-tone="charging"] .status-meter__fill { background: #34c77b; }
+.status-meter[data-tone="low"] .status-meter__fill { background: #ef5a4c; }
+.status-meter[data-tone="saver"] .status-meter__fill { background: #e9b949; }
+
+.status-segmented {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(var(--count), 1fr);
+  padding: 3px;
+  border-radius: 10px;
+  background: var(--fill-2);
+}
+
+.status-segmented__thumb {
+  position: absolute;
+  top: 3px;
+  bottom: 3px;
+  left: 3px;
+  width: calc((100% - 6px) / var(--count));
+  border-radius: 7px;
+  background: var(--ink-4);
+  box-shadow: 0 1px 2px var(--keycap-shade), inset 0 1px 0 var(--highlight);
+  transform: translateX(calc(var(--index) * 100%));
+  transition: transform 260ms var(--ease-out);
+}
+
+.status-segmented__option {
+  position: relative;
+  min-width: 0;
+  height: 28px;
+  padding: 0 4px;
+  border: 0;
+  background: none;
+  color: var(--text-2);
+  font: inherit;
+  font-size: 11.5px;
+  font-weight: 550;
+  /* The panel is as narrow as the pill: a long label is cut, never spills over. */
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  cursor: default;
+  transition: color 160ms var(--ease-out), transform 140ms var(--ease-out);
+}
+
+.status-segmented__option[aria-checked="true"] {
+  color: var(--text-1);
+}
+
+.status-segmented__option:active {
+  transform: scale(0.97);
+}
+
+.status-link {
+  display: inline-flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  height: 32px;
+  /* The text lines up with the panel's content; the hover fill spills past it. */
+  margin: 0 -10px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: var(--radius-row);
+  background: none;
+  color: var(--text-2);
+  font: inherit;
+  font-size: 12px;
+  cursor: default;
+  transition: background-color 140ms var(--ease-out), color 140ms var(--ease-out);
+}
+
+.status-link:hover {
+  background: var(--fill-2);
+  color: var(--text-1);
+}
+
+.status-icon-button {
+  display: inline-grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  color: var(--text-2);
+  cursor: default;
+  transition: background-color 140ms var(--ease-out), transform 140ms var(--ease-out);
+}
+
+.status-icon-button:hover {
+  background: var(--fill-3);
+  color: var(--text-1);
+}
+
+.status-icon-button:active {
+  transform: scale(0.94);
+}
+
+/* ---------- Battery ---------- */
+
+.battery-glyph {
+  --battery-w: 21px;
+  --battery-h: 10px;
+  display: inline-flex;
+  align-items: center;
+  gap: 1px;
+}
+
+.battery-glyph[data-size="large"] {
+  --battery-w: 44px;
+  --battery-h: 21px;
+}
+
+.battery-glyph__body {
+  position: relative;
+  width: var(--battery-w);
+  height: var(--battery-h);
+  padding: 1.5px;
+  border: 1px solid currentColor;
+  border-radius: calc(var(--battery-h) * 0.3);
+  opacity: 0.95;
+}
+
+.battery-glyph[data-size="large"] .battery-glyph__body {
+  padding: 2.5px;
+  border-width: 1.5px;
+}
+
+.battery-glyph__fill {
+  display: block;
+  height: 100%;
+  border-radius: calc(var(--battery-h) * 0.16);
+  background: currentColor;
+  transform-origin: left center;
+  transition: transform 500ms var(--ease-out), background-color 300ms var(--ease-out);
+}
+
+.battery-glyph[data-tone="charging"] .battery-glyph__fill { background: #34c77b; }
+.battery-glyph[data-tone="low"] .battery-glyph__fill { background: #ef5a4c; }
+.battery-glyph[data-tone="saver"] .battery-glyph__fill { background: #e9b949; }
+
+.battery-glyph__bolt {
+  position: absolute;
+  inset: 0;
+  margin: auto;
+  width: 70%;
+  height: 120%;
+  color: var(--status-ink);
+  filter: drop-shadow(0 0 1px rgb(0 0 0 / 0.6));
+}
+
+.battery-glyph__nub {
+  width: calc(var(--battery-h) * 0.16);
+  height: calc(var(--battery-h) * 0.4);
+  border-radius: 0 1px 1px 0;
+  background: currentColor;
+  opacity: 0.7;
+}
+
+.battery-hero {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding-top: 4px;
+}
+
+.battery-hero__text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.battery-hero__value {
+  font-size: 26px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.1;
+}
+
+.battery-hero__caption {
+  font-size: 12.5px;
+  color: var(--text-2);
+}
+
+/* ---------- Clock ---------- */
+
+.clock-hero {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: baseline;
+  row-gap: 2px;
+  padding-top: 4px;
+}
+
+.clock-hero__time {
+  font-size: 30px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.1;
+}
+
+.clock-hero__date {
+  grid-column: 1 / -1;
+  font-size: 12.5px;
+  color: var(--text-2);
+}
+
+.clock-hero__date::first-letter {
+  text-transform: uppercase;
+}
+
+.clock-hero__week {
+  grid-row: 1;
+  grid-column: 2;
+  font-size: 11.5px;
+  color: var(--text-3);
+}
+
+.calendar {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  overflow: hidden;
+}
+
+.calendar__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.calendar__month {
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.calendar__month::first-letter {
+  text-transform: uppercase;
+}
+
+.calendar__nav {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.calendar__today {
+  height: 24px;
+  margin-right: 4px;
+  padding: 0 9px;
+  border: 0;
+  border-radius: 12px;
+  background: var(--accent-soft);
+  color: var(--accent-strong);
+  font: inherit;
+  font-size: 11.5px;
+  font-weight: 600;
+  cursor: default;
+  transition: transform 140ms var(--ease-out);
+
+  @starting-style {
+    opacity: 0;
+    transform: scale(0.9);
+  }
+}
+
+.calendar__today:active {
+  transform: scale(0.96);
+}
+
+.calendar__weekdays,
+.calendar__week {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+}
+
+.calendar__weekdays span {
+  display: grid;
+  place-items: center;
+  height: 22px;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--text-3);
+  text-transform: uppercase;
+}
+
+.calendar__grid {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  transition:
+    opacity 200ms var(--ease-out),
+    transform 260ms var(--ease-out);
+
+  @starting-style {
+    opacity: 0;
+  }
+}
+
+.calendar__grid[data-direction="forward"] {
+  @starting-style {
+    transform: translateX(14px);
+  }
+}
+
+.calendar__grid[data-direction="back"] {
+  @starting-style {
+    transform: translateX(-14px);
+  }
+}
+
+.calendar__day {
+  display: grid;
+  place-items: center;
+  height: 32px;
+  border-radius: 9px;
+  font-size: 12.5px;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-1);
+}
+
+.calendar__day[data-outside] {
+  color: var(--text-4);
+}
+
+.calendar__day[data-today] {
+  background: var(--accent);
+  color: var(--accent-ink);
+  font-weight: 650;
+}
+
+/* ---------- Sound ---------- */
+
+.status-summary__ellipsis {
+  max-width: 220px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* The fill scales and the thumb rides a rail as wide as its travel: both
+   move by transform only. */
+.level-slider {
+  --thumb: 14px;
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  height: 22px;
+  touch-action: none;
+  cursor: default;
+  outline: none;
+}
+
+.level-slider__track {
+  position: absolute;
+  top: 50%;
+  right: 0;
+  left: 0;
+  height: 5px;
+  margin-top: -2.5px;
+  border-radius: 3px;
+  background: var(--fill-4);
+  overflow: hidden;
+}
+
+.level-slider__fill {
+  display: block;
+  height: 100%;
+  background: var(--accent);
+  transform: scaleX(var(--level));
+  transform-origin: left center;
+  transition: transform 140ms var(--ease-out), background-color 200ms var(--ease-out);
+}
+
+.level-slider__rail {
+  position: absolute;
+  top: 50%;
+  left: 0;
+  width: calc(100% - var(--thumb));
+  height: 0;
+}
+
+.level-slider__runner {
+  position: absolute;
+  inset: 0;
+  transform: translateX(calc(var(--level) * 100%));
+  transition: transform 140ms var(--ease-out);
+}
+
+.level-slider__thumb {
+  position: absolute;
+  top: calc(var(--thumb) / -2);
+  left: 0;
+  width: var(--thumb);
+  height: var(--thumb);
+  border-radius: 50%;
+  background: var(--toggle-thumb);
+  box-shadow: 0 1px 3px rgb(0 0 0 / 0.35), 0 0 0 0.5px rgb(0 0 0 / 0.1);
+  transition: transform 140ms var(--ease-out);
+}
+
+/* Dragging follows the pointer exactly: no easing lag behind it. */
+.level-slider[data-dragging] .level-slider__fill,
+.level-slider[data-dragging] .level-slider__runner {
+  transition: none;
+}
+
+.level-slider[data-dragging] .level-slider__thumb,
+.level-slider:active .level-slider__thumb {
+  transform: scale(1.12);
+}
+
+.level-slider[data-muted] .level-slider__fill {
+  background: var(--text-4);
+}
+
+.level-slider:focus-visible .level-slider__thumb {
+  box-shadow: 0 0 0 3px var(--accent-line), 0 1px 3px rgb(0 0 0 / 0.35);
+}
+
+/* The volume under the pill: a mini gauge filling from the left, the
+   speaker at its start and the level at its end. */
+
+/* The tongue holds it with a thin margin, as a phone's volume control. */
+.status-summary:has(.volume-hud) {
+  padding: 2px 5px 5px;
+}
+
+.volume-hud {
+  display: flex;
+}
+
+.level-gauge {
+  --level: 0;
+  position: relative;
+  width: 108px;
+  height: 22px;
+  /* Concentric with the tongue's corners (12px) around a 5px margin. */
+  border-radius: 7px;
+  background: color-mix(in srgb, var(--status-ink) 18%, transparent);
+  overflow: hidden;
+  touch-action: none;
+  cursor: default;
+  outline: none;
+  transition: transform 160ms var(--ease-out);
+}
+
+.level-gauge:active {
+  transform: scale(0.97);
+}
+
+.level-gauge:focus-visible {
+  box-shadow: 0 0 0 2px var(--accent-line);
+}
+
+.level-gauge__fill {
+  position: absolute;
+  inset: 0;
+  background: var(--status-ink);
+  transform: scaleX(var(--level));
+  transform-origin: left center;
+  transition:
+    transform 140ms var(--ease-out),
+    opacity 200ms var(--ease-out);
+}
+
+.level-gauge[data-dragging] .level-gauge__fill {
+  transition: none;
+}
+
+.level-gauge[data-muted] .level-gauge__fill {
+  opacity: 0.35;
+}
+
+.level-gauge__content {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 7px;
+  pointer-events: none;
+}
+
+.volume-hud__icon,
+.volume-hud__value {
+  color: var(--status-ink);
+  transition: color 160ms var(--ease-out);
+}
+
+/* Once the fill covers them, they take the pill's own color. */
+.volume-hud__icon[data-covered],
+.volume-hud__value[data-covered] {
+  color: var(--bezel-black);
+}
+
+.volume-hud__value {
+  font-size: 10.5px;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+}
+
+.level-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.level-row__mute {
+  flex: none;
+  margin-left: -5px;
+}
+
+.level-row__mute[data-muted] {
+  color: var(--text-3);
+}
+
+.level-row__value {
+  flex: none;
+  width: 38px;
+  text-align: right;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-2);
+}
+
+.device-list {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.device-list__item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  height: 30px;
+  margin: 0 -8px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: var(--radius-tile);
+  background: none;
+  color: var(--text-2);
+  font: inherit;
+  font-size: 12px;
+  text-align: left;
+  cursor: default;
+  transition: background-color 140ms var(--ease-out), color 140ms var(--ease-out);
+}
+
+.device-list__item:hover {
+  background: var(--fill-2);
+  color: var(--text-1);
+}
+
+.device-list__item[aria-checked="true"] {
+  color: var(--text-1);
+  font-weight: 550;
+}
+
+.device-list__name {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.device-list__check {
+  flex: none;
+  color: var(--accent-strong);
+}
+
+.mixer {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.mixer-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.mixer-row__identity {
+  position: relative;
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border: 0;
+  border-radius: 9px;
+  background: var(--fill-2);
+  color: var(--text-2);
+  cursor: default;
+  transition: transform 140ms var(--ease-out), opacity 160ms var(--ease-out);
+}
+
+.mixer-row__identity:active {
+  transform: scale(0.94);
+}
+
+.mixer-row__identity[data-muted] img,
+.mixer-row__identity[data-muted] .mixer-row__placeholder {
+  opacity: 0.4;
+}
+
+.mixer-row__muted-badge {
+  position: absolute;
+  right: -3px;
+  bottom: -3px;
+  padding: 2px;
+  border-radius: 50%;
+  background: var(--ink-4);
+  color: var(--text-1);
+  width: 14px;
+  height: 14px;
+}
+
+/* A soft light under the icon of an app making sound. */
+.mixer-row__identity::after {
+  content: "";
+  position: absolute;
+  bottom: -4px;
+  left: 50%;
+  width: 4px;
+  height: 4px;
+  margin-left: -2px;
+  border-radius: 50%;
+  background: var(--accent);
+  opacity: 0;
+  transform: scale(0.5);
+  transition: opacity 200ms var(--ease-out), transform 200ms var(--ease-out);
+}
+
+.mixer-row[data-playing] .mixer-row__identity::after {
+  opacity: 1;
+  transform: scale(1);
+}
+
+.mixer-row__main {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+
+.mixer-row__name {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 12px;
+}
+
+.mixer-row__label {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  color: var(--text-1);
+}
+
+.mixer-row__value {
+  flex: none;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-3);
+}
+
+.mixer-row .level-slider {
+  --thumb: 12px;
+  height: 14px;
+}
+
+.mixer-row .level-slider__track {
+  height: 4px;
+  margin-top: -2px;
+}
+
+/* ---------- Disclosure ---------- */
+
+.disclosure__header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: calc(100% + 16px);
+  height: 30px;
+  margin: 0 -8px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: var(--radius-tile);
+  background: none;
+  color: var(--text-2);
+  font: inherit;
+  font-size: 12px;
+  text-align: left;
+  cursor: default;
+  transition: background-color 140ms var(--ease-out), color 140ms var(--ease-out);
+}
+
+.disclosure__header:hover {
+  background: var(--fill-2);
+  color: var(--text-1);
+}
+
+.disclosure__label {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.disclosure__aside {
+  flex: none;
+  font-size: 11.5px;
+  color: var(--text-3);
+  font-variant-numeric: tabular-nums;
+}
+
+.disclosure__caret {
+  flex: none;
+  color: var(--text-3);
+  transition: transform 220ms var(--ease-out);
+}
+
+.disclosure[data-open="false"] .disclosure__caret {
+  transform: rotate(-90deg);
+}
+
+/* The panel's shape grows to make room; the content fades in where it lands. */
+.disclosure__content {
+  padding-top: 4px;
+  transition:
+    opacity 200ms var(--ease-out) 60ms,
+    transform 240ms var(--ease-out) 60ms;
+
+  @starting-style {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+}
+
+.device-current {
+  color: var(--text-1);
+  font-weight: 550;
+}
+
+/* ---------- Network ---------- */
+
+.adapter-choice {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.adapter-choice__hardware {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-size: 11px;
+  color: var(--text-3);
+}
+
+.status-switch-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-top: 2px;
+}
+
+.status-switch-row__label {
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.status-switch {
+  position: relative;
+  flex: none;
+  width: 36px;
+  height: 21px;
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  background: var(--fill-4);
+  cursor: default;
+  transition: background-color 180ms var(--ease-out);
+}
+
+.status-switch[aria-checked="true"] {
+  background: var(--accent);
+}
+
+.status-switch__thumb {
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 17px;
+  height: 17px;
+  border-radius: 50%;
+  background: var(--toggle-thumb);
+  box-shadow: 0 1px 2px rgb(0 0 0 / 0.3);
+  transition: transform 200ms var(--ease-out);
+}
+
+.status-switch[aria-checked="true"] .status-switch__thumb {
+  transform: translateX(15px);
+}
+
+.status-switch:active .status-switch__thumb {
+  transform: scale(0.92);
+}
+
+.status-switch[aria-checked="true"]:active .status-switch__thumb {
+  transform: translateX(15px) scale(0.92);
+}
+
+.connection-card {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  padding: 10px 10px 10px 12px;
+  border-radius: var(--radius-group);
+  background: var(--fill-2);
+}
+
+.connection-card__icon {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  background: var(--accent-soft);
+  color: var(--accent-strong);
+}
+
+.connection-card[data-kind="offline"] .connection-card__icon,
+.connection-card[data-internet="false"] .connection-card__icon {
+  background: var(--fill-3);
+  color: var(--text-3);
+}
+
+.connection-card__text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.connection-card__name {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.connection-card__state {
+  font-size: 11.5px;
+  color: var(--text-3);
+}
+
+.status-pill-button {
+  flex: none;
+  height: 26px;
+  padding: 0 11px;
+  border: 0;
+  border-radius: 13px;
+  background: var(--fill-3);
+  color: var(--text-1);
+  font: inherit;
+  font-size: 11.5px;
+  font-weight: 550;
+  cursor: default;
+  transition: background-color 140ms var(--ease-out), transform 140ms var(--ease-out);
+}
+
+.status-pill-button:hover {
+  background: var(--fill-4);
+}
+
+.status-pill-button:active {
+  transform: scale(0.96);
+}
+
+.status-note--action {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  line-height: 1.4;
+}
+
+.status-muted {
+  margin: 0;
+  font-size: 12px;
+  color: var(--text-3);
+}
+
+.wifi-list {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.wifi-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 32px;
+  margin: 0 -8px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: var(--radius-tile);
+  background: none;
+  color: var(--text-1);
+  font: inherit;
+  font-size: 12.5px;
+  text-align: left;
+  cursor: default;
+  transition: background-color 140ms var(--ease-out);
+
+  @starting-style {
+    opacity: 0;
+  }
+}
+
+.wifi-row:hover {
+  background: var(--fill-2);
+}
+
+.wifi-row__signal {
+  flex: none;
+  color: var(--text-2);
+}
+
+.wifi-row__name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.wifi-row__tag {
+  flex: none;
+  font-size: 11px;
+  color: var(--text-3);
+}
+
+.wifi-row__lock {
+  flex: none;
+  color: var(--text-3);
+}
+
+.wifi-row__check {
+  flex: none;
+  color: var(--accent-strong);
+}
+
+.status-text-button {
+  align-self: flex-start;
+  height: 26px;
+  margin-left: -8px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: var(--radius-tile);
+  background: none;
+  color: var(--accent-strong);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 550;
+  cursor: default;
+  transition: background-color 140ms var(--ease-out);
+}
+
+.status-text-button:hover {
+  background: var(--accent-soft);
+}
+
+/* ---------- Bluetooth ---------- */
+
+.bluetooth-list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.bluetooth-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0 -8px;
+  padding: 6px 8px;
+  border: 0;
+  border-radius: var(--radius-row);
+  background: none;
+  color: var(--text-1);
+  font: inherit;
+  text-align: left;
+  cursor: default;
+  transition: background-color 140ms var(--ease-out);
+}
+
+.bluetooth-row:hover {
+  background: var(--fill-2);
+}
+
+.bluetooth-row__icon {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 9px;
+  background: var(--fill-2);
+  color: var(--text-2);
+  transition: background-color 200ms var(--ease-out), color 200ms var(--ease-out);
+}
+
+.bluetooth-row[data-connected] .bluetooth-row__icon {
+  background: var(--accent-soft);
+  color: var(--accent-strong);
+}
+
+.bluetooth-row__text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.bluetooth-row__name {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-size: 12.5px;
+  font-weight: 550;
+}
+
+.bluetooth-row__state {
+  font-size: 11px;
+  color: var(--text-3);
+}
+
+/* ---------- Background apps ---------- */
+
+.tray-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.tray-pill img {
+  display: block;
+}
+
+.tray-pill__more {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--status-ink-dim);
+  font-variant-numeric: tabular-nums;
+}
+
+.tray-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(44px, 1fr));
+  gap: 4px;
+  padding-top: 2px;
+}
+
+.tray-grid__icon {
+  display: grid;
+  place-items: center;
+  height: 44px;
+  border: 0;
+  border-radius: 12px;
+  background: var(--fill-1);
+  cursor: default;
+  transition:
+    background-color 140ms var(--ease-out),
+    transform 140ms var(--ease-out);
+
+  @starting-style {
+    opacity: 0;
+    transform: scale(0.94);
+  }
+}
+
+.tray-grid__icon:hover {
+  background: var(--fill-3);
+}
+
+.tray-grid__icon:active {
+  transform: scale(0.94);
+}
+
+.tray-grid__icon:focus-visible {
+  outline: 1.5px solid var(--accent);
+  outline-offset: 1px;
+}
+
+.tray-label {
+  min-height: 16px;
+  margin: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-size: 12px;
+  color: var(--text-2);
+}
+
+/* ---------- Motion preferences ---------- */
+
+@media (prefers-reduced-motion: reduce) {
+  .status-stage,
+  .status-stage[data-mode] {
+    --morph: 0ms linear;
+  }
+
+  .status-panel__content,
+  .calendar__grid,
+  .status-segmented__thumb {
+    transition: opacity 160ms var(--ease-out);
+
+    @starting-style {
+      transform: none;
+    }
+  }
+}

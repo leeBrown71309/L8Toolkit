@@ -9,11 +9,12 @@ import {
   Sparkle,
   TextAa,
   Timer,
+  WifiHigh,
 } from "@phosphor-icons/react";
 import type { ComponentType } from "react";
 
 import type { MessageKey } from "../i18n/messages/en";
-import { DockGlyph, NotchGlyph } from "./components/nav-glyphs";
+import { DockGlyph, NotchGlyph, StatusGlyph } from "./components/nav-glyphs";
 
 export type SectionKey =
   | "general"
@@ -26,6 +27,8 @@ export type SectionKey =
   | "recents"
   | "displays"
   | "quickAccent"
+  | "statusArea"
+  | "statusAppearance"
   | "dock"
   | "updates";
 
@@ -38,7 +41,7 @@ export interface NavigationItem {
   icon: NavigationIcon;
 }
 
-export type NavigationGroupKey = "notch" | "dock";
+export type NavigationGroupKey = "notch" | "statusArea" | "dock";
 
 /** Features grouped by where they live on screen; each group folds. */
 export interface NavigationGroup {
@@ -61,6 +64,15 @@ export const NAVIGATION_GROUPS: NavigationGroup[] = [
       { key: "recents", labelKey: "nav.recents", icon: ClockCounterClockwise },
       { key: "displays", labelKey: "nav.displays", icon: Monitor },
       { key: "quickAccent", labelKey: "nav.quickAccent", icon: TextAa },
+    ],
+  },
+  {
+    key: "statusArea",
+    labelKey: "nav.group.statusArea",
+    icon: StatusGlyph,
+    items: [
+      { key: "statusArea", labelKey: "nav.statusArea", icon: WifiHigh },
+      { key: "statusAppearance", labelKey: "nav.statusAppearance", icon: Palette },
     ],
   },
   {

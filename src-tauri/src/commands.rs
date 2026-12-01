@@ -20,6 +20,7 @@ use crate::search::{SearchResult, SearchSection, SearchService};
 use crate::settings::{AppSettings, SettingsStore};
 use crate::settings_sync::{self, SettingsSnapshot};
 use crate::settings_window;
+use crate::status_area::{self, bluetooth, network, sound, tray, DrawnRect, StatusAreaSnapshot, SystemPage};
 use crate::timer::{self, TimerRequest, TimerService, TimerSnapshot};
 use crate::updates::{self, UpdateService, UpdateState};
 use crate::usage::UsageStore;
@@ -318,6 +319,113 @@ pub fn dock_ready(app: AppHandle) {
 #[tauri::command]
 pub fn dock_set_width(app: AppHandle, width: f64) {
     dock::set_width(&app, width);
+}
+
+/// What the status area shows when its page loads (then events keep it current).
+#[tauri::command]
+pub fn status_area_state(app: AppHandle) -> StatusAreaSnapshot {
+    status_area::snapshot(&app)
+}
+
+/// The status area's page has drawn itself: its window can be shown.
+#[tauri::command]
+pub fn status_area_ready(app: AppHandle) {
+    status_area::page_ready(&app);
+}
+
+/// What the status area draws (CSS px rectangles), whether its panel is open
+/// and whether the pill is on screen (folded away, the rects say where it would be).
+#[tauri::command]
+pub fn status_area_layout(app: AppHandle, rects: Vec<DrawnRect>, panel_open: bool, present: bool) {
+    status_area::set_layout(&app, rects, panel_open, present);
+}
+
+#[tauri::command]
+pub fn status_area_set_power_mode(app: AppHandle, mode: platform::PowerMode) -> Result<(), String> {
+    status_area::set_power_mode(&app, mode)
+}
+
+/// A link from a panel to the matching page of Windows' Settings.
+#[tauri::command]
+pub fn status_area_open_system_page(page: SystemPage) -> Result<(), String> {
+    status_area::open_system_page(page)
+}
+
+/// Sound calls go through COM: off the main thread, which draws the windows.
+async fn off_main_thread<T: Send + 'static>(work: impl FnOnce() -> Result<T, String> + Send + 'static) -> Result<T, String> {
+    tauri::async_runtime::spawn_blocking(work).await.map_err(|error| error.to_string())?
+}
+
+/// The default output's (or microphone's) level, 0 to 1.
+#[tauri::command]
+pub async fn status_area_set_volume(flow: platform::AudioFlow, volume: f32) -> Result<(), String> {
+    off_main_thread(move || sound::set_volume(flow, volume)).await
+}
+
+#[tauri::command]
+pub async fn status_area_set_mute(flow: platform::AudioFlow, muted: bool) -> Result<(), String> {
+    off_main_thread(move || sound::set_mute(flow, muted)).await
+}
+
+/// Makes a device the default one for its direction.
+#[tauri::command]
+pub async fn status_area_set_default_device(id: String) -> Result<(), String> {
+    off_main_thread(move || sound::set_default_device(&id)).await
+}
+
+/// The sound panel opened (true) or closed: returns the mixer's apps while it is open.
+#[tauri::command]
+pub async fn status_area_watch_mixer(app: AppHandle, watched: bool) -> Result<Vec<platform::AppAudio>, String> {
+    off_main_thread(move || Ok(sound::watch_mixer(&app, watched))).await
+}
+
+#[tauri::command]
+pub async fn status_area_set_app_volume(app: AppHandle, id: String, volume: f32) -> Result<(), String> {
+    off_main_thread(move || sound::set_app_volume(&app, &id, volume)).await
+}
+
+/// The network panel opened (true) or closed: returns the networks in range while it is open.
+#[tauri::command]
+pub async fn status_area_watch_networks(
+    app: AppHandle,
+    watched: bool,
+    adapter: Option<String>,
+) -> Result<platform::WifiScan, String> {
+    off_main_thread(move || Ok(network::watch_networks(&app, watched, adapter))).await
+}
+
+/// A click on a background app's icon, at a point of the status area (CSS px),
+/// passed on to the app (it opens its window or its menu).
+#[tauri::command]
+pub fn status_area_tray_click(app: AppHandle, id: String, click: platform::TrayClick, x: f64, y: f64) -> Result<(), String> {
+    tray::click(&app, &id, click, x, y)
+}
+
+/// Switches the Bluetooth radio.
+#[tauri::command]
+pub async fn status_area_set_bluetooth(on: bool) -> Result<(), String> {
+    off_main_thread(move || bluetooth::set(on)).await
+}
+
+/// Joins a Wi-Fi network Windows already knows.
+#[tauri::command]
+pub async fn status_area_connect_wifi(app: AppHandle, adapter: Option<String>, ssid: String) -> Result<(), String> {
+    off_main_thread(move || network::connect(&app, adapter.as_deref(), &ssid)).await
+}
+
+#[tauri::command]
+pub async fn status_area_disconnect_wifi(app: AppHandle, adapter: Option<String>) -> Result<(), String> {
+    off_main_thread(move || network::disconnect(&app, adapter.as_deref())).await
+}
+
+#[tauri::command]
+pub async fn status_area_set_wifi(app: AppHandle, adapter: Option<String>, on: bool) -> Result<(), String> {
+    off_main_thread(move || network::set_wifi(&app, adapter.as_deref(), on)).await
+}
+
+#[tauri::command]
+pub async fn status_area_set_app_mute(app: AppHandle, id: String, muted: bool) -> Result<(), String> {
+    off_main_thread(move || sound::set_app_mute(&app, &id, muted)).await
 }
 
 #[tauri::command]

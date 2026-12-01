@@ -355,6 +355,96 @@ pub fn battery_status() -> Option<crate::platform::BatteryStatus> {
     None
 }
 
+pub fn power_status() -> Option<crate::platform::PowerStatus> {
+    None
+}
+
+pub fn set_power_mode(_mode: crate::platform::PowerMode) -> Result<(), String> {
+    Err(UNSUPPORTED.to_string())
+}
+
+pub fn watch_bluetooth(_on_change: crate::platform::BluetoothChangeHandler) -> Result<(), String> {
+    Err(UNSUPPORTED.to_string())
+}
+
+pub fn bluetooth_snapshot() -> crate::platform::BluetoothSnapshot {
+    crate::platform::BluetoothSnapshot::default()
+}
+
+pub fn set_bluetooth(_on: bool) -> Result<(), String> {
+    Err(UNSUPPORTED.to_string())
+}
+
+pub fn start_tray_host(_on_change: crate::platform::TrayChangeHandler) -> Result<(), String> {
+    Err(UNSUPPORTED.to_string())
+}
+
+pub fn stop_tray_host() {}
+
+pub fn click_tray_icon(_id: &str, _click: crate::platform::TrayClick, _x: i32, _y: i32) -> Result<(), String> {
+    Err(UNSUPPORTED.to_string())
+}
+
+pub fn network_snapshot() -> crate::platform::NetworkSnapshot {
+    crate::platform::NetworkSnapshot::default()
+}
+
+pub fn wifi_networks(_adapter: Option<&str>, _scan: bool) -> crate::platform::WifiScan {
+    crate::platform::WifiScan::default()
+}
+
+pub fn connect_wifi(_adapter: Option<&str>, _ssid: &str) -> Result<(), String> {
+    Err(UNSUPPORTED.to_string())
+}
+
+pub fn disconnect_wifi(_adapter: Option<&str>) -> Result<(), String> {
+    Err(UNSUPPORTED.to_string())
+}
+
+pub fn set_wifi_radio(_adapter: Option<&str>, _on: bool) -> Result<(), String> {
+    Err(UNSUPPORTED.to_string())
+}
+
+pub fn watch_network(_on_change: crate::platform::NetworkChangeHandler) -> Result<(), String> {
+    Err(UNSUPPORTED.to_string())
+}
+
+pub fn sound_snapshot() -> crate::platform::SoundSnapshot {
+    crate::platform::SoundSnapshot::default()
+}
+
+pub fn sound_levels() -> (Option<crate::platform::AudioEndpoint>, Option<crate::platform::AudioEndpoint>) {
+    (None, None)
+}
+
+pub fn watch_sound(_on_change: crate::platform::SoundChangeHandler) -> Result<(), String> {
+    Err(UNSUPPORTED.to_string())
+}
+
+pub fn set_endpoint_volume(_flow: crate::platform::AudioFlow, _volume: f32) -> Result<(), String> {
+    Err(UNSUPPORTED.to_string())
+}
+
+pub fn set_endpoint_mute(_flow: crate::platform::AudioFlow, _muted: bool) -> Result<(), String> {
+    Err(UNSUPPORTED.to_string())
+}
+
+pub fn set_default_audio_device(_id: &str) -> Result<(), String> {
+    Err(UNSUPPORTED.to_string())
+}
+
+pub fn audio_apps() -> Vec<crate::platform::AppAudio> {
+    Vec::new()
+}
+
+pub fn set_app_volume(_id: &str, _volume: f32) -> Result<(), String> {
+    Err(UNSUPPORTED.to_string())
+}
+
+pub fn set_app_mute(_id: &str, _muted: bool) -> Result<(), String> {
+    Err(UNSUPPORTED.to_string())
+}
+
 pub fn memory_load() -> Option<u8> {
     None
 }

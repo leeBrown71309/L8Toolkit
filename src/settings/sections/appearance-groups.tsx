@@ -4,7 +4,7 @@ import { useI18n } from "../../i18n/i18n-context";
 import type { MessageKey } from "../../i18n/messages/en";
 import { ACCENT_PRESETS, resolveAccent } from "../../shared/appearance";
 import type { AccentColor, AppearanceSettings, Material, ThemeMode } from "../../shared/types";
-import { Segmented, SettingRow, SettingsGroup } from "../components/controls";
+import { Segmented, SettingRow, SettingsGroup, Toggle } from "../components/controls";
 
 const THEMES: { value: ThemeMode; labelKey: MessageKey }[] = [
   { value: "system", labelKey: "appearance.theme.system" },
@@ -34,11 +34,19 @@ interface AppearanceGroupsProps {
   systemAccentColor: string | null;
   /** What the accent colors on this surface. */
   accentDescription: string;
+  /** Texts of the "folded shape follows the theme" switch; left out where there is no folded shape (the dock). */
+  compact?: { label: string; description: string };
   onChange: (patch: Partial<AppearanceSettings>) => void;
 }
 
-/** Theme, material and accent color of one surface (the notch, or the dock). */
-export function AppearanceGroups({ appearance, systemAccentColor, accentDescription, onChange: update }: AppearanceGroupsProps) {
+/** Theme, material and accent color of one surface (the notch, the status area or the dock). */
+export function AppearanceGroups({
+  appearance,
+  systemAccentColor,
+  accentDescription,
+  compact,
+  onChange: update,
+}: AppearanceGroupsProps) {
   const { t } = useI18n();
 
   return (
@@ -56,6 +64,21 @@ export function AppearanceGroups({ appearance, systemAccentColor, accentDescript
             />
           }
         />
+        {compact && (
+          <SettingRow
+            label={compact.label}
+            description={compact.description}
+            disabled={appearance.theme === "dark"}
+            control={
+              <Toggle
+                label={compact.label}
+                checked={appearance.compactFollowsTheme}
+                disabled={appearance.theme === "dark"}
+                onChange={(compactFollowsTheme) => update({ compactFollowsTheme })}
+              />
+            }
+          />
+        )}
       </SettingsGroup>
 
       <SettingsGroup title={t("appearance.material")}>

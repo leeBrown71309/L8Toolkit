@@ -108,6 +108,11 @@ impl MediaService {
         self.current.lock().map(|current| current.is_some()).unwrap_or(false)
     }
 
+    /// Something is playing right now (a paused session does not count).
+    pub fn is_playing(&self) -> bool {
+        self.current.lock().map(|current| current.as_ref().is_some_and(|state| state.playing)).unwrap_or(false)
+    }
+
     fn sessions(&self) -> Option<Arc<MediaSessions>> {
         self.sessions.lock().unwrap_or_else(|poisoned| poisoned.into_inner()).clone()
     }
@@ -319,7 +324,9 @@ fn publish(app: &AppHandle, next: Option<NowPlaying>) {
             (Some(previous), Some(candidate)) => is_meaningful_change(previous, candidate),
             _ => true,
         };
-        let presence_changed = current.is_some() != next.is_some();
+        // Playing or pausing matters too: a hidden notch shows only while media plays.
+        let presence_changed = current.is_some() != next.is_some()
+            || current.as_ref().map(|state| state.playing) != next.as_ref().map(|state| state.playing);
         if let (Some(previous), Some(candidate)) = (current.as_ref(), next.as_ref()) {
             if previous.title != candidate.title || previous.artist != candidate.artist {
                 log::info!("New track from {} (playing: {})", candidate.source_name, candidate.playing);
@@ -338,7 +345,8 @@ fn publish(app: &AppHandle, next: Option<NowPlaying>) {
     }
     if presence_changed {
         match next.as_ref() {
-            Some(playing) => log::info!("Media session from {} detected", playing.source_name),
+            Some(state) if state.playing => log::info!("Media playing from {}", state.source_name),
+            Some(state) => log::info!("Media session from {} (paused)", state.source_name),
             None => log::info!("No media session anymore"),
         }
         notch::sync_idle_visibility(app);

@@ -27,6 +27,7 @@ mod settings_sync;
 mod settings_window;
 mod start;
 mod status;
+mod status_area;
 mod timer;
 mod tray;
 mod updates;
@@ -96,9 +97,11 @@ pub fn run() {
                 log::debug!("Close asked for the notch window: folding it instead");
                 notch::collapse(window.app_handle(), true);
             }
-            // Same for the dock: only its setting removes it.
+            // Same for the dock and the status area: only their settings remove them.
             tauri::WindowEvent::CloseRequested { api, .. }
-                if window.label() == dock::DOCK_WINDOW_LABEL || window.label() == dock::POPOVER_WINDOW_LABEL =>
+                if window.label() == dock::DOCK_WINDOW_LABEL
+                    || window.label() == dock::POPOVER_WINDOW_LABEL
+                    || window.label() == status_area::WINDOW_LABEL =>
             {
                 api.prevent_close();
             }
@@ -144,6 +147,23 @@ pub fn run() {
             commands::dock_task_view,
             commands::dock_volume,
             commands::dock_set_width,
+            commands::status_area_state,
+            commands::status_area_ready,
+            commands::status_area_layout,
+            commands::status_area_set_power_mode,
+            commands::status_area_open_system_page,
+            commands::status_area_set_volume,
+            commands::status_area_set_mute,
+            commands::status_area_set_default_device,
+            commands::status_area_watch_mixer,
+            commands::status_area_set_app_volume,
+            commands::status_area_set_app_mute,
+            commands::status_area_tray_click,
+            commands::status_area_set_bluetooth,
+            commands::status_area_watch_networks,
+            commands::status_area_connect_wifi,
+            commands::status_area_disconnect_wifi,
+            commands::status_area_set_wifi,
             commands::recents_list,
             commands::recents_copy,
             commands::recents_open,
@@ -202,6 +222,7 @@ fn setup(app: &AppHandle) -> Result<(), Box<dyn Error>> {
     tray::create(app)?;
     notch::initialize(app)?;
     dock::initialize(app, data_dir.clone());
+    status_area::initialize(app);
     settings_sync::apply_on_startup(app);
     indexer::spawn_full_index(app);
     indexer::spawn_periodic_refresh(app);

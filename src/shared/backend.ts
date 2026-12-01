@@ -3,6 +3,8 @@ import { listen } from "@tauri-apps/api/event";
 
 import { createPreviewBackend } from "./preview-backend";
 import type {
+  AppAudio,
+  AudioFlow,
   AccentLanguage,
   AccentPreviewRow,
   ActionOutcome,
@@ -11,20 +13,26 @@ import type {
   DisplayView,
   DockMenuAction,
   DockSnapshot,
+  DrawnRect,
   ExecuteAction,
   NotchSnapshot,
   NowPlaying,
   PlaybackRequest,
+  PowerMode,
   PreviewSlot,
   RecentView,
   SearchResult,
   SearchSection,
   SettingsSnapshot,
   StartAction,
+  StatusAreaSnapshot,
+  SystemPage,
   TimerRequest,
   TimerSnapshot,
+  TrayClick,
   UpdateState,
   VolumeState,
+  WifiScan,
 } from "./types";
 
 export const BACKEND_EVENTS = {
@@ -60,6 +68,24 @@ export const BACKEND_EVENTS = {
   dockPopoverShown: "dock-popover:shown",
   /** The Start panel is closing (its generation): play the exit. */
   dockPopoverClosing: "dock-popover:closing",
+  /** The power state changed (PowerStatus | null). */
+  statusPower: "status-area:power",
+  /** The pointer came onto the status pill ([x, y] in CSS px) or left it (null). */
+  statusHover: "status-area:hover",
+  /** A press elsewhere: the status panel folds back. */
+  statusDismiss: "status-area:dismiss",
+  /** The sound devices or the default devices' levels changed (SoundSnapshot). */
+  statusSound: "status-area:sound",
+  /** The mixer's apps changed (AppAudio[]), only while the sound panel watches it. */
+  statusApps: "status-area:apps",
+  /** The connection changed (NetworkSnapshot). */
+  statusNetwork: "status-area:network",
+  /** The networks in range changed (WifiScan), only while the network panel lists them. */
+  statusNetworks: "status-area:networks",
+  /** The background apps' icons changed (TrayIconView[]). */
+  statusTray: "status-area:tray",
+  /** The Bluetooth radio or a paired device changed (BluetoothSnapshot). */
+  statusBluetooth: "status-area:bluetooth",
 } as const;
 
 export type Unlisten = () => void;
@@ -126,6 +152,34 @@ export interface Backend {
   dockVolume(steps: number): Promise<VolumeState | null>;
   /** The width of the dock's bar, in CSS pixels (Rust adds the room around it). */
   dockSetWidth(width: number): Promise<void>;
+  statusAreaState(): Promise<StatusAreaSnapshot>;
+  /** The status area's page has drawn itself: Rust can show its window. */
+  statusAreaReady(): Promise<void>;
+  /**
+   * What the status area draws (the pointer is "on" it only there), whether
+   * its panel is open, and whether it is on screen at all (folded away, the
+   * rects are where it would be: the top edge above them calls it back).
+   */
+  statusAreaLayout(rects: DrawnRect[], panelOpen: boolean, present: boolean): Promise<void>;
+  statusAreaSetPowerMode(mode: PowerMode): Promise<void>;
+  statusAreaOpenSystemPage(page: SystemPage): Promise<void>;
+  /** The default output's (or microphone's) level, 0 to 1. */
+  statusAreaSetVolume(flow: AudioFlow, volume: number): Promise<void>;
+  statusAreaSetMute(flow: AudioFlow, muted: boolean): Promise<void>;
+  statusAreaSetDefaultDevice(id: string): Promise<void>;
+  /** The sound panel opened (true) or closed; resolves to the mixer's apps while open. */
+  statusAreaWatchMixer(watched: boolean): Promise<AppAudio[]>;
+  statusAreaSetAppVolume(id: string, volume: number): Promise<void>;
+  statusAreaSetAppMute(id: string, muted: boolean): Promise<void>;
+  statusAreaSetBluetooth(on: boolean): Promise<void>;
+  /** A click on a background app's icon, at a point of the status area (CSS px). */
+  statusAreaTrayClick(id: string, click: TrayClick, x: number, y: number): Promise<void>;
+  /** The network panel opened (true, a fresh scan starts) or closed; resolves to the networks in range. */
+  statusAreaWatchNetworks(watched: boolean, adapter: string | null): Promise<WifiScan>;
+  /** Joins a network Windows already knows. */
+  statusAreaConnectWifi(adapter: string | null, ssid: string): Promise<void>;
+  statusAreaDisconnectWifi(adapter: string | null): Promise<void>;
+  statusAreaSetWifi(adapter: string | null, on: boolean): Promise<void>;
   /** Files are dragged onto the idle notch: open it to receive them. */
   recentsList(): Promise<RecentView[]>;
   displaysList(): Promise<DisplayView[]>;
@@ -202,6 +256,23 @@ const tauriBackend: Backend = {
   dockTaskView: () => invoke("dock_task_view"),
   dockVolume: (steps) => invoke("dock_volume", { steps }),
   dockSetWidth: (width) => invoke("dock_set_width", { width }),
+  statusAreaState: () => invoke("status_area_state"),
+  statusAreaReady: () => invoke("status_area_ready"),
+  statusAreaLayout: (rects, panelOpen, present) => invoke("status_area_layout", { rects, panelOpen, present }),
+  statusAreaSetPowerMode: (mode) => invoke("status_area_set_power_mode", { mode }),
+  statusAreaOpenSystemPage: (page) => invoke("status_area_open_system_page", { page }),
+  statusAreaSetVolume: (flow, volume) => invoke("status_area_set_volume", { flow, volume }),
+  statusAreaSetMute: (flow, muted) => invoke("status_area_set_mute", { flow, muted }),
+  statusAreaSetDefaultDevice: (id) => invoke("status_area_set_default_device", { id }),
+  statusAreaWatchMixer: (watched) => invoke("status_area_watch_mixer", { watched }),
+  statusAreaSetAppVolume: (id, volume) => invoke("status_area_set_app_volume", { id, volume }),
+  statusAreaSetAppMute: (id, muted) => invoke("status_area_set_app_mute", { id, muted }),
+  statusAreaSetBluetooth: (on) => invoke("status_area_set_bluetooth", { on }),
+  statusAreaTrayClick: (id, click, x, y) => invoke("status_area_tray_click", { id, click, x, y }),
+  statusAreaWatchNetworks: (watched, adapter) => invoke("status_area_watch_networks", { watched, adapter }),
+  statusAreaConnectWifi: (adapter, ssid) => invoke("status_area_connect_wifi", { adapter, ssid }),
+  statusAreaDisconnectWifi: (adapter) => invoke("status_area_disconnect_wifi", { adapter }),
+  statusAreaSetWifi: (adapter, on) => invoke("status_area_set_wifi", { adapter, on }),
   recentsList: () => invoke("recents_list"),
   displaysList: () => invoke("displays_list"),
   displaysRefresh: () => invoke("displays_refresh"),
