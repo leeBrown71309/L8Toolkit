@@ -16,12 +16,14 @@ const NAVIGATE_EVENT: &str = "settings:navigate";
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum SettingsSection {
     Updates,
+    Dock,
 }
 
 impl SettingsSection {
     fn key(self) -> &'static str {
         match self {
             SettingsSection::Updates => "updates",
+            SettingsSection::Dock => "dock",
         }
     }
 }
@@ -56,7 +58,7 @@ fn show(app: &AppHandle, section: Option<SettingsSection>) {
     // The window starts hidden, on the theme's background: WebView2 would
     // otherwise show white until the page has loaded and styled itself. The
     // page calls `settings_window_ready` once drawn; a timer is the safety net.
-    let theme_mode = app.state::<SettingsStore>().read(|settings| settings.appearance.theme);
+    let theme_mode = app.state::<SettingsStore>().read(|settings| settings.app_theme);
     let app = app.clone();
     tauri::async_runtime::spawn(async move {
         let created = WebviewWindowBuilder::new(&app, SETTINGS_WINDOW_LABEL, WebviewUrl::App(page.into()))
@@ -83,7 +85,9 @@ fn show(app: &AppHandle, section: Option<SettingsSection>) {
 /// Shows the settings window once its page is drawn (or after the fallback
 /// delay); does nothing when it is already visible.
 pub fn reveal(app: &AppHandle, reason: &str) {
-    let Some(window) = app.get_webview_window(SETTINGS_WINDOW_LABEL) else { return };
+    let Some(window) = app.get_webview_window(SETTINGS_WINDOW_LABEL) else {
+        return;
+    };
     if window.is_visible().unwrap_or(false) {
         return;
     }

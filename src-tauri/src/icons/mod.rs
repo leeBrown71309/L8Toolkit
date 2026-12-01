@@ -41,6 +41,16 @@ impl IconService {
         let spawned = thread::Builder::new().name("icon-worker".into()).spawn(move || {
             let _apartment = platform::enter_com();
             for request in receiver {
+                // A request repeated after a timeout may find its icon already done.
+                let known = worker_cache
+                    .lock()
+                    .unwrap_or_else(|poisoned| poisoned.into_inner())
+                    .get(&request.cache_key)
+                    .cloned();
+                if let Some(icon) = known {
+                    let _ = request.reply.send(icon);
+                    continue;
+                }
                 let icon = render_data_url(&request.target);
                 worker_cache
                     .lock()
@@ -58,21 +68,20 @@ impl IconService {
     }
 
     /// Blocking: call from a background thread.
-    pub fn resolve(&self, target: &str) -> Option<String> {
+    /// `Ok(None)`: the target has no icon. `Err`: not known yet (the worker
+    /// is busy with many requests, as when the Start panel lists every app);
+    /// asking again later finds it in the cache.
+    pub fn resolve(&self, target: &str) -> Result<Option<String>, String> {
         let cache_key = cache_key_for(target);
         if let Some(cached) = self.cache.lock().unwrap_or_else(|poisoned| poisoned.into_inner()).get(&cache_key) {
-            return cached.clone();
+            return Ok(cached.clone());
         }
         let (reply, response) = mpsc::channel();
         let request = IconRequest { target: target.to_string(), cache_key, reply };
         if self.requests.send(request).is_err() {
-            log::error!("Icon worker is not running");
-            return None;
+            return Err("The icon worker is not running".to_string());
         }
-        response.recv_timeout(REQUEST_TIMEOUT).unwrap_or_else(|_| {
-            log::warn!("Icon request timed out for {target}");
-            None
-        })
+        response.recv_timeout(REQUEST_TIMEOUT).map_err(|_| format!("The icon of {target} is still being read"))
     }
 }
 

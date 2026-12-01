@@ -34,7 +34,6 @@
   position: relative;
   display: inline-flex;
   align-items: center;
-  gap: 6px;
   height: 26px;
   padding: 0 11px;
   border-radius: 999px;
@@ -58,6 +57,32 @@
 
 .widget-tab:active {
   transform: scale(0.96);
+}
+
+/* The label folds through its grid track (1fr to 0fr), so the tab shrinks to
+   its icon smoothly, in step with the panel's width. The gap to the icon is
+   padding inside the fold, so a folded tab is symmetric. */
+.widget-tab__label {
+  display: grid;
+  grid-template-columns: 1fr;
+  transition:
+    grid-template-columns 340ms var(--ease-drawer),
+    opacity 200ms var(--ease-out) 80ms;
+}
+
+.widget-tab__label > span {
+  min-width: 0;
+  overflow: hidden;
+  padding-left: 6px;
+  white-space: nowrap;
+}
+
+.widget-header[data-compact="true"] .widget-tab:not([data-active="true"]) .widget-tab__label {
+  grid-template-columns: 0fr;
+  opacity: 0;
+  transition:
+    grid-template-columns 340ms var(--ease-drawer),
+    opacity 120ms var(--ease-out);
 }
 
 .widget-tab__equalizer {
@@ -95,7 +120,9 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .widget-tabs__indicator[data-animated="true"] {
+  .widget-tabs__indicator[data-animated="true"],
+  .widget-tab__label,
+  .widget-header[data-compact="true"] .widget-tab:not([data-active="true"]) .widget-tab__label {
     transition: none;
   }
 

@@ -32,6 +32,7 @@ import { TimerPanel } from "../timer/timer-panel";
 import { useTimer } from "../timer/timer-state";
 import { elapsedRatio, isTimerActive, timerColor } from "../timer/timer-time";
 import { NotchShape, type NotchBackdrop, type NotchBubble, type NotchLiveActivity, type NotchMode } from "./notch-shape";
+import { type Activity, hasCompactHeader, idleNotchWidth, openPanelWidth } from "./notch-sizes";
 import { TAB_ORDER, tabForKeyCode } from "./tab-shortcuts";
 import { WidgetHeader } from "./widget-header";
 
@@ -54,9 +55,6 @@ const TIMER_ALERT_MS = 5000;
 const SCREENSHOT_PEEK_MS = 4000;
 /** A notch opened by a file drag closes this long after the drag leaves without a drop. */
 const DROP_LEAVE_CLOSE_DELAY_MS = 250;
-
-/** What can live in the folded notch. With two at once, one takes the bubble. */
-type Activity = "music" | "timer";
 
 interface PendingPeek {
   track: string;
@@ -133,6 +131,7 @@ export function NotchApp() {
   const recentsEnabled = recentsSettings?.enabled ?? false;
   const displaysSettings = settings?.settings.displays;
   const displaysEnabled = displaysSettings?.enabled ?? false;
+  const notchHiddenWhenIdle = settings?.settings.notch.idleDisplay === "hidden";
   useApplyAppearance(appearance, settings?.systemAccentColor ?? null);
 
   const media = useNowPlaying(musicEnabled);
@@ -170,6 +169,9 @@ export function NotchApp() {
   const mainActivity: Activity | null =
     timerAlert && timerShown ? "timer" : activities.includes(primary) ? primary : (activities[0] ?? null);
   const bubbleActivity: Activity | null = activities.find((activity) => activity !== mainActivity) ?? null;
+  // What may keep a hidden notch on screen: media that plays (not a paused
+  // browser tab) or a timer. Must match `idle_notch_wanted` in notch.rs.
+  const keepsHiddenNotch = Boolean(musicShown && media?.playing) || timerShown;
   const activeTab = tabs.includes(tab) ? tab : (tabs[0] ?? "search");
 
   const modeRef = useRef<NotchMode>("idle");
@@ -402,11 +404,18 @@ export function NotchApp() {
     previousModeRef.current = mode;
   }, [mode]);
 
-  // Rust needs the bubble's hover zone only while it is shown.
+  // The folded notch's width depends on what it shows (notch-sizes.ts).
+  const shotShown = shot !== null && Boolean(recentsSettings?.screenshotPeek);
+  const idleWidth = idleNotchWidth(shotShown ? "screenshot" : mainActivity);
+
+  // Rust hit-tests the folded notch itself: it needs its width, and the
+  // bubble's zone only while the bubble is shown.
   const hasBubble = bubbleActivity !== null;
   useEffect(() => {
-    backend.notchSetLayout(hasBubble).catch((error: unknown) => console.error("Cannot update the notch layout", error));
-  }, [hasBubble]);
+    backend
+      .notchSetLayout(hasBubble, idleWidth)
+      .catch((error: unknown) => console.error("Cannot update the notch layout", error));
+  }, [hasBubble, idleWidth]);
 
   useEffect(() => cancelLeaveTimer, [cancelLeaveTimer]);
 
@@ -463,7 +472,6 @@ export function NotchApp() {
     : null;
   const activityLive = mainActivity === "music" ? musicLive : mainActivity === "timer" ? timerLive : null;
   // A new screenshot briefly takes over the notch; the activity comes back after.
-  const shotShown = shot !== null && Boolean(recentsSettings?.screenshotPeek);
   const live: NotchLiveActivity | null = shotShown
     ? { content: <ScreenshotLive shot={shot} visible={mode === "peek"} />, playing: true, glow: null, readProgress: readNoProgress }
     : activityLive;
@@ -496,7 +504,10 @@ export function NotchApp() {
   return (
     <NotchShape
       mode={shownMode}
+      absent={notchHiddenWhenIdle && !keepsHiddenNotch && !shotShown}
+      openWidth={openPanelWidth(activeTab)}
       openHeight={Math.min(panelHeight, MAX_PANEL_HEIGHT)}
+      idleWidth={idleWidth}
       backdrop={backdrop}
       live={live}
       bubble={bubble}
@@ -509,6 +520,7 @@ export function NotchApp() {
         <WidgetHeader
           tabs={tabs}
           active={activeTab}
+          compact={hasCompactHeader(activeTab)}
           musicPlaying={Boolean(media?.playing)}
           timerRunning={timer?.status === "running"}
           onSelect={(next) => {

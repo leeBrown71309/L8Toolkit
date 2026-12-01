@@ -1,4 +1,4 @@
-﻿//! L8 Toolkit: a tray app hosting small widgets inside a virtual notch at the
+//! L8 Toolkit: a tray app hosting small widgets inside a virtual notch at the
 //! top of the screen. The first widget is Spotlight (search apps, files, the
 //! web, and quick calculations).
 
@@ -9,6 +9,7 @@ mod autostart;
 mod backdrop;
 mod commands;
 mod displays;
+mod dock;
 mod fullscreen_pause;
 mod hotkey;
 mod i18n;
@@ -24,7 +25,9 @@ mod search;
 mod settings;
 mod settings_sync;
 mod settings_window;
+mod start;
 mod status;
+mod status_area;
 mod timer;
 mod tray;
 mod updates;
@@ -56,6 +59,11 @@ const DISPLAYS_FOLDER_NAME: &str = "displays";
 const TOGGLE_SEARCH_ARGUMENT: &str = "--toggle-search";
 
 pub fn run() {
+    // The dock's taskbar guard is this executable started again: it must not
+    // reach the single-instance check, which would hand it to the app.
+    if dock::run_taskbar_guard_if_requested() {
+        return;
+    }
     let app = tauri::Builder::default()
         // Launching the app a second time opens its settings instead of a
         // duplicate process fighting over the same hotkey. `--toggle-search`
@@ -94,6 +102,14 @@ pub fn run() {
                 log::debug!("Close asked for the notch window: folding it instead");
                 notch::collapse(window.app_handle(), true);
             }
+            // Same for the dock and the status area: only their settings remove them.
+            tauri::WindowEvent::CloseRequested { api, .. }
+                if window.label() == dock::DOCK_WINDOW_LABEL
+                    || window.label() == dock::POPOVER_WINDOW_LABEL
+                    || window.label() == status_area::WINDOW_LABEL =>
+            {
+                api.prevent_close();
+            }
             _ => {}
         })
         .invoke_handler(tauri::generate_handler![
@@ -115,6 +131,45 @@ pub fn run() {
             commands::timer_state,
             commands::timer_command,
             commands::notch_set_layout,
+            commands::dock_state,
+            commands::dock_activate,
+            commands::dock_open_start,
+            commands::start_all_apps,
+            commands::dock_ready,
+            commands::dock_context_menu,
+            commands::dock_show_previews,
+            commands::dock_popover_ready,
+            commands::dock_popover_layout,
+            commands::dock_popover_close,
+            commands::dock_popover_action,
+            commands::dock_popover_jump,
+            commands::dock_preview_window,
+            commands::dock_start_menu,
+            commands::dock_start_action,
+            commands::dock_desktops,
+            commands::dock_switch_desktop,
+            commands::dock_new_desktop,
+            commands::dock_task_view,
+            commands::dock_volume,
+            commands::dock_hide_previews,
+            commands::dock_set_width,
+            commands::status_area_state,
+            commands::status_area_ready,
+            commands::status_area_layout,
+            commands::status_area_set_power_mode,
+            commands::status_area_open_system_page,
+            commands::status_area_set_volume,
+            commands::status_area_set_mute,
+            commands::status_area_set_default_device,
+            commands::status_area_watch_mixer,
+            commands::status_area_set_app_volume,
+            commands::status_area_set_app_mute,
+            commands::status_area_tray_click,
+            commands::status_area_set_bluetooth,
+            commands::status_area_watch_networks,
+            commands::status_area_connect_wifi,
+            commands::status_area_disconnect_wifi,
+            commands::status_area_set_wifi,
             commands::recents_list,
             commands::recents_copy,
             commands::recents_open,
@@ -140,12 +195,13 @@ pub fn run() {
         .build(tauri::generate_context!())
         .expect("L8 Toolkit failed to start");
 
-    app.run(|_app, event| {
+    app.run(|app, event| match event {
         // Closing the settings window must not quit a tray app; only an
         // explicit exit (tray menu, "Quit" command) carries an exit code.
-        if let RunEvent::ExitRequested { api, code: None, .. } = event {
-            api.prevent_exit();
-        }
+        RunEvent::ExitRequested { api, code: None, .. } => api.prevent_exit(),
+        // The Windows taskbar comes back whenever the app stops.
+        RunEvent::Exit => dock::shutdown(app),
+        _ => {}
     });
 }
 
@@ -171,6 +227,8 @@ fn setup(app: &AppHandle) -> Result<(), Box<dyn Error>> {
 
     tray::create(app)?;
     notch::initialize(app)?;
+    dock::initialize(app, data_dir.clone());
+    status_area::initialize(app);
     settings_sync::apply_on_startup(app);
     indexer::spawn_full_index(app);
     indexer::spawn_periodic_refresh(app);

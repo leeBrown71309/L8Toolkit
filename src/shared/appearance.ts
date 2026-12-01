@@ -68,6 +68,8 @@ export function useApplyAppearance(appearance: AppearanceSettings | undefined, s
     const light = appearance.theme === "light" || (appearance.theme === "system" && prefersLight);
     root.dataset.theme = light ? "light" : "dark";
     root.dataset.material = appearance.material;
+    // Read only with the light theme (tokens.css): folded shapes stay black otherwise.
+    root.dataset.compact = appearance.compactFollowsTheme ? "follow" : "black";
     const accent = resolveAccent(appearance.accent, systemAccent);
     root.style.setProperty("--accent", accent);
     root.style.setProperty("--accent-ink", inkForAccent(accent));

@@ -52,9 +52,11 @@ const BUBBLE_RADIUS = (BUBBLE_SIZE - BUBBLE_STROKE) / 2;
 const BUBBLE_CIRCUMFERENCE = 2 * Math.PI * BUBBLE_RADIUS;
 
 /**
- * Writes the playback progress into `--media-progress` twice a second. The
- * property is registered and transitions linearly, so the light glides
- * continuously without re-rendering anything.
+ * Moves the progress light twice a second. Each value is written as a plain
+ * `transform` on the elements themselves, which glide to it with a linear
+ * transition: the compositor animates them alone. (A transitioning custom
+ * property on the canvas made every frame restyle the whole notch, and
+ * `left` relaid it out: over half a CPU core while music played.)
  */
 function useProgressLight(canvasRef: React.RefObject<HTMLDivElement | null>, live: NotchLiveActivity | null): void {
   const playing = Boolean(live?.playing);
@@ -63,15 +65,24 @@ function useProgressLight(canvasRef: React.RefObject<HTMLDivElement | null>, liv
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas) return;
+    const fills = canvas.querySelectorAll<HTMLElement>("[data-progress-fill]");
+    const rails = canvas.querySelectorAll<HTMLElement>("[data-progress-rail]");
+    const draw = (progress: number) => {
+      for (const fill of fills) fill.style.transform = `scaleX(${progress})`;
+      // A rail is as wide as the path its light travels: 100% is the end.
+      for (const rail of rails) rail.style.transform = `translateX(${progress * 100}%)`;
+    };
     if (!readProgress) {
-      canvas.style.removeProperty("--media-progress");
+      draw(0);
       delete canvas.dataset.progress;
       return;
     }
     const update = () => {
       const progress = readProgress();
       canvas.dataset.progress = progress === null ? "unknown" : "known";
-      canvas.style.setProperty("--media-progress", String(progress ?? 1));
+      // A live stream has no position: the whole edge glows, the halo stays centred.
+      draw(progress ?? 1);
+      if (progress === null) for (const rail of rails) rail.style.transform = "translateX(50%)";
     };
     update();
     if (!playing) return;
@@ -124,8 +135,14 @@ function Bubble({ bubble, visible }: { bubble: NotchBubble | null; visible: bool
 
 interface NotchShapeProps {
   mode: NotchMode;
+  /** Nothing to show while idle (the notch is set to hide): it folds into the screen edge. */
+  absent: boolean;
+  /** Width of the open panel: each widget has its own (notch-sizes.ts). */
+  openWidth: number;
   /** Height of the open panel content, in CSS pixels. */
   openHeight: number;
+  /** Width of the folded notch: it depends on the activity it shows. */
+  idleWidth: number;
   backdrop: NotchBackdrop | null;
   live: NotchLiveActivity | null;
   /** A second activity beside the folded notch. */
@@ -155,7 +172,10 @@ function screenFitStyle(): CSSProperties {
  */
 export function NotchShape({
   mode,
+  absent,
+  openWidth,
   openHeight,
+  idleWidth,
   backdrop,
   live,
   bubble,
@@ -171,7 +191,9 @@ export function NotchShape({
   const lastBubbleRef = useRef<NotchBubble | null>(null);
   if (bubble) lastBubbleRef.current = bubble;
   const style = {
+    "--notch-open-w": `${openWidth}px`,
     "--notch-open-h": `${openHeight}px`,
+    "--notch-idle-w": `${idleWidth}px`,
     ...(live?.glow ? { "--media-glow": live.glow } : {}),
     ...(overlay ? { "--notch-accent-w": `${overlay.width}px` } : {}),
   } as CSSProperties;
@@ -187,12 +209,15 @@ export function NotchShape({
       ref={canvasRef}
       className="notch-canvas"
       data-mode={mode}
+      data-absent={absent}
       data-live={Boolean(live)}
       data-playing={Boolean(live?.playing)}
       style={style}
       onPointerDown={handleCanvasPointerDown}
     >
-      <div className="notch-spill" aria-hidden="true" />
+      <div className="notch-spill__rail" data-progress-rail="" aria-hidden="true">
+        <div className="notch-spill" />
+      </div>
       <div className="notch-shadow" aria-hidden="true" />
       <div className="notch-shoulder notch-shoulder--left" aria-hidden="true" />
       <div className="notch-shoulder notch-shoulder--right" aria-hidden="true" />
@@ -200,8 +225,10 @@ export function NotchShape({
       <Bubble bubble={bubble ?? lastBubbleRef.current} visible={bubble !== null && (mode === "idle" || mode === "peek")} />
       <div className="notch-live-ring" aria-hidden="true">
         <span className="notch-live-ring__track" />
-        <span className="notch-live-ring__fill" />
-        <span className="notch-live-ring__comet" />
+        <span className="notch-live-ring__fill" data-progress-fill="" />
+        <span className="notch-live-ring__rail" data-progress-rail="">
+          <span className="notch-live-ring__comet" />
+        </span>
       </div>
       <div className="notch-body" onPointerEnter={onPanelPointerEnter} onPointerLeave={onPanelPointerLeave}>
         {backdrop && (

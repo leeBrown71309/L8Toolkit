@@ -105,6 +105,7 @@ texts! {
     ErrorShortcutInUse,
     ErrorShortcutInvalid,
 
+
     TrayOpenSearch,
     TraySettings,
     TrayInstallUpdate,
@@ -150,11 +151,8 @@ mod tests {
     use super::*;
 
     fn placeholders(message: &str) -> Vec<&str> {
-        let mut names: Vec<&str> = message
-            .split('{')
-            .skip(1)
-            .filter_map(|part| part.split_once('}').map(|(name, _)| name))
-            .collect();
+        let mut names: Vec<&str> =
+            message.split('{').skip(1).filter_map(|part| part.split_once('}').map(|(name, _)| name)).collect();
         names.sort_unstable();
         names
     }

@@ -37,6 +37,46 @@ pub fn downscale_rgba(rgba: &[u8], width: u32, height: u32, factor: u32) -> (Vec
     (output, small_width, small_height)
 }
 
+/// Blurs an RGBA image with `passes` box blurs of `radius` pixels (three
+/// passes look Gaussian), edges clamped. Meant for tiny images: a screen
+/// eight times smaller blurs in well under a millisecond, so the web layer
+/// can show it without a full-screen CSS blur redrawn at every frame.
+pub fn box_blur_rgba(rgba: &mut [u8], width: u32, height: u32, radius: u32, passes: u32) {
+    let (width, height, radius) = (width as usize, height as usize, radius as usize);
+    if radius == 0 || width == 0 || height == 0 || rgba.len() < width * height * 4 {
+        return;
+    }
+    let mut scratch = vec![0u8; rgba.len()];
+    for _ in 0..passes {
+        blur_lines(rgba, &mut scratch, width, height, radius, true);
+        blur_lines(&scratch, rgba, width, height, radius, false);
+    }
+}
+
+/// One box blur along the rows (`horizontal`) or the columns of `source`.
+fn blur_lines(source: &[u8], target: &mut [u8], width: usize, height: usize, radius: usize, horizontal: bool) {
+    let (lines, length) = if horizontal { (height, width) } else { (width, height) };
+    let index = |line: usize, position: usize| {
+        let (x, y) = if horizontal { (position, line) } else { (line, position) };
+        (y * width + x) * 4
+    };
+    let window = (radius * 2 + 1) as u32;
+    for line in 0..lines {
+        for channel in 0..4 {
+            let sample = |position: isize| {
+                let clamped = position.clamp(0, length as isize - 1) as usize;
+                u32::from(source[index(line, clamped) + channel])
+            };
+            let mut sum: u32 = (-(radius as isize)..=radius as isize).map(sample).sum();
+            for position in 0..length {
+                target[index(line, position) + channel] = (sum / window) as u8;
+                sum += sample(position as isize + radius as isize + 1);
+                sum -= sample(position as isize - radius as isize);
+            }
+        }
+    }
+}
+
 /// Converts Windows' premultiplied BGRA into straight RGBA, in place.
 /// Bitmaps without any alpha (old 24-bit icons) are made fully opaque.
 pub fn bgra_premultiplied_to_rgba(pixels: &mut [u8]) {
@@ -100,5 +140,20 @@ mod tests {
     fn encodes_a_valid_png_signature() {
         let png = encode_png(&[255, 0, 0, 255], 1, 1).unwrap();
         assert_eq!(&png[..8], &[0x89, b'P', b'N', b'G', 0x0D, 0x0A, 0x1A, 0x0A]);
+    }
+
+    #[test]
+    fn box_blur_spreads_a_bright_pixel_and_keeps_flat_areas() {
+        let mut flat = vec![80u8; 5 * 5 * 4];
+        box_blur_rgba(&mut flat, 5, 5, 1, 3);
+        assert!(flat.iter().all(|&value| value == 80));
+
+        let mut dot = vec![0u8; 5 * 5 * 4];
+        let centre = (2 * 5 + 2) * 4;
+        dot[centre..centre + 4].copy_from_slice(&[255, 255, 255, 255]);
+        box_blur_rgba(&mut dot, 5, 5, 1, 1);
+        assert!(dot[centre] < 255 && dot[centre] > 0);
+        assert!(dot[(2 * 5 + 3) * 4] > 0, "the neighbour got some of the light");
+        assert_eq!(dot[0], 0, "a far corner stays dark after one pass");
     }
 }

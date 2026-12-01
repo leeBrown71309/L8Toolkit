@@ -1,23 +1,19 @@
-import {
-  ArrowsClockwise,
-  ClockCounterClockwise,
-  type Icon,
-  MagnifyingGlass,
-  Monitor,
-  MusicNotesSimple,
-  SlidersHorizontal,
-  TextAa,
-  Timer,
-  WarningCircle,
-} from "@phosphor-icons/react";
-import { useEffect, useState } from "react";
+import { WarningCircle } from "@phosphor-icons/react";
+import { useEffect, useMemo, useState } from "react";
 
 import appIcon from "../assets/app-icon.png";
 import { useI18n } from "../i18n/i18n-context";
-import type { MessageKey } from "../i18n/messages/en";
 import { useApplyAppearance } from "../shared/appearance";
 import { backend, BACKEND_EVENTS } from "../shared/backend";
 import { useBackendEvent } from "../shared/use-backend-event";
+import { SettingsNav } from "./components/settings-nav";
+import { isSectionKey, type SectionKey } from "./navigation";
+import { DockAnimationsSection } from "./sections/dock-animations-section";
+import { StatusAppearanceSection } from "./sections/status-appearance-section";
+import { StatusAreaSection } from "./sections/status-area-section";
+import { DockAppearanceSection } from "./sections/dock-appearance-section";
+import { DockSection } from "./sections/dock-section";
+import { NotchAppearanceSection } from "./sections/notch-appearance-section";
 import { DisplaysSection } from "./sections/displays-section";
 import { GeneralSection } from "./sections/general-section";
 import { MusicSection } from "./sections/music-section";
@@ -30,31 +26,6 @@ import { useSettingsController } from "./use-settings-controller";
 import { useUpdateState } from "./use-update-state";
 
 import "./settings.css";
-
-type SectionKey = "general" | "spotlight" | "music" | "timer" | "recents" | "displays" | "quickAccent" | "updates";
-
-interface NavigationItem {
-  key: SectionKey;
-  labelKey: MessageKey;
-  icon: Icon;
-}
-
-const NAVIGATION: NavigationItem[] = [
-  { key: "spotlight", labelKey: "nav.spotlight", icon: MagnifyingGlass },
-  { key: "music", labelKey: "nav.music", icon: MusicNotesSimple },
-  { key: "timer", labelKey: "nav.timer", icon: Timer },
-  { key: "recents", labelKey: "nav.recents", icon: ClockCounterClockwise },
-  { key: "displays", labelKey: "nav.displays", icon: Monitor },
-  { key: "quickAccent", labelKey: "nav.quickAccent", icon: TextAa },
-  { key: "general", labelKey: "nav.general", icon: SlidersHorizontal },
-  { key: "updates", labelKey: "nav.updates", icon: ArrowsClockwise },
-];
-
-const SECTION_KEYS = new Set<string>(NAVIGATION.map(({ key }) => key));
-
-function isSectionKey(value: unknown): value is SectionKey {
-  return typeof value === "string" && SECTION_KEYS.has(value);
-}
 
 /** The tray opens the window on a section with `?section=updates`. */
 function initialSection(): SectionKey {
@@ -73,7 +44,14 @@ export function SettingsApp() {
     if (isSectionKey(requested)) setSection(requested);
   });
   const { snapshot, error } = controller;
-  useApplyAppearance(snapshot?.settings.appearance, snapshot?.systemAccentColor ?? null);
+  // Settings has its own theme, always opaque, in the notch's accent.
+  const notchAppearance = snapshot?.settings.appearance;
+  const appTheme = snapshot?.settings.appTheme;
+  const appAppearance = useMemo(
+    () => (notchAppearance && appTheme ? { ...notchAppearance, theme: appTheme, material: "solid" as const } : undefined),
+    [notchAppearance, appTheme],
+  );
+  useApplyAppearance(appAppearance, snapshot?.systemAccentColor ?? null);
 
   // The window opens hidden (no white flash): reveal it once the real content
   // and the theme are in place, not on the loading skeleton.
@@ -98,23 +76,7 @@ export function SettingsApp() {
             </div>
           </div>
         </div>
-        <nav className="settings-nav__items" aria-label={t("settings.sections")}>
-          {NAVIGATION.map(({ key, labelKey, icon: Glyph }) => (
-            <button
-              key={key}
-              type="button"
-              className="settings-nav__item"
-              aria-current={section === key ? "page" : undefined}
-              onClick={() => setSection(key)}
-            >
-              <Glyph size={17} />
-              {t(labelKey)}
-              {key === "updates" && updatePending && (
-                <span className="settings-nav__dot" role="status" aria-label={t("updates.badge")} />
-              )}
-            </button>
-          ))}
-        </nav>
+        <SettingsNav section={section} updatePending={updatePending} onSelect={setSection} />
       </aside>
 
       <main className="settings-main">
@@ -141,6 +103,12 @@ export function SettingsApp() {
               {section === "recents" && <RecentsSection snapshot={snapshot} controller={controller} />}
               {section === "displays" && <DisplaysSection snapshot={snapshot} controller={controller} />}
               {section === "quickAccent" && <QuickAccentSection snapshot={snapshot} controller={controller} />}
+              {section === "notchAppearance" && <NotchAppearanceSection snapshot={snapshot} controller={controller} />}
+              {section === "statusArea" && <StatusAreaSection snapshot={snapshot} controller={controller} />}
+              {section === "statusAppearance" && <StatusAppearanceSection snapshot={snapshot} controller={controller} />}
+              {section === "dock" && <DockSection snapshot={snapshot} controller={controller} />}
+              {section === "dockAppearance" && <DockAppearanceSection snapshot={snapshot} controller={controller} />}
+              {section === "dockAnimations" && <DockAnimationsSection snapshot={snapshot} controller={controller} />}
               {section === "general" && <GeneralSection snapshot={snapshot} controller={controller} />}
               {section === "updates" && <UpdatesSection snapshot={snapshot} updates={updates} />}
             </>

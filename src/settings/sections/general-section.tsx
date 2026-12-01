@@ -1,10 +1,9 @@
 import { Power } from "@phosphor-icons/react";
 
 import { useI18n } from "../../i18n/i18n-context";
-import type { LanguagePreference, SettingsSnapshot } from "../../shared/types";
+import type { LanguagePreference, SettingsSnapshot, ThemeMode } from "../../shared/types";
 import { SectionHeader, Segmented, SettingRow, SettingsGroup, Toggle } from "../components/controls";
 import type { SettingsController } from "../use-settings-controller";
-import { AppearanceGroups } from "./appearance-groups";
 
 interface GeneralSectionProps {
   snapshot: SettingsSnapshot;
@@ -19,6 +18,12 @@ export function GeneralSection({ snapshot, controller }: GeneralSectionProps) {
     { value: "system", label: t("general.language.system") },
     { value: "en", label: "English" },
     { value: "fr", label: "Français" },
+  ];
+
+  const themes: { value: ThemeMode; label: string }[] = [
+    { value: "system", label: t("appearance.theme.system") },
+    { value: "dark", label: t("appearance.theme.dark") },
+    { value: "light", label: t("appearance.theme.light") },
   ];
 
   return (
@@ -40,7 +45,20 @@ export function GeneralSection({ snapshot, controller }: GeneralSectionProps) {
         />
       </SettingsGroup>
 
-      <AppearanceGroups snapshot={snapshot} controller={controller} />
+      <SettingsGroup title={t("general.theme")}>
+        <SettingRow
+          label={t("general.theme.label")}
+          description={t("general.theme.description")}
+          control={
+            <Segmented
+              label={t("general.theme.label")}
+              value={settings.appTheme}
+              options={themes}
+              onChange={(appTheme) => controller.updateSettings((current) => ({ ...current, appTheme }))}
+            />
+          }
+        />
+      </SettingsGroup>
 
       <SettingsGroup title={t("general.startup")}>
         <SettingRow

@@ -62,6 +62,15 @@ impl SearchService {
         *self.apps.write().unwrap_or_else(|poisoned| poisoned.into_inner()) = apps;
     }
 
+    /// Every installed app, by name (the Start panel's "All apps").
+    pub fn all_apps(&self, language: Language) -> Vec<SearchResult> {
+        let apps = self.apps.read().unwrap_or_else(|poisoned| poisoned.into_inner());
+        let mut sorted: Vec<&AppEntry> = apps.iter().collect();
+        sorted.sort_by(|left, right| left.name_lowercase.cmp(&right.name_lowercase));
+        sorted.dedup_by(|left, right| left.launch_target == right.launch_target);
+        sorted.into_iter().map(|app| app_result(app, Vec::new(), language)).collect()
+    }
+
     pub fn replace_files(&self, files: Vec<FileEntry>) {
         *self.files.write().unwrap_or_else(|poisoned| poisoned.into_inner()) = files;
     }
@@ -79,16 +88,15 @@ impl SearchService {
         let by_target = || apps.iter().find(|app| app.launch_target.to_lowercase() == apps_folder_target);
         let by_executable = || {
             apps.iter().find(|app| {
-                app.location.as_deref().and_then(|location| std::path::Path::new(location).file_name())
+                app.location
+                    .as_deref()
+                    .and_then(|location| std::path::Path::new(location).file_name())
                     .is_some_and(|name| name.to_string_lossy().to_lowercase() == executable)
             })
         };
         let by_name = || (stem.len() >= 3).then(|| apps.iter().find(|app| app.name_lowercase.contains(stem))).flatten();
 
-        by_target()
-            .or_else(by_executable)
-            .or_else(by_name)
-            .map(|app| (app.name.clone(), app.launch_target.clone()))
+        by_target().or_else(by_executable).or_else(by_name).map(|app| (app.name.clone(), app.launch_target.clone()))
     }
 
     /// Drops a deleted path (and its children) without waiting for a reindex.
@@ -205,7 +213,9 @@ impl SearchService {
         let mut folder_scores = Vec::new();
         let mut file_scores = Vec::new();
         for (index, entry) in files.iter().enumerate() {
-            let Some(base) = fuzzy.score(entry.searchable_name.slice(..)) else { continue };
+            let Some(base) = fuzzy.score(entry.searchable_name.slice(..)) else {
+                continue;
+            };
             let initials = initials_of(&entry.name);
             let raw = base + name_bonus(&entry.name_lowercase, &initials, &fuzzy.lowercase);
             let score = raw * FILE_SCORE_PERCENT / 100 + usage_points(usage(&entry.path));
@@ -244,8 +254,7 @@ fn rank_commands(fuzzy: &mut FuzzyQuery, usage: UsageLookup, language: Language)
                 .map(|other| format!("{} {}", tr(other, action.title), tr(other, action.keywords)))
                 .join(" ");
             let title_score = fuzzy.score_text(title);
-            let keyword_score =
-                fuzzy.score_text(&all_languages_words).map(|score| score * KEYWORD_SCORE_PERCENT / 100);
+            let keyword_score = fuzzy.score_text(&all_languages_words).map(|score| score * KEYWORD_SCORE_PERCENT / 100);
             let base = title_score.into_iter().chain(keyword_score).max()?;
             let bonus = name_bonus(&title.to_lowercase(), &initials_of(title), &fuzzy.lowercase);
             let score = base + bonus + usage_points(usage(action.id));
@@ -425,7 +434,8 @@ mod tests {
     #[test]
     fn usage_breaks_ties() {
         let service = service_with_apps(&["Spotify", "Speedtest"]);
-        let counter = |target: &str| UsageInfo { launches: if target.ends_with("Speedtest") { 10 } else { 0 }, pinned: false };
+        let counter =
+            |target: &str| UsageInfo { launches: if target.ends_with("Speedtest") { 10 } else { 0 }, pinned: false };
         let sections = service.search("sp", &counter, WebSearchEngine::Google, Language::En);
         assert_eq!(sections[0].items[0].title, "Speedtest");
     }
@@ -448,7 +458,11 @@ mod tests {
                 launch_target: "shell:AppsFolder\\Spotify".into(),
                 location: Some("C:\\Users\\me\\AppData\\Roaming\\Spotify\\Spotify.exe".into()),
             },
-            InstalledApp { name: "Google Chrome".into(), launch_target: "shell:AppsFolder\\Chrome".into(), location: None },
+            InstalledApp {
+                name: "Google Chrome".into(),
+                launch_target: "shell:AppsFolder\\Chrome".into(),
+                location: None,
+            },
         ]));
         assert_eq!(service.find_app_for_source("Spotify.exe").map(|app| app.0), Some("Spotify".into()));
         assert_eq!(service.find_app_for_source("Chrome").map(|app| app.0), Some("Google Chrome".into()));

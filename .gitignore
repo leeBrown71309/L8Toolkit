@@ -15,3 +15,6 @@ latest.json
 # Local assistant settings
 .claude/
 .playwright-mcp/
+
+# Real app icons for the browser preview (scripts/extract-preview-icons.ps1), never committed
+preview-icons.local/

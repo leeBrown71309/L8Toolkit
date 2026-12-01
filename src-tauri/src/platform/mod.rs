@@ -109,6 +109,316 @@ pub struct DisplayInfo {
     pub primary: bool,
 }
 
+/// A window the taskbar (and the dock) shows.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct AppWindow {
+    /// Native handle, valid until the window closes.
+    pub handle: isize,
+    pub title: String,
+    /// Executable on disk; None when Windows refuses to tell (elevated apps).
+    pub executable: Option<String>,
+    /// For a Store app drawn by ApplicationFrameHost (Settings, Calculator...):
+    /// the hosted app's id, since the executable names only the host.
+    pub hosted_app_id: Option<String>,
+    pub minimized: bool,
+}
+
+/// A shell link (or item) from an app's jump list, as Windows decodes it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ShellLinkInfo {
+    pub title: String,
+    /// A program, a file, a folder, a URL or a shell parsing name.
+    pub target: String,
+    pub arguments: String,
+    pub working_directory: String,
+    /// Where its icon comes from (a path), when known.
+    pub icon: Option<String>,
+    /// A line between tasks rather than an item.
+    pub separator: bool,
+}
+
+/// A category of a custom destinations file, as the app declared it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum RawJumpCategory {
+    Custom {
+        name: String,
+        links: Vec<ShellLinkInfo>,
+    },
+    /// The automatic list goes here (1: frequent, 2: recent).
+    Known(u32),
+    Tasks(Vec<ShellLinkInfo>),
+}
+
+/// The speakers' master volume.
+#[derive(Debug, Clone, Copy, PartialEq, serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct VolumeState {
+    /// 0 to 1.
+    pub level: f32,
+    pub muted: bool,
+}
+
+/// The battery's charge, for the Start panel.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct BatteryStatus {
+    pub percent: u8,
+    /// On mains power (charging or full).
+    pub charging: bool,
+}
+
+/// A battery's charge, as the status area shows it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct BatteryDetails {
+    pub percent: u8,
+    pub charging: bool,
+    /// Windows' estimate of the time left on battery; None on mains or while
+    /// it is still measuring.
+    pub seconds_left: Option<u32>,
+}
+
+/// Windows' power mode (its three-step slider).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum PowerMode {
+    Efficiency,
+    Balanced,
+    Performance,
+}
+
+/// Everything the status area shows about power.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PowerStatus {
+    /// None on a PC without a battery.
+    pub battery: Option<BatteryDetails>,
+    pub on_mains: bool,
+    pub saver_on: bool,
+    /// None where Windows has no power modes.
+    pub mode: Option<PowerMode>,
+}
+
+/// Which way sound goes through a device.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum AudioFlow {
+    /// Speakers, headphones.
+    Output,
+    /// Microphones.
+    Input,
+}
+
+/// A sound device Windows can use.
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AudioDevice {
+    pub id: String,
+    /// "Headphones (Realtek Audio)", as Windows' sound settings name it.
+    pub name: String,
+}
+
+/// The default device of one direction and its level.
+#[derive(Debug, Clone, PartialEq, serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AudioEndpoint {
+    pub device_id: String,
+    /// 0 to 1.
+    pub volume: f32,
+    pub muted: bool,
+}
+
+/// The sound devices and the default ones' levels.
+#[derive(Debug, Clone, Default, PartialEq, serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SoundSnapshot {
+    /// None without any active output (or input) device.
+    pub output: Option<AudioEndpoint>,
+    pub input: Option<AudioEndpoint>,
+    pub outputs: Vec<AudioDevice>,
+    pub inputs: Vec<AudioDevice>,
+}
+
+/// An app's sound in the default output's mixer (all its sessions together).
+#[derive(Debug, Clone, PartialEq, serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AppAudio {
+    /// Stable while the app runs: its executable, or "system" for system sounds.
+    pub id: String,
+    /// Empty for system sounds (the page names them in the user's language).
+    pub name: String,
+    pub executable: Option<String>,
+    pub system: bool,
+    /// 0 to 1.
+    pub volume: f32,
+    pub muted: bool,
+    /// Sound is playing right now.
+    pub playing: bool,
+}
+
+/// What changed in the sound setup.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum SoundChange {
+    /// A device came, went, was renamed or became the default.
+    Devices,
+    /// Only a default device's volume or mute.
+    Levels,
+}
+
+/// Called (on a background thread) after each change; a burst of changes
+/// (a slider being dragged) gives one call.
+pub type SoundChangeHandler = Box<dyn Fn(SoundChange) + Send + 'static>;
+
+/// How the PC reaches the network.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+pub enum NetworkKind {
+    #[default]
+    Offline,
+    Wired,
+    Wifi,
+}
+
+/// A Wi-Fi adapter (a PC may have its own card and a USB key).
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct WifiAdapter {
+    /// Stable while the adapter is plugged in.
+    pub id: String,
+    /// Windows' name for its connection ("Wi-Fi", "Wi-Fi 2").
+    pub name: String,
+    /// The hardware ("Intel(R) Wi-Fi 6 AX201").
+    pub description: String,
+    pub radio_on: bool,
+    pub connected: bool,
+    pub ssid: Option<String>,
+    pub signal: Option<u8>,
+}
+
+/// The connection as the status area shows it.
+#[derive(Debug, Clone, Default, PartialEq, Eq, serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct NetworkSnapshot {
+    /// Every Wi-Fi adapter; the fields below sum them up (the connected one first).
+    pub adapters: Vec<WifiAdapter>,
+    pub kind: NetworkKind,
+    /// Windows reaches the internet (not just a local network).
+    pub internet: bool,
+    /// The PC has a Wi-Fi adapter.
+    pub wifi_adapter: bool,
+    /// Its radio is on.
+    pub wifi_on: bool,
+    /// The connected Wi-Fi network; None when Windows hides it (see below).
+    pub ssid: Option<String>,
+    /// 0 to 100.
+    pub signal: Option<u8>,
+    /// Windows 11 shows Wi-Fi names to apps only with the location
+    /// permission (Settings › Privacy › Location), and it is off.
+    pub location_blocked: bool,
+}
+
+/// A Wi-Fi network in range.
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct WifiNetwork {
+    pub ssid: String,
+    /// 0 to 100.
+    pub signal: u8,
+    pub secured: bool,
+    pub connected: bool,
+    /// Windows has a profile for it (it joined before): it connects without a password.
+    pub known: bool,
+}
+
+/// The networks in range, or why Windows does not list them.
+#[derive(Debug, Clone, Default, PartialEq, Eq, serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct WifiScan {
+    pub networks: Vec<WifiNetwork>,
+    pub location_blocked: bool,
+}
+
+/// Called (on a background thread) when the connection may have changed.
+pub type NetworkChangeHandler = Box<dyn Fn() + Send + 'static>;
+
+/// A paired Bluetooth device.
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct BluetoothDevice {
+    pub id: String,
+    pub name: String,
+    pub connected: bool,
+}
+
+/// Bluetooth as the status area shows it.
+#[derive(Debug, Clone, Default, PartialEq, Eq, serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct BluetoothSnapshot {
+    /// The PC has a Bluetooth radio.
+    pub available: bool,
+    pub on: bool,
+    /// Paired devices, connected ones first.
+    pub devices: Vec<BluetoothDevice>,
+}
+
+/// Called (on a Windows thread) when the radio or a paired device changed.
+pub type BluetoothChangeHandler = Box<dyn Fn() + Send + 'static>;
+
+/// An icon another app keeps in the notification area.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct TrayIcon {
+    /// Stable while the icon lives (its owner window and id, or its GUID).
+    pub id: String,
+    pub tooltip: String,
+    /// The icon drawn at 32 px, straight RGBA.
+    pub rgba: Vec<u8>,
+    pub width: u32,
+    pub height: u32,
+    pub executable: Option<String>,
+}
+
+/// A click on a notification-area icon, passed on to its app.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum TrayClick {
+    Left,
+    Right,
+    Double,
+}
+
+/// Called (on the tray thread) with every icon after a change.
+pub type TrayChangeHandler = Box<dyn Fn(Vec<TrayIcon>) + Send + 'static>;
+
+/// Windows' virtual desktops: their names (None: Windows' default
+/// "Desktop N") in order, and which one is shown.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct VirtualDesktops {
+    pub names: Vec<Option<String>>,
+    pub current: usize,
+}
+
+/// Windows' own shortcuts the dock triggers (the documented way to reach
+/// what has no public API: search, Run, desktops).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum SystemShortcut {
+    /// Win
+    StartMenu,
+    /// Win+S
+    Search,
+    /// Win+R
+    Run,
+    /// Win+D
+    ShowDesktop,
+    /// Win+Tab
+    TaskView,
+    /// Ctrl+Win+D
+    NewDesktop,
+    /// Ctrl+Win+Left
+    PreviousDesktop,
+    /// Ctrl+Win+Right
+    NextDesktop,
+}
+
 /// Called with the index of the watched folder where something changed.
 pub type FolderChangeHandler = Box<dyn Fn(usize) + Send + 'static>;
 

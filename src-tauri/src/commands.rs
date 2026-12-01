@@ -5,20 +5,22 @@ use tauri::{AppHandle, Manager, State};
 
 use crate::actions::{self, ActionOutcome, ExecuteAction};
 use crate::audio::{self, AudioVisualizer};
+use crate::backdrop::WallpaperCache;
 use crate::displays::{self, Control, DisplayView, DisplaysService};
-use crate::quick_accent::{self, AccentLanguage, AccentPreviewRow};
-use crate::recents::{self, RecentView, RecentsService};
-use crate::icons::IconService;
+use crate::dock;
 use crate::i18n::{tr, Text};
+use crate::icons::IconService;
 use crate::indexer;
 use crate::media::{MediaService, NowPlaying, PlaybackRequest};
-use crate::platform::{self, ShellVerb};
-use crate::backdrop::WallpaperCache;
 use crate::notch::{self, NotchController, NotchSnapshot};
+use crate::platform::{self, ShellVerb};
+use crate::quick_accent::{self, AccentLanguage, AccentPreviewRow};
+use crate::recents::{self, RecentView, RecentsService};
 use crate::search::{SearchResult, SearchSection, SearchService};
 use crate::settings::{AppSettings, SettingsStore};
 use crate::settings_sync::{self, SettingsSnapshot};
 use crate::settings_window;
+use crate::status_area::{self, bluetooth, network, sound, tray, DrawnRect, StatusAreaSnapshot, SystemPage};
 use crate::timer::{self, TimerRequest, TimerService, TimerSnapshot};
 use crate::updates::{self, UpdateService, UpdateState};
 use crate::usage::UsageStore;
@@ -56,7 +58,7 @@ pub async fn resolve_icon(target: String, icons: State<'_, IconService>) -> Resu
     let service = icons.inner().clone();
     tauri::async_runtime::spawn_blocking(move || service.resolve(&target))
         .await
-        .map_err(|error| format!("Icon task failed: {error}"))
+        .map_err(|error| format!("Icon task failed: {error}"))?
 }
 
 #[tauri::command]
@@ -180,13 +182,257 @@ pub fn timer_command(app: AppHandle, request: TimerRequest) -> TimerSnapshot {
     timer::apply(&app, request)
 }
 
-/// The folded notch shows a second activity in a bubble beside it: the
-/// pointer resting on that bubble opens the panel on it.
+/// The folded notch's geometry: its width (each activity has its own) and
+/// whether a second activity sits in a bubble beside it. Resting the pointer
+/// on either opens the panel on what it shows.
 #[tauri::command]
-pub fn notch_set_layout(controller: State<'_, NotchController>, bubble: bool) {
-    controller.set_bubble(bubble);
+pub fn notch_set_layout(controller: State<'_, NotchController>, bubble: bool, idle_width: f64) {
+    controller.set_layout(bubble, idle_width);
 }
 
+/// What the dock shows when its page loads (then events keep it current).
+#[tauri::command]
+pub fn dock_state(app: AppHandle) -> dock::DockSnapshot {
+    dock::snapshot(&app)
+}
+
+/// A click on an app in the dock.
+#[tauri::command]
+pub fn dock_activate(app: AppHandle, id: String) {
+    dock::activate(&app, &id);
+}
+
+/// The dock's Start button: L8's Start panel, or Windows' own Start menu.
+#[tauri::command]
+pub async fn dock_open_start(app: AppHandle, anchor_x: f64) -> Result<(), String> {
+    // The panel reads the recent files: off the main thread.
+    tauri::async_runtime::spawn_blocking(move || dock::open_start(&app, anchor_x))
+        .await
+        .map_err(|error| format!("Start task failed: {error}"))
+}
+
+/// Every installed app, by name (the Start panel's second tab).
+#[tauri::command]
+pub fn start_all_apps(app: AppHandle) -> Vec<crate::search::SearchResult> {
+    crate::start::all_apps(&app)
+}
+
+/// Right-click on an app of the dock (`id`), or beside the apps (None);
+/// `anchor_x` is the icon's centre in the dock window (CSS px).
+#[tauri::command]
+pub async fn dock_context_menu(app: AppHandle, id: Option<String>, anchor_x: f64) -> Result<(), String> {
+    // Reading the app's jump list touches files and COM: off the main thread.
+    tauri::async_runtime::spawn_blocking(move || dock::show_context_menu(&app, id.as_deref(), anchor_x))
+        .await
+        .map_err(|error| format!("Menu task failed: {error}"))
+}
+
+/// The pointer rests on a running app of the dock: its window previews.
+#[tauri::command]
+pub fn dock_show_previews(app: AppHandle, id: String, anchor_x: f64) {
+    dock::show_previews(&app, &id, anchor_x);
+}
+
+/// Puts the window previews away (a menu stays open).
+#[tauri::command]
+pub fn dock_hide_previews(app: AppHandle) {
+    dock::hide_previews(&app);
+}
+
+/// The popover's page has loaded.
+#[tauri::command]
+pub fn dock_popover_ready(app: AppHandle) {
+    dock::popover_ready(&app);
+}
+
+/// The popover's page laid its content out (CSS px of its window).
+#[tauri::command]
+pub fn dock_popover_layout(app: AppHandle, generation: u64, width: f64, height: f64, slots: Vec<dock::PreviewSlot>) {
+    dock::popover_layout(&app, generation, width, height, slots);
+}
+
+/// Escape, a click elsewhere, or the popover's work is done.
+#[tauri::command]
+pub fn dock_popover_close(app: AppHandle, restore_focus: bool) {
+    dock::close_popover(&app, restore_focus);
+}
+
+#[tauri::command]
+pub fn dock_popover_action(app: AppHandle, action: dock::MenuAction) {
+    dock::menu_action(&app, action);
+}
+
+/// A jump list item, by its category and position in the menu.
+#[tauri::command]
+pub fn dock_popover_jump(app: AppHandle, category: usize, item: usize) {
+    dock::launch_jump_item(&app, category, item);
+}
+
+/// A window preview was clicked (bring it forward) or closed.
+#[tauri::command]
+pub fn dock_preview_window(app: AppHandle, handle: isize, close: bool) {
+    dock::preview_window_action(&app, handle, close);
+}
+
+/// Right-click on the dock's Start button: the Win+X links above it.
+#[tauri::command]
+pub fn dock_start_menu(app: AppHandle, anchor_x: f64) {
+    dock::show_start_menu(&app, anchor_x);
+}
+
+#[tauri::command]
+pub fn dock_start_action(app: AppHandle, action: dock::StartAction) {
+    dock::run_start_action(&app, action);
+}
+
+/// The dock's desktops button.
+#[tauri::command]
+pub fn dock_desktops(app: AppHandle, anchor_x: f64) {
+    dock::show_desktops(&app, anchor_x);
+}
+
+#[tauri::command]
+pub fn dock_switch_desktop(app: AppHandle, index: usize) {
+    dock::switch_desktop(&app, index);
+}
+
+#[tauri::command]
+pub fn dock_new_desktop(app: AppHandle) {
+    dock::new_desktop(&app);
+}
+
+#[tauri::command]
+pub fn dock_task_view(app: AppHandle) {
+    dock::open_task_view(&app);
+}
+
+/// The mouse wheel over the dock: `steps` volume steps, up when positive
+/// (0 reads it). None when the setting is off.
+#[tauri::command]
+pub async fn dock_volume(app: AppHandle, steps: i32) -> Result<Option<crate::platform::VolumeState>, String> {
+    tauri::async_runtime::spawn_blocking(move || dock::change_volume(&app, steps))
+        .await
+        .map_err(|error| format!("Volume task failed: {error}"))?
+}
+
+/// The dock's page has drawn itself: its window can be shown.
+#[tauri::command]
+pub fn dock_ready(app: AppHandle) {
+    dock::page_ready(&app);
+}
+
+/// The width the dock's content needs, in CSS pixels.
+#[tauri::command]
+pub fn dock_set_width(app: AppHandle, width: f64) {
+    dock::set_width(&app, width);
+}
+
+/// What the status area shows when its page loads (then events keep it current).
+#[tauri::command]
+pub fn status_area_state(app: AppHandle) -> StatusAreaSnapshot {
+    status_area::snapshot(&app)
+}
+
+/// The status area's page has drawn itself: its window can be shown.
+#[tauri::command]
+pub fn status_area_ready(app: AppHandle) {
+    status_area::page_ready(&app);
+}
+
+/// What the status area draws (CSS px rectangles), whether its panel is open
+/// and whether the pill is on screen (folded away, the rects say where it would be).
+#[tauri::command]
+pub fn status_area_layout(app: AppHandle, rects: Vec<DrawnRect>, panel_open: bool, present: bool) {
+    status_area::set_layout(&app, rects, panel_open, present);
+}
+
+#[tauri::command]
+pub fn status_area_set_power_mode(app: AppHandle, mode: platform::PowerMode) -> Result<(), String> {
+    status_area::set_power_mode(&app, mode)
+}
+
+/// A link from a panel to the matching page of Windows' Settings.
+#[tauri::command]
+pub fn status_area_open_system_page(page: SystemPage) -> Result<(), String> {
+    status_area::open_system_page(page)
+}
+
+/// Sound calls go through COM: off the main thread, which draws the windows.
+async fn off_main_thread<T: Send + 'static>(work: impl FnOnce() -> Result<T, String> + Send + 'static) -> Result<T, String> {
+    tauri::async_runtime::spawn_blocking(work).await.map_err(|error| error.to_string())?
+}
+
+/// The default output's (or microphone's) level, 0 to 1.
+#[tauri::command]
+pub async fn status_area_set_volume(flow: platform::AudioFlow, volume: f32) -> Result<(), String> {
+    off_main_thread(move || sound::set_volume(flow, volume)).await
+}
+
+#[tauri::command]
+pub async fn status_area_set_mute(flow: platform::AudioFlow, muted: bool) -> Result<(), String> {
+    off_main_thread(move || sound::set_mute(flow, muted)).await
+}
+
+/// Makes a device the default one for its direction.
+#[tauri::command]
+pub async fn status_area_set_default_device(id: String) -> Result<(), String> {
+    off_main_thread(move || sound::set_default_device(&id)).await
+}
+
+/// The sound panel opened (true) or closed: returns the mixer's apps while it is open.
+#[tauri::command]
+pub async fn status_area_watch_mixer(app: AppHandle, watched: bool) -> Result<Vec<platform::AppAudio>, String> {
+    off_main_thread(move || Ok(sound::watch_mixer(&app, watched))).await
+}
+
+#[tauri::command]
+pub async fn status_area_set_app_volume(app: AppHandle, id: String, volume: f32) -> Result<(), String> {
+    off_main_thread(move || sound::set_app_volume(&app, &id, volume)).await
+}
+
+/// The network panel opened (true) or closed: returns the networks in range while it is open.
+#[tauri::command]
+pub async fn status_area_watch_networks(
+    app: AppHandle,
+    watched: bool,
+    adapter: Option<String>,
+) -> Result<platform::WifiScan, String> {
+    off_main_thread(move || Ok(network::watch_networks(&app, watched, adapter))).await
+}
+
+/// A click on a background app's icon, at a point of the status area (CSS px),
+/// passed on to the app (it opens its window or its menu).
+#[tauri::command]
+pub fn status_area_tray_click(app: AppHandle, id: String, click: platform::TrayClick, x: f64, y: f64) -> Result<(), String> {
+    tray::click(&app, &id, click, x, y)
+}
+
+/// Switches the Bluetooth radio.
+#[tauri::command]
+pub async fn status_area_set_bluetooth(on: bool) -> Result<(), String> {
+    off_main_thread(move || bluetooth::set(on)).await
+}
+
+/// Joins a Wi-Fi network Windows already knows.
+#[tauri::command]
+pub async fn status_area_connect_wifi(app: AppHandle, adapter: Option<String>, ssid: String) -> Result<(), String> {
+    off_main_thread(move || network::connect(&app, adapter.as_deref(), &ssid)).await
+}
+
+#[tauri::command]
+pub async fn status_area_disconnect_wifi(app: AppHandle, adapter: Option<String>) -> Result<(), String> {
+    off_main_thread(move || network::disconnect(&app, adapter.as_deref())).await
+}
+
+#[tauri::command]
+pub async fn status_area_set_wifi(app: AppHandle, adapter: Option<String>, on: bool) -> Result<(), String> {
+    off_main_thread(move || network::set_wifi(&app, adapter.as_deref(), on)).await
+}
+
+#[tauri::command]
+pub async fn status_area_set_app_mute(app: AppHandle, id: String, muted: bool) -> Result<(), String> {
+    off_main_thread(move || sound::set_app_mute(&app, &id, muted)).await
+}
 
 #[tauri::command]
 pub fn recents_list(recents: State<'_, RecentsService>) -> Vec<RecentView> {
@@ -286,4 +532,3 @@ pub fn recents_pin(app: AppHandle, id: String, pinned: bool) {
 pub fn recents_clear(app: AppHandle) {
     recents::clear(&app);
 }
-

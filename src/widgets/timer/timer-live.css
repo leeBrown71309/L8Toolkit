@@ -100,12 +100,12 @@
   font-size: 13.5px;
   font-weight: 600;
   letter-spacing: -0.01em;
-  color: #f3f2ef;
+  color: var(--idle-ink);
 }
 
 .timer-live__subtitle {
   font-size: 12px;
-  color: rgb(243 242 239 / 0.58);
+  color: var(--idle-ink-faint);
 }
 
 /* The bubble beside the notch. */

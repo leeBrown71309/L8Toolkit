@@ -48,17 +48,447 @@ export interface AppearanceSettings {
   theme: ThemeMode;
   material: Material;
   accent: AccentColor;
+  /** The folded shape (idle notch, status pill) takes the light theme too, instead of staying black. */
+  compactFollowsTheme: boolean;
 }
 
 export type OpenSource = "hotkey" | "hover" | "tray" | "drop";
+
+/** What the notch shows while nothing is open. */
+export type NotchIdleDisplay = "visible" | "hidden";
+
+/** How the notch is reached, whatever widget it shows. */
+export interface NotchSettings {
+  idleDisplay: NotchIdleDisplay;
+  hoverToOpen: boolean;
+  /** While hidden, pushing the pointer against the top edge of the screen opens it. */
+  openFromTopEdge: boolean;
+}
+
+/** Fixed (windows stop above it) or auto-hidden (the bottom edge calls it). */
+export type DockMode = "reserved" | "autoHide";
+
+/** How much an icon grows under the pointer. */
+export type DockMagnification = "off" | "subtle" | "medium" | "strong";
+
+export type AnimationSpeed = "slow" | "normal" | "fast";
+
+export interface DockAnimation {
+  magnification: DockMagnification;
+  /** The icons next to the hovered one grow a little too. */
+  wave: boolean;
+  speed: AnimationSpeed;
+  /** A slight overshoot as the dock comes in. */
+  bounce: boolean;
+  /** Auto-hide: how long the pointer can be away before the dock goes. */
+  hideDelayMs: number;
+}
+
+/** An app kept in the dock, running or not. */
+export interface PinnedApp {
+  path: string;
+  name: string;
+}
+
+export interface DockSettings {
+  enabled: boolean;
+  mode: DockMode;
+  /** The dock's own theme, material and accent (the notch has its own). */
+  appearance: AppearanceSettings;
+  pinned: PinnedApp[];
+  showRunningIndicators: boolean;
+  /** A button listing the virtual desktops, after Start. */
+  showDesktops: boolean;
+  /** A button opening L8 Toolkit's settings, at the end. */
+  showSettingsButton: boolean;
+  /** What the Start button opens: L8's Start panel or Windows' Start menu. */
+  startMenu: StartMenuKind;
+  runningIndicator: RunningIndicator;
+  /** The Start panel's phone card (Phone Link). */
+  startShowPhone: boolean;
+  /** The Start panel dims and lightly blurs the screen behind it. */
+  startBackdrop: boolean;
+  /** The mouse wheel over the dock turns the volume up and down. */
+  wheelVolume: boolean;
+  /** The level in numbers inside the dock's volume bar. */
+  volumePercent: boolean;
+  animation: DockAnimation;
+}
+
+/** An item of the status area, the pill in the top-right corner. */
+export type StatusItem = "tray" | "bluetooth" | "network" | "sound" | "battery" | "clock";
+
+export interface StatusAreaSettings {
+  enabled: boolean;
+  /** The items shown, left to right. */
+  items: StatusItem[];
+  /** The charge in numbers beside the battery icon. */
+  batteryPercent: boolean;
+  /** The level in numbers inside the volume gauge. */
+  volumePercent: boolean;
+  /** The date beside the time. */
+  clockDate: boolean;
+  /** The status area's own theme, material and accent. */
+  appearance: AppearanceSettings;
+  /** The pill's body is drawn; off, the icons float on the wallpaper. */
+  showShape: boolean;
+  /** A faint light along the pill's lower edge. */
+  glow: boolean;
+}
+
+export interface BatteryDetails {
+  percent: number;
+  charging: boolean;
+  /** Windows' estimate of the time left on battery; null on mains or while it measures. */
+  secondsLeft: number | null;
+}
+
+/** Windows' power mode (its three-step slider). */
+export type PowerMode = "efficiency" | "balanced" | "performance";
+
+export interface PowerStatus {
+  /** null on a PC without a battery. */
+  battery: BatteryDetails | null;
+  onMains: boolean;
+  saverOn: boolean;
+  /** null where Windows has no power modes. */
+  mode: PowerMode | null;
+}
+
+/** Which way sound goes through a device. */
+export type AudioFlow = "output" | "input";
+
+export interface AudioDevice {
+  id: string;
+  /** "Headphones (Realtek Audio)", as Windows names it. */
+  name: string;
+}
+
+/** The default device of one direction and its level. */
+export interface AudioEndpoint {
+  deviceId: string;
+  /** 0 to 1. */
+  volume: number;
+  muted: boolean;
+}
+
+export interface SoundSnapshot {
+  /** null without any active output (or input) device. */
+  output: AudioEndpoint | null;
+  input: AudioEndpoint | null;
+  outputs: AudioDevice[];
+  inputs: AudioDevice[];
+}
+
+/** An app in the default output's mixer (all its sessions together). */
+export interface AppAudio {
+  /** Its executable, or "system" for system sounds. */
+  id: string;
+  /** Empty for system sounds (named in the user's language). */
+  name: string;
+  executable: string | null;
+  system: boolean;
+  /** 0 to 1. */
+  volume: number;
+  muted: boolean;
+  /** Sound is playing right now. */
+  playing: boolean;
+}
+
+export interface SoundView extends SoundSnapshot {
+  /** Filled only while the sound panel watches the mixer. */
+  apps: AppAudio[];
+}
+
+/** How the PC reaches the network. */
+export type NetworkKind = "offline" | "wired" | "wifi";
+
+/** A Wi-Fi adapter (a PC may have its own card and a USB key). */
+export interface WifiAdapter {
+  id: string;
+  /** Windows' name for its connection ("Wi-Fi", "Wi-Fi 2"). */
+  name: string;
+  /** The hardware ("Intel(R) Wi-Fi 6 AX201"). */
+  description: string;
+  radioOn: boolean;
+  connected: boolean;
+  ssid: string | null;
+  signal: number | null;
+}
+
+export interface NetworkSnapshot {
+  /** Every Wi-Fi adapter; the fields below sum them up (the connected one first). */
+  adapters: WifiAdapter[];
+  kind: NetworkKind;
+  /** Windows reaches the internet (not just a local network). */
+  internet: boolean;
+  wifiAdapter: boolean;
+  wifiOn: boolean;
+  /** null when Windows hides it (see locationBlocked). */
+  ssid: string | null;
+  /** 0 to 100. */
+  signal: number | null;
+  /** Windows 11 shows Wi-Fi names to apps only with the location permission, and it is off. */
+  locationBlocked: boolean;
+}
+
+export interface WifiNetwork {
+  ssid: string;
+  /** 0 to 100. */
+  signal: number;
+  secured: boolean;
+  connected: boolean;
+  /** Windows joined it before: it connects without a password. */
+  known: boolean;
+}
+
+export interface WifiScan {
+  networks: WifiNetwork[];
+  locationBlocked: boolean;
+}
+
+/** An icon another app keeps in the notification area. */
+export interface TrayIconView {
+  id: string;
+  tooltip: string;
+  /** PNG data URL. */
+  icon: string;
+}
+
+/** A click on a background app's icon, passed on to the app. */
+export type TrayClick = "left" | "right" | "double";
+
+/** A paired Bluetooth device. */
+export interface BluetoothDevice {
+  id: string;
+  name: string;
+  connected: boolean;
+}
+
+export interface BluetoothSnapshot {
+  /** The PC has a Bluetooth radio. */
+  available: boolean;
+  on: boolean;
+  /** Paired devices, connected ones first. */
+  devices: BluetoothDevice[];
+}
+
+export interface StatusAreaSnapshot {
+  power: PowerStatus | null;
+  sound: SoundView;
+  network: NetworkSnapshot;
+  tray: TrayIconView[];
+  bluetooth: BluetoothSnapshot;
+}
+
+/** A rectangle the status area draws, in CSS px from its window's top left. */
+export interface DrawnRect {
+  left: number;
+  top: number;
+  right: number;
+  bottom: number;
+}
+
+/** A Windows Settings page the status panels link to. */
+export type SystemPage =
+  | "power"
+  | "network"
+  | "sound"
+  | "dateTime"
+  | "notifications"
+  | "wifiNetworks"
+  | "location"
+  | "bluetooth";
+
+export interface DockWindow {
+  handle: number;
+  title: string;
+  minimized: boolean;
+}
+
+/** One app in the dock, with its open windows (topmost first). */
+export interface DockApp {
+  id: string;
+  executable: string | null;
+  name: string;
+  windows: DockWindow[];
+  active: boolean;
+  /** Kept in the dock when it has no window. */
+  pinned: boolean;
+}
+
+/** Something to pick in an app's jump list (a task, a file, a URL). */
+export interface JumpItem {
+  title: string;
+  target: string;
+  /** What its icon is read from, when known. */
+  icon: string | null;
+  /** A line between tasks rather than an item. */
+  separator: boolean;
+}
+
+export type JumpCategoryKind = "pinned" | "custom" | "recent" | "frequent" | "tasks";
+
+export interface JumpCategory {
+  kind: JumpCategoryKind;
+  /** The app's own name for a custom category. */
+  name: string | null;
+  items: JumpItem[];
+}
+
+export type DockMenuAction = "open" | "newWindow" | "pin" | "unpin" | "reveal" | "close" | "settings";
+
+export interface DockMenuEntry {
+  action: DockMenuAction;
+  /** Windows a "close" entry closes. */
+  count: number;
+}
+
+export interface PopoverApp {
+  id: string;
+  name: string;
+  executable: string | null;
+}
+
+export interface PreviewWindow {
+  handle: number;
+  title: string;
+  /** Width over height of the window. */
+  aspect: number;
+  minimized: boolean;
+  active: boolean;
+}
+
+/** What the dock's popover shows: a right-click menu, or window previews. */
+export interface DesktopView {
+  /** The user's name for it; null: "Desktop N". */
+  name: string | null;
+  current: boolean;
+}
+
+export type StartMenuKind = "l8" | "windows";
+
+/** How the dock marks the apps with open windows. */
+export type RunningIndicator = "dots" | "dashes" | "line";
+
+export interface BatteryStatus {
+  percent: number;
+  /** On mains power (charging or full). */
+  charging: boolean;
+}
+
+/** The PC at a glance, read when the Start panel opens. */
+export interface SystemGlance {
+  /** Null on a PC without a battery. */
+  battery: BatteryStatus | null;
+  memoryPercent: number | null;
+  uptimeMinutes: number;
+}
+
+export interface DesktopsGlance {
+  count: number;
+  /** From 0. */
+  current: number;
+  /** The user's name for it; null: "Desktop N". */
+  currentName: string | null;
+}
+
+/** What L8's Start panel opens with. */
+export interface StartOverview {
+  userName: string | null;
+  /** Pinned first (from the notch's search), then the most used. */
+  frequent: SearchResult[];
+  system: SystemGlance;
+  desktops: DesktopsGlance;
+}
+
+/** The Start button's right-click entries (Windows' Win+X links). */
+export type StartAction =
+  | "installedApps"
+  | "mobilityCenter"
+  | "powerOptions"
+  | "eventViewer"
+  | "system"
+  | "deviceManager"
+  | "networkConnections"
+  | "diskManagement"
+  | "computerManagement"
+  | "terminal"
+  | "terminalAdmin"
+  | "taskManager"
+  | "settings"
+  | "fileExplorer"
+  | "search"
+  | "run"
+  | "sleep"
+  | "signOut"
+  | "restart"
+  | "shutDown"
+  | "desktop"
+  | "lock"
+  | "phone"
+  | "account"
+  | "documents"
+  | "pictures"
+  | "downloads";
+
+export type PopoverContent =
+  | { kind: "menu"; app: PopoverApp | null; categories: JumpCategory[]; entries: DockMenuEntry[] }
+  | {
+      kind: "previews";
+      app: PopoverApp;
+      windows: PreviewWindow[];
+      /** CSS px of the dock's flat top edge: the previews stay within it. */
+      maxWidth: number | null;
+    }
+  | { kind: "start" }
+  | { kind: "desktops"; desktops: DesktopView[] }
+  | {
+      kind: "launcher";
+      overview: StartOverview;
+      showPhone: boolean;
+      /** CSS px the dock covers at the bottom of the stage. */
+      dockHeight: number;
+      backdrop: LauncherBackdrop;
+    };
+
+/** The speakers' master volume. */
+export interface VolumeState {
+  /** 0 to 1. */
+  level: number;
+  muted: boolean;
+}
+
+/** The screen behind the Start panel, captured small just before it shows. */
+export interface LauncherBackdrop {
+  /** The screen behind is dimmed (the effect is on). */
+  dim: boolean;
+  /** Lightly blurred, under the whole stage. */
+  stage: string | null;
+  /** Heavily blurred and small, behind the glass in Mica and Acrylic. */
+  frost: string | null;
+}
+
+/** Where a live preview goes, in CSS pixels of the popover window. */
+export interface PreviewSlot {
+  handle: number;
+  left: number;
+  top: number;
+  width: number;
+  height: number;
+}
+
+export interface DockSnapshot {
+  apps: DockApp[];
+  mode: DockMode;
+  revealed: boolean;
+}
 
 export type WebSearchEngine = "google" | "bing" | "duckduckgo" | "brave";
 
 export interface SpotlightSettings {
   enabled: boolean;
   hotkey: string;
-  showIdleNotch: boolean;
-  hoverToOpen: boolean;
   webSearchEngine: WebSearchEngine;
   indexFiles: boolean;
   extraFolders: string[];
@@ -168,16 +598,21 @@ export type LanguagePreference = "system" | "en" | "fr";
 export interface AppSettings {
   schemaVersion: number;
   language: LanguagePreference;
+  /** Light or dark for Settings; the notch and the dock each have their own. */
+  appTheme: ThemeMode;
   launchAtStartup: boolean;
   /** While a fullscreen app has the focus, the search shortcut and Quick Accent let every key through. */
   pauseInFullscreen: boolean;
   appearance: AppearanceSettings;
+  notch: NotchSettings;
   spotlight: SpotlightSettings;
   music: MusicSettings;
   quickAccent: QuickAccentSettings;
   timer: TimerSettings;
   recents: RecentsSettings;
   displays: DisplaysSettings;
+  dock: DockSettings;
+  statusArea: StatusAreaSettings;
 }
 
 export interface AppStatus {

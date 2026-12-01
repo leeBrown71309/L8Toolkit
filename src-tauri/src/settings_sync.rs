@@ -4,20 +4,22 @@
 use serde::Serialize;
 use tauri::{AppHandle, Emitter, Manager};
 
-use crate::audio::{self, AudioVisualizer};
-use crate::quick_accent::QuickAccentService;
 use crate::appearance;
+use crate::audio::{self, AudioVisualizer};
+use crate::dock;
 use crate::fullscreen_pause;
 use crate::hotkey;
 use crate::i18n::Language;
-use crate::tray;
 use crate::indexer;
 use crate::notch;
 use crate::platform;
+use crate::quick_accent::QuickAccentService;
+use crate::recents;
 use crate::settings::{AppSettings, SettingsStore};
 use crate::status::{self, AppStatus};
-use crate::recents;
+use crate::status_area;
 use crate::timer;
+use crate::tray;
 
 pub const SETTINGS_CHANGED_EVENT: &str = "settings:changed";
 
@@ -64,6 +66,8 @@ pub fn apply(app: &AppHandle, requested: AppSettings) -> Result<SettingsSnapshot
     next.timer = next.timer.sanitized();
     next.recents = next.recents.sanitized();
     next.displays = next.displays.sanitized();
+    next.dock = next.dock.sanitized();
+    next.status_area = next.status_area.sanitized();
 
     apply_spotlight_shortcut(app, &previous, &mut next);
 
@@ -76,7 +80,11 @@ pub fn apply(app: &AppHandle, requested: AppSettings) -> Result<SettingsSnapshot
 
     store.replace(next.clone())?;
 
-    if next.appearance != previous.appearance {
+    let themes_changed = next.appearance != previous.appearance
+        || next.dock.appearance != previous.dock.appearance
+        || next.status_area.appearance != previous.status_area.appearance
+        || next.app_theme != previous.app_theme;
+    if themes_changed {
         appearance::apply(app);
     }
     if next.language != previous.language {
@@ -99,6 +107,12 @@ pub fn apply(app: &AppHandle, requested: AppSettings) -> Result<SettingsSnapshot
         recents::sync_with_settings(app, &previous.recents);
     }
     notch::sync_idle_visibility(app);
+    if next.dock != previous.dock {
+        dock::settings_changed(app, &previous.dock);
+    }
+    if next.status_area != previous.status_area {
+        status_area::settings_changed(app, &previous.status_area);
+    }
 
     let index_changed = next.spotlight.index_files != previous.spotlight.index_files
         || next.spotlight.extra_folders != previous.spotlight.extra_folders;

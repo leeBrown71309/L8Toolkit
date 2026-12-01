@@ -1,0 +1,415 @@
+/*
+ * The dock's popover (menus and window previews), in the dock's look: the
+ * same theme, material and accent, the same 1px rim catching the light, and
+ * an entrance that rises from the dock, quick and soft.
+ */
+
+.popover-stage {
+  position: fixed;
+  inset: 0;
+  user-select: none;
+}
+
+.popover {
+  position: relative;
+  width: max-content;
+  border-radius: 14px;
+  isolation: isolate;
+  box-shadow:
+    0 18px 40px -12px rgb(0 0 0 / 0.55),
+    0 2px 8px -2px rgb(0 0 0 / 0.3),
+    inset 0 0 0 1px var(--line-2),
+    inset 0 1px 0 var(--highlight);
+  opacity: 0;
+  transform: translateY(8px) scale(0.97);
+  transform-origin: 50% 100%;
+}
+
+html[data-theme="light"] .popover {
+  box-shadow:
+    0 18px 40px -14px rgb(0 0 0 / 0.22),
+    0 2px 8px -2px rgb(0 0 0 / 0.12),
+    inset 0 0 0 1px var(--line-2);
+}
+
+.popover[data-shown="true"] {
+  opacity: 1;
+  transform: none;
+  transition:
+    opacity 160ms var(--ease-out),
+    transform 260ms var(--ease-drawer);
+}
+
+.popover__surface {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  overflow: hidden;
+  border-radius: inherit;
+}
+
+.popover__backdrop {
+  position: absolute;
+  background-repeat: no-repeat;
+  background-size: cover;
+  background-position: center;
+  filter: blur(var(--backdrop-blur, 40px)) saturate(var(--backdrop-saturation, 1.4));
+  pointer-events: none;
+}
+
+/* The tint over the wallpaper, for Mica and Acrylic. */
+.popover__surface::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: var(--notch-surface);
+}
+
+/* A see-through tint suits a thin bar, not a panel full of text: menus and
+   the Start panel sit on a nearly opaque base, so what is behind never shows
+   through their words. Mica and Acrylic still draw the blurred wallpaper over
+   it when it can be read (a slideshow's cannot). */
+.popover__surface {
+  background: color-mix(in srgb, var(--ink-1) 94%, transparent);
+}
+
+/* ---------- Menu ---------- */
+
+.menu {
+  display: flex;
+  flex-direction: column;
+  width: 296px;
+  /* Tall enough for the Start links (a long jump list scrolls). */
+  max-height: 880px;
+  padding: 6px;
+  overflow-y: auto;
+  outline: none;
+  scrollbar-width: none;
+}
+
+.menu-section {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+}
+
+/* A long menu scrolls: its rows keep their height instead of being squeezed. */
+.menu > *,
+.menu-section > * {
+  flex-shrink: 0;
+}
+
+.menu-section + .menu-section {
+  margin-top: 4px;
+}
+
+.menu-section__label {
+  padding: 8px 10px 4px;
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--text-3);
+}
+
+.menu-section__label--app {
+  padding-top: 4px;
+}
+
+.menu-divider {
+  height: 1px;
+  margin: 6px 8px;
+  background: var(--line-1);
+}
+
+.menu-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  height: 32px;
+  padding: 0 10px;
+  border-radius: 8px;
+  font-size: 13px;
+  color: var(--text-1);
+  text-align: left;
+  outline: none;
+  transition:
+    background-color 120ms ease,
+    color 120ms ease;
+}
+
+.menu-item:hover,
+.menu-item:focus-visible {
+  background: var(--fill-3);
+}
+
+.menu-item:active {
+  background: var(--fill-4);
+}
+
+.menu-item[data-tone="danger"]:hover,
+.menu-item[data-tone="danger"]:focus-visible {
+  color: #ff7a7a;
+}
+
+html[data-theme="light"] .menu-item[data-tone="danger"]:hover,
+html[data-theme="light"] .menu-item[data-tone="danger"]:focus-visible {
+  color: #c62828;
+}
+
+.menu-item__icon {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  object-fit: contain;
+}
+
+.menu-item__icon--glyph {
+  display: grid;
+  place-items: center;
+  color: var(--text-2);
+}
+
+.menu-item[data-checked="true"] .menu-item__icon--glyph {
+  color: var(--accent);
+}
+
+.menu-item__hint {
+  margin-left: auto;
+  font-size: 12px;
+  color: var(--text-3);
+}
+
+.menu-item__label {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+/* ---------- Previews: a small dock on the dock's top edge ---------- */
+
+/*
+ * The previews stand on the dock and flow into it through two concave
+ * shoulders, in the dock's own material (no denser base): one piece with
+ * the dock. They rise out of it and sink back into it, the window's bottom
+ * edge (flush with the dock) hiding what is below. Keep the shoulder and
+ * corner sizes with the dock's small volume dock (dock.css).
+ */
+.popover[data-kind="previews"] {
+  --pv-shoulder: 11px;
+  --pv-radius: 16px;
+
+  padding: 0 var(--pv-shoulder);
+  border-radius: 0;
+  /* No shadow nor rim: as the dock's own small dock, it has none of its own. */
+  box-shadow: none;
+  opacity: 1;
+  transform: translateY(calc(100% + 2px));
+  transform-origin: 50% 100%;
+  transition: transform 160ms var(--ease-out);
+}
+
+/* The light theme gives every popover a shadow and a 1px rim around its
+   box: never the previews, whose box is wider than their shape (a pale
+   rectangle around them otherwise). */
+html[data-theme="light"] .popover[data-kind="previews"] {
+  box-shadow: none;
+}
+
+.popover[data-kind="previews"][data-shown="true"] {
+  transform: none;
+  transition: transform 280ms var(--ease-drawer);
+}
+
+.popover[data-kind="previews"][data-leaving="true"] {
+  transform: translateY(calc(100% + 2px));
+  transition: transform 160ms var(--ease-out);
+}
+
+.popover[data-kind="previews"] .popover__surface {
+  border-radius: 0;
+  clip-path: shape(
+    from 0 100%,
+    arc to var(--pv-shoulder) calc(100% - var(--pv-shoulder)) of var(--pv-shoulder) ccw,
+    line to var(--pv-shoulder) var(--pv-radius),
+    arc to calc(var(--pv-shoulder) + var(--pv-radius)) 0 of var(--pv-radius) cw,
+    line to calc(100% - var(--pv-shoulder) - var(--pv-radius)) 0,
+    arc to calc(100% - var(--pv-shoulder)) var(--pv-radius) of var(--pv-radius) cw,
+    line to calc(100% - var(--pv-shoulder)) calc(100% - var(--pv-shoulder)),
+    arc to 100% 100% of var(--pv-shoulder) ccw,
+    close
+  );
+}
+
+/*
+ * Wider than the dock (many windows): still one row, standing on the dock
+ * through a waist. The body's lower corners are rounded like its upper ones;
+ * the waist flows into the body above and into the dock's flat top below
+ * through concave curves (the dock's shoulders, upside down then upright),
+ * its foot exactly as wide as that flat edge.
+ */
+.popover[data-kind="previews"][data-overhang] {
+  padding: 0 0 calc(var(--pv-shoulder) * 2);
+}
+
+.popover[data-kind="previews"][data-overhang] .popover__surface {
+  --waist: calc(var(--neck-w, 200px) - var(--pv-shoulder) * 2);
+  --waist-left: calc(50% - var(--waist) / 2);
+  --waist-right: calc(50% + var(--waist) / 2);
+  --waist-middle: calc(100% - var(--pv-shoulder));
+  --body-bottom: calc(100% - var(--pv-shoulder) * 2);
+
+  clip-path: shape(
+    from calc(var(--waist-left) - var(--pv-shoulder)) 100%,
+    arc to var(--waist-left) var(--waist-middle) of var(--pv-shoulder) ccw,
+    arc to calc(var(--waist-left) - var(--pv-shoulder)) var(--body-bottom) of var(--pv-shoulder) ccw,
+    line to var(--pv-radius) var(--body-bottom),
+    arc to 0 calc(var(--body-bottom) - var(--pv-radius)) of var(--pv-radius) cw,
+    line to 0 var(--pv-radius),
+    arc to var(--pv-radius) 0 of var(--pv-radius) cw,
+    line to calc(100% - var(--pv-radius)) 0,
+    arc to 100% var(--pv-radius) of var(--pv-radius) cw,
+    line to 100% calc(var(--body-bottom) - var(--pv-radius)),
+    arc to calc(100% - var(--pv-radius)) var(--body-bottom) of var(--pv-radius) cw,
+    line to calc(var(--waist-right) + var(--pv-shoulder)) var(--body-bottom),
+    arc to var(--waist-right) var(--waist-middle) of var(--pv-shoulder) ccw,
+    arc to calc(var(--waist-right) + var(--pv-shoulder)) 100% of var(--pv-shoulder) ccw,
+    close
+  );
+}
+
+/* The dock's own tint only, as see-through as the dock. */
+.popover[data-kind="previews"] .popover__surface {
+  background: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .popover[data-kind="previews"],
+  .popover[data-kind="previews"][data-shown="true"],
+  .popover[data-kind="previews"][data-leaving="true"] {
+    transition-duration: 1ms;
+  }
+}
+
+.previews {
+  display: flex;
+  gap: 6px;
+  padding: 6px;
+}
+
+.preview {
+  position: relative;
+}
+
+/* No card of its own: the small dock is the card. Hover and the active
+   window show on the live image and under it, never as a second panel. */
+.preview__open {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 8px;
+  background: none;
+  text-align: left;
+  outline: none;
+}
+
+.preview__open:hover .preview__slot,
+.preview__open:focus-visible .preview__slot {
+  box-shadow: 0 0 0 1.5px var(--line-3);
+}
+
+/* The window in use: a short accent line under its image, as the dock marks apps. */
+.preview[data-active="true"] .preview__open::after {
+  content: "";
+  position: absolute;
+  bottom: 2px;
+  left: 50%;
+  width: 18px;
+  height: 3px;
+  margin-left: -9px;
+  border-radius: 2px;
+  background: var(--accent);
+}
+
+.preview__head {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  width: 100%;
+  min-width: 0;
+  height: 18px;
+  padding-right: 22px;
+}
+
+.preview__icon {
+  flex: none;
+  width: 16px;
+  height: 16px;
+}
+
+.preview__title {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--text-1);
+}
+
+/* The live window is drawn over this spot by Windows. */
+.preview__slot {
+  display: grid;
+  place-items: center;
+  border-radius: 4px;
+  transition: box-shadow 120ms ease;
+}
+
+.preview__placeholder {
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+  font-size: 11.5px;
+  color: var(--text-3);
+}
+
+.preview__placeholder img {
+  width: 36px;
+  height: 36px;
+  opacity: 0.8;
+}
+
+.preview__close {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 6px;
+  color: var(--text-2);
+  opacity: 0;
+  transition:
+    opacity 120ms ease,
+    background-color 120ms ease;
+}
+
+.preview:hover .preview__close,
+.preview__close:focus-visible {
+  opacity: 1;
+}
+
+.preview__close:hover {
+  background: #e5484d;
+  color: #ffffff;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .popover,
+  .popover[data-shown="true"] {
+    transform: none;
+    transition: opacity 120ms ease;
+  }
+}

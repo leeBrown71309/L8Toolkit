@@ -1,5 +1,8 @@
 import { createPreviewDisplays } from "./preview-displays";
+import { createPreviewDock } from "./preview-dock";
+import { previewIcon, previewIconTarget } from "./preview-icons";
 import { createPreviewRecents } from "./preview-recents";
+import { createPreviewStatusArea } from "./preview-status-area";
 import { createPreviewTimer } from "./preview-timer";
 import type { Backend, Unlisten } from "./backend";
 import type {
@@ -24,16 +27,22 @@ import type {
  * Timer: `window.l8Preview.timer.apply({ type: "startCountdown", durationMs: 60000 })` (`?timerSpeed=40` runs it faster).
  */
 
+/** The preview's pretend system volume, for the dock's wheel. */
+let previewVolume = 0.42;
+
+/** Well-known apps: their real icons show when `preview-icons.local/` exists (see preview-icons.ts). */
 const PREVIEW_APPS = [
   "Visual Studio Code",
-  "Spotify",
-  "Figma",
   "Google Chrome",
-  "Windows Terminal",
-  "Notion",
+  "Figma",
   "Discord",
+  "Windows Terminal",
+  "Steam",
+  "File Explorer",
+  "Outlook",
+  "WhatsApp",
+  "Blender",
   "Calculator",
-  "Paint",
   "Microsoft Edge",
 ];
 
@@ -71,16 +80,16 @@ function previewTrack(): NowPlaying {
 }
 
 const DEFAULT_SETTINGS: AppSettings = {
-  schemaVersion: 2,
+  schemaVersion: 6,
   language: "system",
+  appTheme: "dark",
   launchAtStartup: false,
   pauseInFullscreen: true,
-  appearance: { theme: "dark", material: "solid", accent: "ember" },
+  appearance: { theme: "dark", material: "solid", accent: "ember", compactFollowsTheme: false },
+  notch: { idleDisplay: "visible", hoverToOpen: true, openFromTopEdge: true },
   spotlight: {
     enabled: true,
     hotkey: "Alt+Space",
-    showIdleNotch: true,
-    hoverToOpen: true,
     webSearchEngine: "google",
     indexFiles: true,
     extraFolders: ["D:\\Projects"],
@@ -98,6 +107,32 @@ const DEFAULT_SETTINGS: AppSettings = {
     autoContinue: true,
   },
   recents: { enabled: true, limit: 10, screenshotPeek: true, keepPasswordManagerItems: true },
+  dock: {
+    enabled: false,
+    mode: "reserved",
+    appearance: { theme: "dark", material: "solid", accent: "ember", compactFollowsTheme: false },
+    pinned: [{ path: "C:\\Apps\\Mail.exe", name: "Mail" }],
+    showRunningIndicators: true,
+    showDesktops: true,
+    showSettingsButton: true,
+    startMenu: "l8",
+    startShowPhone: false,
+    runningIndicator: "dots",
+    startBackdrop: true,
+    wheelVolume: true,
+    volumePercent: true,
+    animation: { magnification: "medium", wave: true, speed: "normal", bounce: true, hideDelayMs: 500 },
+  },
+  statusArea: {
+    enabled: true,
+    items: ["tray", "bluetooth", "network", "sound", "battery", "clock"],
+    batteryPercent: true,
+    volumePercent: true,
+    clockDate: false,
+    appearance: { theme: "dark", material: "solid", accent: "ember", compactFollowsTheme: false },
+    showShape: true,
+    glow: true,
+  },
   displays: {
     enabled: true,
     linkBrightness: false,
@@ -115,9 +150,9 @@ function previewResult(kind: ResultKind, title: string, subtitle: string, matchI
     title,
     subtitle,
     target: title,
-    iconTarget: null,
+    iconTarget: kind === "app" ? previewIconTarget(title) : null,
     location: onDisk ? `C:\\Preview\\${title}` : null,
-    pinned: title === "Spotify",
+    pinned: title === "Visual Studio Code",
     matchIndices,
   };
 }
@@ -255,9 +290,11 @@ export function createPreviewBackend(): Backend {
   const timer = createPreviewTimer(() => snapshot.settings.timer, emit);
   const recents = createPreviewRecents(emit);
   const displays = createPreviewDisplays(emit);
+  const dock = createPreviewDock(emit);
+  const status = createPreviewStatusArea(emit);
   let eveningActive = false;
 
-  (window as unknown as { l8Preview: unknown }).l8Preview = { emit, setMedia, previewTrack, setRemoteAudio, setUpdateState, timer, recents, displays };
+  (window as unknown as { l8Preview: unknown }).l8Preview = { emit, setMedia, previewTrack, setRemoteAudio, setUpdateState, timer, recents, displays, dock, status };
 
   return {
     search: async (query) => previewSearch(query),
@@ -266,7 +303,7 @@ export function createPreviewBackend(): Backend {
       console.info("[preview] execute", action, result.title);
       return { type: "done", message: `Preview: ${action}`, refresh: false };
     },
-    resolveIcon: async () => null,
+    resolveIcon: async (target) => previewIcon(target),
     notchState: async () => ({ isOpen: new URLSearchParams(location.search).get("state") === "open" }),
     notchCollapse: async () => emit("notch:closed", null),
     getWallpaper: async () => null,
@@ -311,6 +348,48 @@ export function createPreviewBackend(): Backend {
     timerState: async () => timer.snapshot(),
     timerCommand: async (request) => timer.apply(request),
     notchSetLayout: async () => undefined,
+    dockState: async () => dock.snapshot(),
+    dockActivate: async (id) => dock.activate(id),
+    dockOpenStart: async () => console.info("[preview] open the Start panel"),
+    dockReady: async () => undefined,
+    dockContextMenu: async (id) => console.info("[preview] dock menu", id),
+    dockShowPreviews: async (id) => console.info("[preview] previews", id),
+    dockHidePreviews: async () => console.info("[preview] hide the previews"),
+    dockPopoverReady: async () => undefined,
+    dockPopoverLayout: async () => undefined,
+    dockPopoverClose: async () => undefined,
+    dockPopoverAction: async (action) => console.info("[preview] menu action", action),
+    dockPopoverJump: async (category, item) => console.info("[preview] jump", category, item),
+    dockPreviewWindow: async (handle, close) => console.info("[preview] window", handle, close),
+    dockStartMenu: async () => console.info("[preview] Start menu"),
+    startAllApps: async () => PREVIEW_APPS.map((name) => previewResult("app", name, "Application")),
+    dockStartAction: async (action) => console.info("[preview] Start action", action),
+    dockDesktops: async () => console.info("[preview] desktops"),
+    dockSwitchDesktop: async (index) => console.info("[preview] desktop", index),
+    dockNewDesktop: async () => console.info("[preview] new desktop"),
+    dockTaskView: async () => console.info("[preview] Task View"),
+    dockVolume: async (steps) => {
+      previewVolume = Math.min(1, Math.max(0, previewVolume + steps * 0.02));
+      return { level: previewVolume, muted: false };
+    },
+    dockSetWidth: async () => undefined,
+    statusAreaState: () => status.snapshot(),
+    statusAreaReady: async () => undefined,
+    statusAreaLayout: async () => undefined,
+    statusAreaSetPowerMode: (mode) => status.setPowerMode(mode),
+    statusAreaOpenSystemPage: async (page) => console.info("[preview] Windows settings", page),
+    statusAreaSetVolume: (flow, volume) => status.setEndpointVolume(flow, volume),
+    statusAreaSetMute: (flow, muted) => status.setEndpointMute(flow, muted),
+    statusAreaSetDefaultDevice: (id) => status.setDefaultDevice(id),
+    statusAreaWatchMixer: (watched) => status.watchMixer(watched),
+    statusAreaSetAppVolume: (id, volume) => status.setAppVolume(id, volume),
+    statusAreaSetAppMute: (id, muted) => status.setAppMute(id, muted),
+    statusAreaTrayClick: (id, click) => status.trayClick(id, click),
+    statusAreaSetBluetooth: (on) => status.setBluetooth(on),
+    statusAreaWatchNetworks: (watched) => status.watchNetworks(watched),
+    statusAreaConnectWifi: (_adapter, ssid) => status.connectWifi(ssid),
+    statusAreaDisconnectWifi: () => status.disconnectWifi(),
+    statusAreaSetWifi: (_adapter, on) => status.setWifi(on),
     recentsList: async () => recents.list(),
     displaysList: async () => displays.list(),
     displaysRefresh: async () => displays.refresh(),

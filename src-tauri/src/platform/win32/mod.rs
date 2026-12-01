@@ -1,6 +1,8 @@
 //! Windows implementation of the platform layer.
 
+mod app_windows;
 mod apps;
+mod bluetooth;
 mod clipboard;
 mod com;
 mod displays;
@@ -9,16 +11,30 @@ mod file_actions;
 mod folder_watch;
 mod icons;
 mod input;
+mod jump_lists;
 mod keyboard;
 mod locale;
 mod loopback;
 mod media;
+mod network;
+mod power;
+mod process;
 mod screen;
 mod shell;
+mod sound;
 mod system_colors;
+mod system_glance;
+mod taskbar;
+mod thumbnails;
+mod tray_host;
+mod tray_protocol;
+mod virtual_desktops;
+mod volume;
 mod window;
 
+pub use app_windows::{activate_window, close_window, list_app_windows, minimize_window, window_process};
 pub use apps::enumerate_installed_apps;
+pub use bluetooth::{bluetooth_snapshot, set_bluetooth, watch_bluetooth};
 pub use clipboard::{
     mark_own_clipboard_write, protect_for_user, start_drag_files, start_drag_text, unprotect_for_user, watch_clipboard,
     write_clipboard_image, write_clipboard_text,
@@ -28,20 +44,40 @@ pub use displays::{
     ddc_capabilities, ddc_get, ddc_set, internal_brightness, list_displays, set_internal_brightness, turn_off_displays,
 };
 pub use drop_zone::{hide_drop_zone, raise_drop_zone, show_drop_zone, start_drop_zone};
-pub use file_actions::{copy_files_to_clipboard, move_to_recycle_bin, open_in_terminal, open_with_dialog, show_properties};
+pub use file_actions::{
+    copy_files_to_clipboard, move_to_recycle_bin, open_in_terminal, open_with_dialog, show_properties,
+};
 pub use folder_watch::watch_folders;
 pub use icons::{extract_file_preview_rgba, extract_icon_rgba, extract_thumbnail_rgba};
-pub use input::send_paste_shortcut;
-pub use keyboard::{
-    caps_lock_on, install_keyboard_hook, pressed_modifiers, type_replacing, KeyHandler, KeyboardHook,
+pub use input::{send_paste_shortcut, send_system_shortcut};
+pub use jump_lists::{
+    known_folder_roots, launch_shell_target, process_package_app_id, read_custom_destinations, read_dest_list,
+    window_app_id,
 };
+pub use keyboard::{caps_lock_on, install_keyboard_hook, pressed_modifiers, type_replacing, KeyHandler, KeyboardHook};
 pub use locale::system_primary_language;
 pub use loopback::LoopbackCapture;
 pub use media::MediaSessions;
-pub use screen::{capture_screen_rgba, desktop_wallpaper_path};
+pub use network::{connect_wifi, disconnect_wifi, network_snapshot, set_wifi_radio, watch_network, wifi_networks};
+pub use power::{power_status, set_power_mode};
+pub use screen::{capture_screen_rgba, capture_screen_scaled_rgba, desktop_wallpaper_path};
 pub use shell::{lock_workstation, reveal_in_file_manager, shell_open};
+pub use sound::{
+    audio_apps, set_app_mute, set_app_volume, set_default_audio_device, set_endpoint_mute, set_endpoint_volume,
+    sound_levels, sound_snapshot, watch_sound,
+};
 pub use system_colors::{system_accent_color, system_prefers_light};
+pub use system_glance::{battery_status, memory_load, uptime_ms, user_display_name};
+pub use taskbar::{
+    erase_primary_taskbar, primary_taskbar_erased, primary_taskbar_handle, release_edge, reserve_bottom_edge,
+    set_taskbar_auto_hide, taskbar_auto_hides,
+};
+pub use thumbnails::{place_thumbnail, register_thumbnail, unregister_thumbnail, window_frame_size};
+pub use tray_host::{click_tray_icon, start_tray_host, stop_tray_host};
+pub use virtual_desktops::virtual_desktops;
+pub use volume::{change_master_volume, master_volume};
 pub use window::{
-    cursor_position, force_foreground, local_minutes_of_day, left_button_down, foreground_window, foreground_window_class, fullscreen_foreground_rect,
-    restore_foreground, show_without_activation,
+    cursor_position, force_foreground, foreground_window, foreground_window_class, fullscreen_foreground_rect,
+    left_button_down, local_minutes_of_day, raise_window, remove_window_frame, restore_foreground, show_without_activation,
+    wait_for_process_exit,
 };

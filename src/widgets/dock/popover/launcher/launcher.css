@@ -1,0 +1,1174 @@
+/*
+ * L8's Start panel, as a stage. The screen behind dims and goes soft (a
+ * blurred capture Rust prepares, so no CSS blur runs here); a glass panel
+ * holds the greeting, the activity and the apps; smaller pieces float
+ * around it on their own slow drift, like ornaments around a window in
+ * space. Holographic, not neon: the glass is the dock's theme, its rim
+ * catches the light in a thin iridescent line, and only one accent.
+ *
+ * Corner scale: 34px panel, 24px cards, 16px tiles and rows, full round
+ * for orbs, pills and the bar.
+ *
+ * Materials follow the dock's: Solid is opaque, Translucent lets the dimmed
+ * screen through, Mica and Acrylic show the screen frosted behind the glass
+ * (an image Rust blurs, lined up by stage-backdrop.tsx, no backdrop-filter).
+ *
+ * Cost: everything that moves is transform or opacity, on a dozen layers.
+ * The drift pauses for reduced motion; the tilt only touches the hovered
+ * card. Nothing animates while the stage is hidden (it is unmounted).
+ */
+
+.launcher-stage {
+  --stage-dim: rgb(4 6 12 / 0.3);
+  --glass: color-mix(in srgb, var(--ink-1) 70%, transparent);
+  --glass-strong: color-mix(in srgb, var(--ink-1) 84%, transparent);
+  --glass-card: color-mix(in srgb, var(--text-1) 6%, transparent);
+  --glass-card-hover: color-mix(in srgb, var(--text-1) 10%, transparent);
+  --rim: linear-gradient(
+    140deg,
+    rgb(255 255 255 / 0.5),
+    rgb(255 255 255 / 0.06) 30%,
+    color-mix(in srgb, var(--accent) 45%, transparent) 58%,
+    rgb(160 220 255 / 0.12) 78%,
+    rgb(255 255 255 / 0.36)
+  );
+  --float-shadow:
+    0 30px 70px -24px rgb(0 0 0 / 0.65),
+    0 10px 24px -12px rgb(0 0 0 / 0.4);
+
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+  user-select: none;
+  color: var(--text-1);
+}
+
+/* ---------- Materials (the dock's) ---------- */
+
+html[data-material="solid"] .launcher-stage {
+  --glass: var(--ink-1);
+  --glass-strong: var(--ink-1);
+}
+
+html[data-material="mica"] .launcher-stage {
+  --glass: color-mix(in srgb, var(--ink-1) 66%, transparent);
+  --glass-strong: color-mix(in srgb, var(--ink-1) 74%, transparent);
+}
+
+html[data-material="acrylic"] .launcher-stage {
+  --glass: color-mix(in srgb, var(--ink-1) 50%, transparent);
+  --glass-strong: color-mix(in srgb, var(--ink-1) 60%, transparent);
+}
+
+/* Mica and Acrylic: the frosted screen behind the glass, once Rust sent it. */
+html[data-material="mica"] .launcher-stage[data-frosted="true"],
+html[data-material="acrylic"] .launcher-stage[data-frosted="true"] {
+  --frost-image: var(--frost);
+}
+
+html[data-theme="light"] .launcher-stage {
+  --stage-dim: rgb(18 22 34 / 0.16);
+  --glass-card: color-mix(in srgb, #fff 55%, transparent);
+  --glass-card-hover: color-mix(in srgb, #fff 75%, transparent);
+  --rim: linear-gradient(
+    140deg,
+    rgb(255 255 255 / 0.95),
+    rgb(255 255 255 / 0.3) 30%,
+    color-mix(in srgb, var(--accent) 40%, transparent) 58%,
+    rgb(120 180 255 / 0.2) 78%,
+    rgb(255 255 255 / 0.85)
+  );
+  --float-shadow:
+    0 30px 70px -26px rgb(20 30 60 / 0.4),
+    0 10px 24px -14px rgb(20 30 60 / 0.25);
+}
+
+/* ---------- The dimmed, softened screen ---------- */
+
+.launcher-stage__backdrop,
+.launcher-stage__dim {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 180ms var(--ease-out);
+}
+
+.launcher-stage__backdrop {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+/* Darker at the edges, a faint accent glow where the panel stands. */
+.launcher-stage__dim {
+  background:
+    radial-gradient(60% 55% at 50% 78%, color-mix(in srgb, var(--accent) 10%, transparent), transparent 70%),
+    radial-gradient(120% 90% at 50% 100%, transparent 40%, rgb(0 0 0 / 0.18)),
+    var(--stage-dim);
+}
+
+/* The backdrop arrives a moment after the panel: it fades in once decoded. */
+.launcher-stage[data-shown="true"] .launcher-stage__backdrop[data-ready="true"],
+.launcher-stage[data-shown="true"][data-dimmed="true"] .launcher-stage__dim {
+  opacity: 1;
+}
+
+/* ---------- Exit: everything fades together, quickly, no stagger ---------- */
+
+.launcher-stage[data-leaving="true"] :is(.launcher-stage__backdrop, .launcher-stage__dim, .launcher-float, .launcher-panel) {
+  transition-duration: 150ms;
+  transition-delay: 0ms;
+  transition-timing-function: var(--ease-out);
+}
+
+.launcher-stage[data-leaving="true"] .launcher-panel {
+  translate: 0 10px;
+}
+
+/* ---------- The scene: panel and its satellites ---------- */
+
+.launcher-scene {
+  position: absolute;
+  left: 50%;
+  bottom: calc(var(--dock-height, 0px) + 30px);
+  display: grid;
+  grid-template-columns: 60px 700px 236px;
+  grid-template-rows: 56px 548px;
+  grid-template-areas:
+    "avatar top ."
+    "rail panel side";
+  gap: 20px 24px;
+  /* The panel, not the whole group, sits in the middle of the screen. */
+  translate: calc(-50% + (236px - 60px) / 2) 0;
+}
+
+/* Small screens: the same scene, a little smaller. */
+@media (max-height: 760px), (max-width: 1180px) {
+  .launcher-scene {
+    zoom: 0.86;
+  }
+}
+
+.launcher-scene__avatar {
+  grid-area: avatar;
+  display: grid;
+  place-items: center;
+}
+
+.launcher-scene__top {
+  grid-area: top;
+}
+
+.launcher-scene__rail {
+  grid-area: rail;
+  padding-top: 18px;
+}
+
+.launcher-scene__side {
+  grid-area: side;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  min-height: 0;
+}
+
+/* ---------- Floating: entrance, then a slow drift of its own ---------- */
+
+.launcher-float {
+  opacity: 0;
+  scale: 0.92;
+  transition:
+    opacity 200ms var(--ease-out),
+    scale 320ms var(--ease-drawer);
+  transition-delay: calc(30ms + var(--order, 0) * 18ms);
+}
+
+.launcher-stage[data-shown="true"] .launcher-float {
+  opacity: 1;
+  scale: 1;
+}
+
+/* The drift keeps going while the stage fades out: no jump on the way out. */
+.launcher-stage:is([data-shown="true"], [data-leaving="true"]) .launcher-float {
+  animation: launcher-drift 8s var(--ease-in-out-sine, ease-in-out) infinite alternate;
+  /* Each piece its own phase and pace, so they never bob together. */
+  animation-delay: calc(var(--order, 0) * -1.3s);
+  animation-duration: calc(7s + var(--order, 0) * 0.45s);
+}
+
+.launcher-stage .launcher-float--still {
+  animation: none;
+}
+
+.launcher-float--end {
+  margin-top: auto;
+  align-self: flex-end;
+}
+
+@keyframes launcher-drift {
+  from {
+    translate: 0 0;
+  }
+  to {
+    translate: 0 -7px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .launcher-stage:is([data-shown="true"], [data-leaving="true"]) .launcher-float {
+    animation: none;
+  }
+
+  .launcher-float,
+  .launcher-panel {
+    transition-duration: 1ms;
+    transition-delay: 0ms;
+  }
+}
+
+/* ---------- Glass, shared by the panel and the satellites ---------- */
+
+.launcher-panel,
+.launcher-bar,
+.launcher-orb,
+.launcher-satellite,
+.launcher-power__menu {
+  --tint: var(--glass);
+
+  position: relative;
+  isolation: isolate;
+  /* The tint over the frosted screen (Mica, Acrylic; none otherwise). */
+  background-image: linear-gradient(var(--tint), var(--tint)), var(--frost-image, none);
+  background-size:
+    100% 100%,
+    var(--frost-w, 100vw) var(--frost-h, 100vh);
+  background-position:
+    0 0,
+    calc(var(--frost-x, 0px) * -1) calc(var(--frost-y, 0px) * -1);
+  background-repeat: no-repeat;
+  box-shadow: var(--float-shadow), inset 0 1px 0 var(--highlight);
+}
+
+/* Acrylic's fine grain, on the panel. */
+html[data-material="acrylic"] .launcher-panel__sheen::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  opacity: 0.05;
+  mix-blend-mode: screen;
+}
+
+/* The rim: a 1px iridescent line, drawn by masking a gradient to the border. */
+.launcher-panel::before,
+.launcher-bar::before,
+.launcher-orb::before,
+.launcher-satellite::before,
+.launcher-power__menu::before,
+.launcher-activity::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  padding: 1px;
+  border-radius: inherit;
+  background: var(--rim);
+  mask:
+    linear-gradient(#000 0 0) content-box exclude,
+    linear-gradient(#000 0 0);
+  pointer-events: none;
+}
+
+/* ---------- The panel ---------- */
+
+.launcher-panel {
+  --tint: var(--glass-strong);
+
+  grid-area: panel;
+  min-height: 0;
+  overflow: hidden;
+  border-radius: 34px;
+  opacity: 0;
+  translate: 0 16px;
+  scale: 0.98;
+  transform-origin: 50% 100%;
+  transition:
+    opacity 180ms var(--ease-out),
+    translate 300ms var(--ease-drawer),
+    scale 300ms var(--ease-drawer);
+}
+
+.launcher-stage[data-shown="true"] .launcher-panel {
+  opacity: 1;
+  translate: 0 0;
+  scale: 1;
+}
+
+/* Light falling on the glass from the top left. */
+.launcher-panel__sheen {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  background:
+    radial-gradient(90% 60% at 0% 0%, rgb(255 255 255 / 0.09), transparent 60%),
+    radial-gradient(70% 50% at 100% 100%, color-mix(in srgb, var(--accent) 10%, transparent), transparent 70%);
+  pointer-events: none;
+}
+
+.launcher-panel__view {
+  height: 100%;
+  overflow: hidden;
+  animation: launcher-view-in 200ms var(--ease-out);
+}
+
+@keyframes launcher-view-in {
+  from {
+    opacity: 0;
+    filter: blur(3px);
+    transform: translateY(6px);
+  }
+}
+
+.launcher-heading {
+  margin: 0 0 12px 2px;
+  font-size: 12.5px;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  color: var(--text-2);
+}
+
+.launcher-empty {
+  margin: 0;
+  padding: 18px 2px;
+  max-width: 48ch;
+  font-size: 13px;
+  line-height: 1.55;
+  color: var(--text-3);
+}
+
+/* ---------- Home ---------- */
+
+.launcher-home {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+  height: 100%;
+  padding: 30px 32px 28px;
+}
+
+.launcher-greeting {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.launcher-greeting__text {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.launcher-greeting__hello {
+  font-size: 28px;
+  font-weight: 600;
+  line-height: 1.15;
+  letter-spacing: -0.02em;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.launcher-greeting__date {
+  font-size: 13.5px;
+  color: var(--text-2);
+}
+
+.launcher-greeting__date::first-letter {
+  text-transform: uppercase;
+}
+
+.launcher-greeting__time {
+  font-size: 40px;
+  font-weight: 300;
+  line-height: 1;
+  letter-spacing: -0.03em;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-1);
+}
+
+/* ---------- Activity cards ---------- */
+
+.launcher-activities {
+  display: grid;
+  grid-template-columns: 1.2fr 1fr 1fr;
+  gap: 14px;
+}
+
+.launcher-activity {
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  min-height: 136px;
+  padding: 16px 16px 14px;
+  overflow: hidden;
+  border: 0;
+  border-radius: 24px;
+  background: var(--glass-card);
+  box-shadow: 0 14px 30px -18px rgb(0 0 0 / 0.55);
+  color: var(--text-1);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition:
+    transform 420ms var(--ease-out),
+    background-color 200ms ease,
+    box-shadow 300ms ease;
+}
+
+.launcher-activity[data-tilting="true"] {
+  background: var(--glass-card-hover);
+  box-shadow: 0 24px 40px -18px rgb(0 0 0 / 0.6);
+  /* Follows the pointer closely; the return stays slow and soft. */
+  transition:
+    transform 90ms linear,
+    background-color 200ms ease,
+    box-shadow 300ms ease;
+}
+
+.launcher-activity:active {
+  scale: 0.98;
+}
+
+.launcher-activity:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* A soft glare under the pointer, only on the hovered card. */
+.launcher-activity__glare {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  background: radial-gradient(
+    220px circle at var(--glare-x, 50%) var(--glare-y, 0%),
+    rgb(255 255 255 / 0.16),
+    transparent 60%
+  );
+  opacity: 0;
+  transition: opacity 240ms ease;
+  pointer-events: none;
+}
+
+[data-tilting="true"] > .launcher-activity__glare {
+  opacity: 1;
+}
+
+.launcher-activity__head {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--text-2);
+}
+
+.launcher-activity__value {
+  margin-top: auto;
+  font-size: 24px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  line-height: 1.1;
+}
+
+.launcher-activity__value--clock {
+  font-size: 30px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+
+.launcher-activity__value--name {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 19px;
+}
+
+.launcher-activity__note {
+  max-width: 100%;
+  font-size: 12px;
+  line-height: 1.4;
+  color: var(--text-3);
+}
+
+/* Focus: the one card in the accent, the invitation of the row. */
+.launcher-activity--focus {
+  background: linear-gradient(
+    150deg,
+    color-mix(in srgb, var(--accent) 38%, transparent),
+    color-mix(in srgb, var(--accent) 12%, transparent) 70%
+  );
+}
+
+.launcher-activity--focus[data-tilting="true"] {
+  background: linear-gradient(
+    150deg,
+    color-mix(in srgb, var(--accent) 48%, transparent),
+    color-mix(in srgb, var(--accent) 16%, transparent) 70%
+  );
+}
+
+.launcher-activity--focus .launcher-activity__head,
+.launcher-activity--focus .launcher-activity__note {
+  color: color-mix(in srgb, var(--text-1) 78%, transparent);
+}
+
+.launcher-activity__play {
+  position: absolute;
+  top: 14px;
+  right: 14px;
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 999px;
+  background: var(--accent);
+  color: var(--accent-ink, #fff);
+  box-shadow: 0 6px 16px -6px var(--accent);
+}
+
+.launcher-activity__meters {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: 100%;
+  margin-top: auto;
+}
+
+.launcher-meter {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.launcher-meter__label {
+  display: flex;
+  justify-content: space-between;
+  font-size: 11.5px;
+  color: var(--text-2);
+}
+
+.launcher-meter__value {
+  font-variant-numeric: tabular-nums;
+  color: var(--text-1);
+}
+
+.launcher-meter__track {
+  height: 5px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: var(--fill-2);
+}
+
+.launcher-meter__fill {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--text-2);
+  transform-origin: 0 50%;
+}
+
+.launcher-meter[data-tone="accent"] .launcher-meter__fill {
+  background: var(--accent);
+}
+
+.launcher-desktop-dots {
+  position: absolute;
+  top: 18px;
+  right: 16px;
+  display: flex;
+  gap: 5px;
+}
+
+.launcher-desktop-dots > span {
+  width: 6px;
+  height: 6px;
+  border-radius: 999px;
+  background: var(--fill-4);
+}
+
+.launcher-desktop-dots > span[data-current="true"] {
+  width: 16px;
+  background: var(--accent);
+}
+
+/* ---------- Pinned and frequent ---------- */
+
+.launcher-section {
+  min-height: 0;
+}
+
+.launcher-grid {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 4px 8px;
+}
+
+.launcher-tile {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+  padding: 10px 4px 8px;
+  border: 0;
+  border-radius: 16px;
+  background: transparent;
+  color: var(--text-1);
+  font: inherit;
+  cursor: pointer;
+  transition:
+    background-color 160ms ease,
+    transform 160ms var(--ease-out);
+}
+
+.launcher-tile:hover {
+  background: var(--glass-card);
+}
+
+.launcher-tile:active {
+  transform: scale(0.96);
+}
+
+.launcher-tile:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
+.launcher-tile__icon {
+  display: grid;
+  transition: transform 240ms var(--ease-out);
+}
+
+.launcher-tile:hover .launcher-tile__icon {
+  transform: translateY(-3px);
+}
+
+.launcher-tile__label {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 11.5px;
+  color: var(--text-2);
+}
+
+/* The real icon, or a soft placeholder while it is read (never a letter). */
+.launcher-icon {
+  position: relative;
+  flex: none;
+  display: block;
+  border-radius: 10px;
+  background: var(--fill-1);
+  overflow: hidden;
+}
+
+.launcher-icon:has(img) {
+  background: transparent;
+  overflow: visible;
+}
+
+.launcher-icon img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  animation: launcher-icon-in 180ms var(--ease-out);
+}
+
+@keyframes launcher-icon-in {
+  from {
+    opacity: 0;
+  }
+}
+
+/* ---------- Rows: all apps and search results ---------- */
+
+.launcher-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-width: 0;
+  padding: 8px 12px;
+  border: 0;
+  border-radius: 16px;
+  background: transparent;
+  color: var(--text-1);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: background-color 140ms ease;
+}
+
+.launcher-row:hover,
+.launcher-row[data-selected="true"] {
+  background: var(--glass-card);
+}
+
+.launcher-row[data-selected="true"] {
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 45%, transparent);
+}
+
+.launcher-row:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
+.launcher-row__text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.launcher-row__title {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 13.5px;
+}
+
+.launcher-row__subtitle {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 11.5px;
+  color: var(--text-3);
+}
+
+.launcher-apps,
+.launcher-results {
+  height: 100%;
+  padding: 22px 22px 26px;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: var(--fill-3) transparent;
+  overscroll-behavior: contain;
+}
+
+.launcher-apps__group + .launcher-apps__group {
+  margin-top: 14px;
+}
+
+.launcher-apps__letter {
+  margin: 0 0 4px 12px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--accent);
+}
+
+.launcher-apps__list {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 2px 8px;
+}
+
+.launcher-results {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.launcher-results__empty {
+  padding: 30px 32px;
+}
+
+/* ---------- The bar: search and tabs ---------- */
+
+.launcher-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 56px;
+  padding: 0 8px 0 22px;
+  border-radius: 999px;
+}
+
+.launcher-search {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+  height: 100%;
+  color: var(--text-3);
+  cursor: text;
+}
+
+.launcher-search:focus-within {
+  color: var(--accent);
+}
+
+.launcher-search input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  outline: none;
+  background: transparent;
+  font: inherit;
+  font-size: 15px;
+  color: var(--text-1);
+}
+
+.launcher-search input::placeholder {
+  color: var(--text-3);
+}
+
+.launcher-tabs {
+  --tab-width: 128px;
+
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(2, var(--tab-width));
+  height: 40px;
+  border-radius: 999px;
+  background: var(--fill-1);
+}
+
+.launcher-tabs__pill {
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: var(--tab-width);
+  border-radius: 999px;
+  background: var(--glass-card-hover);
+  box-shadow:
+    inset 0 0 0 1px var(--line-2),
+    0 4px 12px -6px rgb(0 0 0 / 0.4);
+  transition:
+    transform 320ms var(--ease-drawer),
+    opacity 160ms ease;
+}
+
+.launcher-tabs[data-tab="apps"] .launcher-tabs__pill {
+  transform: translateX(var(--tab-width));
+}
+
+.launcher-tabs[data-tab="none"] .launcher-tabs__pill {
+  opacity: 0;
+}
+
+.launcher-tabs__tab {
+  position: relative;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--text-2);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: color 160ms ease;
+}
+
+.launcher-tabs__tab[aria-selected="true"] {
+  color: var(--text-1);
+}
+
+.launcher-tabs__tab:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
+/* ---------- Orbs: avatar, quick access, power ---------- */
+
+.launcher-quick {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 16px;
+}
+
+.launcher-orb {
+  display: grid;
+  place-items: center;
+  width: 56px;
+  height: 56px;
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  color: var(--text-1);
+  font: inherit;
+  cursor: pointer;
+  transition:
+    transform 240ms var(--ease-out),
+    background-color 200ms ease;
+}
+
+.launcher-orb:hover {
+  --tint: var(--glass-strong);
+
+  transform: scale(1.08);
+}
+
+.launcher-orb:active {
+  transform: scale(0.96);
+}
+
+.launcher-orb:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+}
+
+/* The name of a quick access orb slides out to its left on hover. */
+.launcher-orb__label {
+  position: absolute;
+  right: calc(100% + 10px);
+  top: 50%;
+  padding: 6px 12px;
+  border-radius: 999px;
+  background: var(--glass-strong);
+  box-shadow:
+    inset 0 0 0 1px var(--line-2),
+    0 8px 20px -10px rgb(0 0 0 / 0.5);
+  font-size: 12px;
+  font-weight: 500;
+  white-space: nowrap;
+  opacity: 0;
+  transform: translate(6px, -50%);
+  transition:
+    opacity 140ms ease,
+    transform 200ms var(--ease-out);
+  pointer-events: none;
+}
+
+.launcher-orb:hover .launcher-orb__label,
+.launcher-orb:focus-visible .launcher-orb__label {
+  opacity: 1;
+  transform: translate(0, -50%);
+}
+
+.launcher-orb--avatar {
+  font-size: 17px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  background:
+    radial-gradient(circle at 30% 25%, rgb(255 255 255 / 0.28), transparent 55%),
+    linear-gradient(150deg, var(--accent), color-mix(in srgb, var(--accent) 45%, var(--ink-1)));
+  color: var(--accent-ink, #fff);
+}
+
+.launcher-orb--avatar:hover {
+  background:
+    radial-gradient(circle at 30% 25%, rgb(255 255 255 / 0.34), transparent 55%),
+    linear-gradient(150deg, var(--accent), color-mix(in srgb, var(--accent) 55%, var(--ink-1)));
+}
+
+.launcher-power {
+  position: relative;
+  display: flex;
+  justify-content: flex-end;
+}
+
+.launcher-orb--power:hover,
+.launcher-orb--power[aria-expanded="true"] {
+  color: var(--accent);
+}
+
+.launcher-power__menu {
+  --frost-image: none;
+
+  position: absolute;
+  right: 0;
+  bottom: calc(100% + 12px);
+  display: flex;
+  flex-direction: column;
+  width: 220px;
+  padding: 6px;
+  border-radius: 22px;
+  --tint: var(--glass-strong);
+  transform-origin: 100% 100%;
+  animation: launcher-menu-in 200ms var(--ease-out);
+}
+
+@keyframes launcher-menu-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px) scale(0.96);
+  }
+}
+
+.launcher-power__item {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  height: 40px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 16px;
+  background: transparent;
+  color: var(--text-1);
+  font: inherit;
+  font-size: 13.5px;
+  text-align: left;
+  cursor: pointer;
+  transition: background-color 120ms ease;
+}
+
+.launcher-power__item:hover,
+.launcher-power__item:focus-visible {
+  outline: none;
+  background: var(--glass-card-hover);
+}
+
+/* ---------- Satellite cards: now playing, phone ---------- */
+
+.launcher-satellite {
+  display: flex;
+  overflow: hidden;
+  border: 0;
+  border-radius: 28px;
+  color: var(--text-1);
+  font: inherit;
+  text-align: left;
+  transition: transform 420ms var(--ease-out);
+}
+
+.launcher-satellite[data-tilting="true"] {
+  transition: transform 90ms linear;
+}
+
+.launcher-media {
+  flex-direction: column;
+  gap: 12px;
+  padding: 14px;
+}
+
+.launcher-media__cover {
+  display: block;
+  width: 100%;
+  aspect-ratio: 1;
+  border-radius: 18px;
+  object-fit: cover;
+  background: var(--fill-2);
+  box-shadow: 0 16px 30px -16px rgb(0 0 0 / 0.7);
+}
+
+.launcher-scene__side[data-count="2"] .launcher-media__cover {
+  aspect-ratio: 16 / 10;
+}
+
+.launcher-media__text {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+  padding: 0 4px;
+}
+
+.launcher-media__title,
+.launcher-media__artist {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.launcher-media__title {
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.launcher-media__artist {
+  font-size: 12px;
+  color: var(--text-2);
+}
+
+.launcher-media__controls {
+  display: flex;
+  gap: 8px;
+  padding: 0 4px 2px;
+}
+
+.launcher-round {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  background: var(--fill-2);
+  color: var(--text-1);
+  cursor: pointer;
+  transition:
+    background-color 140ms ease,
+    transform 140ms var(--ease-out);
+}
+
+.launcher-round:first-child {
+  background: var(--text-1);
+  color: var(--ink-1);
+}
+
+.launcher-round:hover {
+  background: var(--fill-3);
+}
+
+.launcher-round:first-child:hover {
+  background: color-mix(in srgb, var(--text-1) 85%, transparent);
+}
+
+.launcher-round:active {
+  transform: scale(0.94);
+}
+
+.launcher-round:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.launcher-phone {
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  padding: 18px;
+  cursor: pointer;
+}
+
+.launcher-phone__device {
+  display: grid;
+  place-items: center;
+  width: 42px;
+  height: 42px;
+  margin-bottom: 6px;
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--accent) 22%, transparent);
+  color: var(--accent);
+}
+
+.launcher-phone__title {
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.launcher-phone__text {
+  font-size: 12px;
+  line-height: 1.45;
+  color: var(--text-2);
+}
+
+.launcher-phone__open {
+  margin-top: 6px;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--accent);
+}

@@ -34,15 +34,17 @@
   initial-value: 8px;
 }
 
-/* Playback progress (0 to 1), drawn by the light along the notch edge. */
-@property --media-progress {
-  syntax: "<number>";
+/* Registered so switching widgets morphs the open panel's width (the shape
+   and the content follow it) instead of snapping. */
+@property --notch-open-w {
+  syntax: "<length>";
   inherits: true;
-  initial-value: 0;
+  initial-value: 680px;
 }
 
 .notch-canvas {
-  /* Keep idle sizes in sync with IDLE_LIVE_NOTCH_WIDTH / IDLE_NOTCH_HEIGHT in notch.rs. */
+  /* Widths are set inline per widget / activity (notch-sizes.ts); these are
+     fallbacks. Keep the height in sync with IDLE_NOTCH_HEIGHT in notch.rs. */
   --notch-idle-w: 196px;
   --notch-idle-h: 30px;
   --notch-open-w: 680px;
@@ -55,19 +57,28 @@
 
   position: fixed;
   inset: 0;
-  /* Closing is quick and plain: the user is done, get out of the way.
-     Progress moves linearly between its twice-a-second updates. */
+  /* Closing is quick and plain: the user is done, get out of the way. */
   transition:
     --notch-w 220ms var(--ease-out),
     --notch-h 200ms var(--ease-out),
     --notch-r 200ms var(--ease-out),
-    --shoulder 200ms var(--ease-out),
-    --media-progress 520ms linear;
+    --shoulder 200ms var(--ease-out);
 }
 
-/* Media playing: the idle notch grows a little, giving the light more room. */
-.notch-canvas[data-live="true"] {
-  --notch-idle-w: 224px;
+/* Set to hide while idle, with nothing to show: the notch folds back into the
+   top edge of the screen (its window hides once the motion is over), and
+   grows out of it again when it opens. */
+.notch-canvas[data-absent="true"][data-mode="idle"] {
+  --notch-w: calc(var(--notch-idle-w) * 0.6);
+  --notch-h: 0px;
+  --notch-r: 0px;
+  --shoulder: 0px;
+}
+
+/* Folded away, the 1px rim would linger as a line on the screen. */
+.notch-canvas[data-absent="true"][data-mode="idle"] .notch-rim {
+  opacity: 0;
+  transition-duration: 120ms;
 }
 
 /* Quick Accent: the notch widens into a row of characters. */
@@ -80,8 +91,7 @@
     --notch-w 300ms var(--ease-liquid),
     --notch-h 240ms var(--ease-drawer),
     --notch-r 240ms var(--ease-drawer),
-    --shoulder 240ms var(--ease-drawer),
-    --media-progress 520ms linear;
+    --shoulder 240ms var(--ease-drawer);
 }
 
 /* A new track: the notch swells to show it, Dynamic-Island style. */
@@ -94,8 +104,7 @@
     --notch-w 420ms var(--ease-liquid),
     --notch-h 360ms var(--ease-drawer),
     --notch-r 360ms var(--ease-drawer),
-    --shoulder 360ms var(--ease-drawer),
-    --media-progress 520ms linear;
+    --shoulder 360ms var(--ease-drawer);
 }
 
 .notch-canvas[data-mode="open"] {
@@ -104,13 +113,14 @@
   --notch-r: var(--radius-panel);
   --shoulder: 14px;
   /* Opening flows down from the notch: width with a hint of overshoot,
-     height with a drawer curve so the panel "pours" out. */
+     height with a drawer curve so the panel "pours" out. Switching widgets
+     reuses the same curves, so the panel breathes to its new size. */
   transition:
+    --notch-open-w 340ms var(--ease-liquid),
     --notch-w 340ms var(--ease-liquid),
     --notch-h 300ms var(--ease-drawer),
     --notch-r 300ms var(--ease-drawer),
-    --shoulder 300ms var(--ease-drawer),
-    --media-progress 520ms linear;
+    --shoulder 300ms var(--ease-drawer);
 }
 
 /* Concave fillets joining the notch to the top edge of the screen. Their
@@ -259,14 +269,28 @@
     color-mix(in srgb, var(--media-glow, var(--media-on-black)) 35%, transparent),
     var(--media-glow, var(--media-on-black))
   );
-  transform: scaleX(var(--media-progress));
+  /* scaleX is written by notch-shape.tsx twice a second; the compositor
+     glides between the values. */
+  transform: scaleX(0);
   transform-origin: left;
+  transition: transform 520ms linear;
+}
+
+/* As wide as the ring: translateX(100%) (written by notch-shape.tsx) takes
+   the comet to the end of the edge, all on the compositor. */
+.notch-live-ring__rail {
+  position: absolute;
+  top: 0;
+  left: var(--ring-left);
+  width: var(--ring-width);
+  height: 0;
+  transition: transform 520ms linear;
 }
 
 .notch-live-ring__comet {
   position: absolute;
   top: calc(var(--notch-h) - 16px);
-  left: calc(var(--ring-left) + var(--ring-width) * var(--media-progress) - 22px);
+  left: -22px;
   width: 44px;
   height: 36px;
   background: radial-gradient(closest-side, #ffffff, var(--media-glow, var(--media-on-black)) 45%, transparent);
@@ -282,11 +306,22 @@
   display: none;
 }
 
-/* The halo under the notch rides along with the comet. */
+/* The halo under the notch rides along with the comet, on a rail as wide as
+   the notch (moved like the comet's). */
+.notch-spill__rail {
+  position: absolute;
+  top: 0;
+  left: calc(50% - var(--notch-w) / 2);
+  width: var(--notch-w);
+  height: 0;
+  pointer-events: none;
+  transition: transform 520ms linear;
+}
+
 .notch-spill {
   position: absolute;
   top: calc(var(--notch-h) - 12px);
-  left: calc(50% - var(--notch-w) / 2 + var(--notch-w) * var(--media-progress));
+  left: 0;
   width: 120px;
   height: 30px;
   translate: -50% 0;
@@ -299,7 +334,6 @@
 }
 
 .notch-canvas[data-progress="unknown"] .notch-spill {
-  left: 50%;
   width: calc(var(--notch-w) * 0.7);
 }
 

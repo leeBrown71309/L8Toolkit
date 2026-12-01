@@ -79,33 +79,6 @@ export function SpotlightSection({ snapshot, controller }: SpotlightSectionProps
         />
       </SettingsGroup>
 
-      <SettingsGroup title={t("spotlight.notch")}>
-        <SettingRow
-          label={t("spotlight.idleNotch")}
-          description={t("spotlight.idleNotch.description")}
-          disabled={!spotlight.enabled}
-          control={
-            <Toggle
-              label={t("spotlight.idleNotch")}
-              checked={spotlight.showIdleNotch}
-              disabled={!spotlight.enabled}
-              onChange={(showIdleNotch) => updateSpotlight({ showIdleNotch })}
-            />
-          }
-        />
-        <SettingRow
-          label={t("spotlight.hover")}
-          description={t("spotlight.hover.description")}
-          control={
-            <Toggle
-              label={t("spotlight.hover")}
-              checked={spotlight.hoverToOpen}
-              onChange={(hoverToOpen) => updateSpotlight({ hoverToOpen })}
-            />
-          }
-        />
-      </SettingsGroup>
-
       <SettingsGroup title={t("spotlight.web")}>
         <SettingRow
           label={t("spotlight.engine")}

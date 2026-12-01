@@ -1,5 +1,5 @@
 import { ClockCounterClockwise, GearSix, type Icon, MagnifyingGlass, Monitor, MusicNotesSimple, Timer } from "@phosphor-icons/react";
-import { useLayoutEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 
 import { useI18n } from "../../i18n/i18n-context";
 import type { MessageKey } from "../../i18n/messages/en";
@@ -25,6 +25,8 @@ interface IndicatorBox {
 interface WidgetHeaderProps {
   tabs: WidgetTab[];
   active: WidgetTab;
+  /** Narrow panel: inactive tabs fold to their icon so every tab still fits. */
+  compact: boolean;
   /** Media playing: the Music tab shows a live equalizer. */
   musicPlaying: boolean;
   /** A timer counts down: its tab icon takes the accent color. */
@@ -37,17 +39,33 @@ interface WidgetHeaderProps {
  * Widget switcher living in the notch's "camera" strip. The active pill
  * slides between tabs, so switching reads as one motion, not two states.
  */
-export function WidgetHeader({ tabs, active, musicPlaying, timerRunning, onSelect, onOpenSettings }: WidgetHeaderProps) {
+export function WidgetHeader({ tabs, active, compact, musicPlaying, timerRunning, onSelect, onOpenSettings }: WidgetHeaderProps) {
   const { t } = useI18n();
+  const navRef = useRef<HTMLElement>(null);
   const tabRefs = useRef(new Map<WidgetTab, HTMLButtonElement>());
   const [indicator, setIndicator] = useState<IndicatorBox | null>(null);
   const [animated, setAnimated] = useState(false);
 
-  useLayoutEffect(() => {
+  const placeIndicator = useCallback(() => {
     const element = tabRefs.current.get(active);
     if (!element) return;
-    setIndicator({ left: element.offsetLeft, width: element.offsetWidth });
-  }, [active, tabs, musicPlaying]);
+    const next = { left: element.offsetLeft, width: element.offsetWidth };
+    setIndicator((current) => (current?.left === next.left && current.width === next.width ? current : next));
+  }, [active]);
+
+  useLayoutEffect(placeIndicator, [placeIndicator, tabs, musicPlaying, compact]);
+
+  // Labels fold and unfold over a few frames when the panel changes width:
+  // the pill follows the tabs while they move instead of aiming at where
+  // they were when the switch started.
+  useEffect(() => {
+    const nav = navRef.current;
+    if (!nav) return;
+    const observer = new ResizeObserver(placeIndicator);
+    observer.observe(nav);
+    for (const element of tabRefs.current.values()) observer.observe(element);
+    return () => observer.disconnect();
+  }, [placeIndicator, tabs]);
 
   // The first placement must not slide in from the left edge.
   useLayoutEffect(() => {
@@ -57,8 +75,8 @@ export function WidgetHeader({ tabs, active, musicPlaying, timerRunning, onSelec
   }, [indicator, animated]);
 
   return (
-    <header className="widget-header">
-      <nav className="widget-tabs" aria-label={t("widget.tabs")}>
+    <header className="widget-header" data-compact={compact}>
+      <nav ref={navRef} className="widget-tabs" aria-label={t("widget.tabs")}>
         {indicator && (
           <span
             className="widget-tabs__indicator"
@@ -88,7 +106,10 @@ export function WidgetHeader({ tabs, active, musicPlaying, timerRunning, onSelec
               onClick={() => onSelect(tab)}
             >
               {showEqualizer ? <Equalizer playing className="widget-tab__equalizer" /> : <Glyph size={13} weight="bold" />}
-              {label}
+              {/* Stays in the DOM when folded: it remains the button's accessible name. */}
+              <span className="widget-tab__label">
+                <span>{label}</span>
+              </span>
             </button>
           );
         })}

@@ -57,7 +57,9 @@ pub fn text(text: Text) -> &'static str {
         Text::UpdateInstallFailed => "La mise à jour n'a pas pu être installée. Réessayez dans un instant.",
         Text::UpdateBusy => "Une recherche de mise à jour est déjà en cours",
         Text::UpdateNotificationTitle => "L8 Toolkit {version} est disponible",
-        Text::UpdateNotificationBody => "Installez-la en un clic depuis Paramètres › Mises à jour, ou depuis l'icône de la zone de notification.",
+        Text::UpdateNotificationBody => {
+            "Installez-la en un clic depuis Paramètres › Mises à jour, ou depuis l'icône de la zone de notification."
+        }
 
         Text::TimerDoneTitle => "Temps écoulé",
         Text::TimerDoneBody => "Votre minuteur est terminé.",

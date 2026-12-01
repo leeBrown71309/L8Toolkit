@@ -27,10 +27,13 @@ pub enum WebSearchEngine {
 pub struct SpotlightSettings {
     pub enabled: bool,
     pub hotkey: String,
-    /// Keep the small notch visible at the top of the screen while idle.
-    pub show_idle_notch: bool,
-    /// Expand the notch when the pointer rests on it.
-    pub hover_to_open: bool,
+    /// Moved to `NotchSettings::idle_display` (schema 3): read once by
+    /// `migrate`, never written back.
+    #[serde(rename = "showIdleNotch", skip_serializing)]
+    pub legacy_show_idle_notch: Option<bool>,
+    /// Moved to `NotchSettings::hover_to_open` (schema 3), same as above.
+    #[serde(rename = "hoverToOpen", skip_serializing)]
+    pub legacy_hover_to_open: Option<bool>,
     pub web_search_engine: WebSearchEngine,
     pub index_files: bool,
     /// Folders indexed in addition to the standard user folders.
@@ -42,12 +45,268 @@ impl Default for SpotlightSettings {
         Self {
             enabled: true,
             hotkey: DEFAULT_SPOTLIGHT_HOTKEY.to_string(),
-            show_idle_notch: true,
-            hover_to_open: true,
+            legacy_show_idle_notch: None,
+            legacy_hover_to_open: None,
             web_search_engine: WebSearchEngine::Google,
             index_files: true,
             extra_folders: Vec::new(),
         }
+    }
+}
+
+/// What the notch shows while nothing is open.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum NotchIdleDisplay {
+    /// The small black notch stays at the top of the screen.
+    #[default]
+    Visible,
+    /// Nothing on screen until a shortcut, the top edge or an activity
+    /// (music, a timer) calls the notch.
+    Hidden,
+}
+
+/// How the notch is reached, whatever widget it shows.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct NotchSettings {
+    pub idle_display: NotchIdleDisplay,
+    /// Expand the notch when the pointer rests on it.
+    pub hover_to_open: bool,
+    /// While hidden, pushing the pointer against the top edge of the screen,
+    /// above where the notch lives, opens it (like an auto-hidden taskbar).
+    pub open_from_top_edge: bool,
+}
+
+impl Default for NotchSettings {
+    fn default() -> Self {
+        Self { idle_display: NotchIdleDisplay::Visible, hover_to_open: true, open_from_top_edge: true }
+    }
+}
+
+/// Where the dock lives at the bottom of the screen.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum DockMode {
+    /// Always shown; maximised windows stop above it.
+    #[default]
+    Reserved,
+    /// Slides away, and comes back when the pointer reaches the bottom edge.
+    AutoHide,
+}
+
+/// How much an icon grows under the pointer.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Magnification {
+    Off,
+    Subtle,
+    #[default]
+    Medium,
+    Strong,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum AnimationSpeed {
+    Slow,
+    #[default]
+    Normal,
+    Fast,
+}
+
+pub const DOCK_MIN_HIDE_DELAY_MS: u32 = 100;
+pub const DOCK_MAX_HIDE_DELAY_MS: u32 = 3000;
+/// More would not fit on a screen's width.
+pub const DOCK_MAX_PINNED: usize = 30;
+
+/// The dock's motion, all of it adjustable.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct DockAnimation {
+    pub magnification: Magnification,
+    /// The icons next to the hovered one grow a little too (a wave), or not.
+    pub wave: bool,
+    pub speed: AnimationSpeed,
+    /// The dock settles with a slight overshoot when it comes in.
+    pub bounce: bool,
+    /// Auto-hide: how long the pointer can be away before the dock goes.
+    pub hide_delay_ms: u32,
+}
+
+impl Default for DockAnimation {
+    fn default() -> Self {
+        Self {
+            magnification: Magnification::Medium,
+            wave: true,
+            speed: AnimationSpeed::Normal,
+            bounce: true,
+            hide_delay_ms: 500,
+        }
+    }
+}
+
+/// An app kept in the dock, running or not.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PinnedApp {
+    /// The executable it launches; also how its windows are recognised.
+    pub path: String,
+    pub name: String,
+}
+
+/// How the dock marks the apps with open windows.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum RunningIndicator {
+    /// A dot per window, up to three.
+    #[default]
+    Dots,
+    /// A short dash per window, up to three.
+    Dashes,
+    /// One line under the icon, longer with more windows.
+    Line,
+}
+
+/// What the dock's Start button opens.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum StartMenuKind {
+    /// L8's own Start panel.
+    #[default]
+    L8,
+    /// Windows' Start menu.
+    Windows,
+}
+
+/// L8's dock, in place of the Windows taskbar while enabled.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct DockSettings {
+    pub enabled: bool,
+    pub mode: DockMode,
+    /// Theme, material and accent of the dock: the notch has its own.
+    pub appearance: AppearanceSettings,
+    /// In the order the user sees them.
+    pub pinned: Vec<PinnedApp>,
+    /// Marks under apps with open windows.
+    pub show_running_indicators: bool,
+    pub running_indicator: RunningIndicator,
+    /// A button listing the virtual desktops (switch, add), after Start.
+    pub show_desktops: bool,
+    /// A button opening L8 Toolkit's settings, at the end of the dock.
+    pub show_settings_button: bool,
+    pub start_menu: StartMenuKind,
+    /// The Start panel's phone card (Phone Link), for those who use it.
+    pub start_show_phone: bool,
+    /// The Start panel dims and lightly blurs the screen behind it.
+    pub start_backdrop: bool,
+    /// The mouse wheel over the dock turns the volume up and down.
+    pub wheel_volume: bool,
+    /// The level in numbers inside the dock's volume bar.
+    pub volume_percent: bool,
+    pub animation: DockAnimation,
+}
+
+impl Default for DockSettings {
+    fn default() -> Self {
+        Self {
+            enabled: false,
+            mode: DockMode::Reserved,
+            appearance: AppearanceSettings::default(),
+            pinned: Vec::new(),
+            show_running_indicators: true,
+            running_indicator: RunningIndicator::default(),
+            show_desktops: false,
+            show_settings_button: false,
+            start_menu: StartMenuKind::L8,
+            start_show_phone: false,
+            start_backdrop: true,
+            wheel_volume: true,
+            volume_percent: true,
+            animation: DockAnimation::default(),
+        }
+    }
+}
+
+impl DockSettings {
+    pub fn sanitized(mut self) -> Self {
+        self.animation.hide_delay_ms =
+            self.animation.hide_delay_ms.clamp(DOCK_MIN_HIDE_DELAY_MS, DOCK_MAX_HIDE_DELAY_MS);
+        let mut seen = std::collections::HashSet::new();
+        self.pinned.retain(|app| !app.path.trim().is_empty() && seen.insert(app.path.to_lowercase()));
+        self.pinned.truncate(DOCK_MAX_PINNED);
+        self
+    }
+}
+
+/// An item of the status area, the pill in the top-right corner.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum StatusItem {
+    /// The icons other apps keep in the notification area.
+    Tray,
+    Bluetooth,
+    Network,
+    Sound,
+    Battery,
+    Clock,
+}
+
+impl StatusItem {
+    pub const ALL: [StatusItem; 6] = [
+        StatusItem::Tray,
+        StatusItem::Bluetooth,
+        StatusItem::Network,
+        StatusItem::Sound,
+        StatusItem::Battery,
+        StatusItem::Clock,
+    ];
+}
+
+/// The status area: the taskbar's system items in a pill at the top right.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct StatusAreaSettings {
+    pub enabled: bool,
+    /// The items shown, left to right.
+    pub items: Vec<StatusItem>,
+    /// The charge in numbers beside the battery icon.
+    pub battery_percent: bool,
+    /// The level in numbers inside the volume gauge.
+    pub volume_percent: bool,
+    /// The date beside the time.
+    pub clock_date: bool,
+    /// Theme, material and accent of the status area: the notch has its own.
+    pub appearance: AppearanceSettings,
+    /// The pill's body is drawn; off, the icons float on the wallpaper (the
+    /// tongue and the panel keep their body, text needs one to be read).
+    pub show_shape: bool,
+    /// A faint light along the pill's lower edge, so it can be found on a
+    /// dark wallpaper.
+    pub glow: bool,
+}
+
+impl Default for StatusAreaSettings {
+    fn default() -> Self {
+        Self {
+            enabled: false,
+            items: StatusItem::ALL.to_vec(),
+            battery_percent: true,
+            volume_percent: true,
+            clock_date: false,
+            appearance: AppearanceSettings::default(),
+            show_shape: true,
+            glow: true,
+        }
+    }
+}
+
+impl StatusAreaSettings {
+    pub fn sanitized(mut self) -> Self {
+        let mut seen = std::collections::HashSet::new();
+        self.items.retain(|item| seen.insert(*item));
+        self
     }
 }
 
@@ -120,10 +379,13 @@ pub struct AppearanceSettings {
     pub theme: ThemeMode,
     pub material: Material,
     pub accent: AccentColor,
+    /// The folded shape (idle notch, status pill) takes the light theme too,
+    /// instead of staying black like a camera housing.
+    pub compact_follows_theme: bool,
 }
 
 /// Bumped when stored settings need a migration (see `migrate`).
-pub const SETTINGS_SCHEMA_VERSION: u32 = 2;
+pub const SETTINGS_SCHEMA_VERSION: u32 = 6;
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
@@ -132,17 +394,24 @@ pub struct AppSettings {
     #[serde(default)]
     pub schema_version: u32,
     pub language: LanguagePreference,
+    /// Light or dark for the app's own windows (Settings); the notch and the
+    /// dock each have their own.
+    pub app_theme: ThemeMode,
     pub launch_at_startup: bool,
     /// While a fullscreen app (game, video) has the focus, the search
     /// shortcut and Quick Accent let every key through to it.
     pub pause_in_fullscreen: bool,
+    /// The notch's theme, material and accent (Settings follows its accent).
     pub appearance: AppearanceSettings,
+    pub notch: NotchSettings,
     pub spotlight: SpotlightSettings,
     pub music: MusicSettings,
     pub quick_accent: QuickAccentSettings,
     pub timer: TimerSettings,
     pub recents: RecentsSettings,
     pub displays: DisplaysSettings,
+    pub dock: DockSettings,
+    pub status_area: StatusAreaSettings,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -188,7 +457,13 @@ pub struct DisplaysSettings {
 
 impl Default for DisplaysSettings {
     fn default() -> Self {
-        Self { enabled: true, link_brightness: false, unlinked: Vec::new(), presets: Vec::new(), evening: EveningMode::default() }
+        Self {
+            enabled: true,
+            link_brightness: false,
+            unlinked: Vec::new(),
+            presets: Vec::new(),
+            evening: EveningMode::default(),
+        }
     }
 }
 
@@ -317,15 +592,19 @@ impl Default for AppSettings {
         Self {
             schema_version: SETTINGS_SCHEMA_VERSION,
             language: LanguagePreference::System,
+            app_theme: ThemeMode::default(),
             launch_at_startup: false,
             pause_in_fullscreen: true,
             appearance: AppearanceSettings::default(),
+            notch: NotchSettings::default(),
             spotlight: SpotlightSettings::default(),
             music: MusicSettings::default(),
             quick_accent: QuickAccentSettings::default(),
             timer: TimerSettings::default(),
             recents: RecentsSettings::default(),
             displays: DisplaysSettings::default(),
+            dock: DockSettings::default(),
+            status_area: StatusAreaSettings::default(),
         }
     }
 }
@@ -339,6 +618,27 @@ pub fn migrate(settings: &mut AppSettings) -> bool {
         // Version 1 stored `music.enabled: false` as a placeholder while the
         // widget did not exist; the user never chose it.
         settings.music.enabled = true;
+    }
+    if settings.schema_version < 3 {
+        // Version 2 kept the notch's visibility and hover with the search.
+        if let Some(show) = settings.spotlight.legacy_show_idle_notch.take() {
+            settings.notch.idle_display = if show { NotchIdleDisplay::Visible } else { NotchIdleDisplay::Hidden };
+        }
+        if let Some(hover) = settings.spotlight.legacy_hover_to_open.take() {
+            settings.notch.hover_to_open = hover;
+        }
+    }
+    if settings.schema_version < 4 {
+        // Version 3 had one appearance for everything: the dock starts with it.
+        settings.dock.appearance = settings.appearance;
+    }
+    if settings.schema_version < 5 {
+        // Version 4 drew Settings with the notch's theme: it keeps that look.
+        settings.app_theme = settings.appearance.theme;
+    }
+    if settings.schema_version < 6 {
+        // The status area has its own look from version 6: it starts with the notch's.
+        settings.status_area.appearance = settings.appearance;
     }
     settings.schema_version = SETTINGS_SCHEMA_VERSION;
     true
@@ -389,11 +689,11 @@ mod tests {
 
     #[test]
     fn partial_documents_fill_missing_fields_with_defaults() {
-        let parsed: AppSettings =
-            serde_json::from_str(r#"{ "spotlight": { "hotkey": "Ctrl+K" } }"#).unwrap();
+        let parsed: AppSettings = serde_json::from_str(r#"{ "spotlight": { "hotkey": "Ctrl+K" } }"#).unwrap();
         assert_eq!(parsed.spotlight.hotkey, "Ctrl+K");
         assert!(parsed.spotlight.enabled);
-        assert!(parsed.spotlight.show_idle_notch);
+        assert_eq!(parsed.notch, NotchSettings::default());
+        assert!(!parsed.dock.enabled, "the dock never takes over the taskbar by itself");
         assert!(parsed.music.enabled);
         assert!(parsed.pause_in_fullscreen, "files written before the setting pause in fullscreen");
     }
@@ -406,9 +706,59 @@ mod tests {
         assert!(legacy.music.enabled);
         assert_eq!(legacy.schema_version, SETTINGS_SCHEMA_VERSION);
 
-        let mut current = AppSettings { music: MusicSettings { enabled: false, ..MusicSettings::default() }, ..AppSettings::default() };
+        let mut current = AppSettings {
+            music: MusicSettings { enabled: false, ..MusicSettings::default() },
+            ..AppSettings::default()
+        };
         assert!(!migrate(&mut current));
         assert!(!current.music.enabled, "a choice made after migration is kept");
+    }
+
+    #[test]
+    fn version_two_notch_options_move_out_of_the_search() {
+        let mut legacy: AppSettings = serde_json::from_str(
+            r#"{ "schemaVersion": 2, "spotlight": { "showIdleNotch": false, "hoverToOpen": false } }"#,
+        )
+        .unwrap();
+        assert!(migrate(&mut legacy));
+        assert_eq!(legacy.notch.idle_display, NotchIdleDisplay::Hidden);
+        assert!(!legacy.notch.hover_to_open);
+        assert!(legacy.notch.open_from_top_edge);
+
+        let written = serde_json::to_value(&legacy).unwrap();
+        assert!(written["spotlight"].get("showIdleNotch").is_none(), "the old field is not written back");
+        assert_eq!(written["notch"]["idleDisplay"], "hidden");
+    }
+
+    #[test]
+    fn version_two_files_without_notch_options_keep_the_defaults() {
+        let mut legacy: AppSettings = serde_json::from_str(r#"{ "schemaVersion": 2 }"#).unwrap();
+        assert!(migrate(&mut legacy));
+        assert_eq!(legacy.notch, NotchSettings::default());
+    }
+
+    #[test]
+    fn version_three_docks_take_the_shared_appearance() {
+        let mut legacy: AppSettings = serde_json::from_str(
+            r#"{ "schemaVersion": 3, "appearance": { "theme": "light", "material": "mica", "accent": "jade" } }"#,
+        )
+        .unwrap();
+        assert!(migrate(&mut legacy));
+        assert_eq!(legacy.dock.appearance, legacy.appearance);
+        assert_eq!(legacy.dock.appearance.material, Material::Mica);
+    }
+
+    #[test]
+    fn dock_settings_are_kept_within_bounds() {
+        let pinned = |path: &str| PinnedApp { path: path.to_string(), name: "App".to_string() };
+        let mut dock = DockSettings {
+            pinned: vec![pinned("C:\\A.exe"), pinned("c:\\a.exe"), pinned("  ")],
+            ..DockSettings::default()
+        };
+        dock.animation.hide_delay_ms = 60_000;
+        let dock = dock.sanitized();
+        assert_eq!(dock.pinned.len(), 1, "duplicates and blanks go");
+        assert_eq!(dock.animation.hide_delay_ms, DOCK_MAX_HIDE_DELAY_MS);
     }
 
     #[test]
@@ -417,6 +767,32 @@ mod tests {
         assert_eq!(parsed.appearance.theme, ThemeMode::Dark);
         assert_eq!(parsed.appearance.material, Material::Solid);
         assert_eq!(parsed.appearance.accent, AccentColor::Ember);
+    }
+
+    #[test]
+    fn status_area_starts_off_with_every_item_and_drops_duplicates() {
+        let parsed: AppSettings = serde_json::from_str("{}").unwrap();
+        assert!(!parsed.status_area.enabled, "an update must not put a pill on the screen by itself");
+        assert_eq!(parsed.status_area.items, StatusItem::ALL.to_vec());
+        let status = StatusAreaSettings {
+            items: vec![StatusItem::Clock, StatusItem::Sound, StatusItem::Clock],
+            ..StatusAreaSettings::default()
+        };
+        assert_eq!(status.sanitized().items, vec![StatusItem::Clock, StatusItem::Sound]);
+        assert!(parsed.status_area.show_shape && parsed.status_area.glow);
+        assert!(!parsed.appearance.compact_follows_theme, "the idle notch stays black unless asked");
+        let json = serde_json::to_string(&StatusItem::Tray).unwrap();
+        assert_eq!(json, "\"tray\"");
+    }
+
+    #[test]
+    fn status_area_starts_with_the_notch_look() {
+        let mut settings: AppSettings =
+            serde_json::from_str(r#"{"schemaVersion":5,"appearance":{"theme":"light","accent":"jade"}}"#).unwrap();
+        assert!(migrate(&mut settings));
+        assert_eq!(settings.status_area.appearance.theme, ThemeMode::Light);
+        assert_eq!(settings.status_area.appearance.accent, AccentColor::Jade);
+        assert_eq!(settings.schema_version, SETTINGS_SCHEMA_VERSION);
     }
 
     #[test]

@@ -106,7 +106,10 @@ export function ProgressBar({ media, onSeek, children }: ProgressBarProps) {
       remainingRef.current?.setAttribute("d", layout.remaining);
       if (thumbRef.current) thumbRef.current.style.transform = `translateX(${layout.thumbX}px)`;
 
-      const animating = (media.playing && !reducedMotion) || amplitudeRef.current !== targetAmplitude;
+      // A hidden panel (another tab, the notch folded) has no width: the
+      // loop stops, and the ResizeObserver starts it again when it shows.
+      const visible = widthRef.current > 0;
+      const animating = visible && ((media.playing && !reducedMotion) || amplitudeRef.current !== targetAmplitude);
       if (animating) frame = requestAnimationFrame(paint);
     };
     repaintRef.current = () => {

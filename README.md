@@ -1,80 +1,249 @@
 # L8 Toolkit
 
-A tray app that hosts small widgets inside a **virtual notch** at the top of the screen.
-The notch idles as a small black shape against the bezel and pours open into a panel.
+**Your Windows desktop, rebuilt piece by piece.** A notch at the top of the screen with your
+search, music and tools; a status area in the top-right corner with everything the taskbar used to
+hold; and a dock in place of the taskbar. Each piece is optional, animated with care, and light on
+resources.
 
 <p align="center">
-  <img src="docs/screenshots/search.png" alt="The notch opened on Search, with results for &quot;co&quot;" width="760" />
+  <img src="docs/screenshots/desktop.png" alt="A desktop with L8 Toolkit: the notch at the top, the status area in the top-right corner and the dock at the bottom" width="900" />
 </p>
 
 <p align="center">
-  <img src="docs/screenshots/music.png" alt="The Music widget: cover, title, progress bar and controls" width="760" />
+  <a href="https://github.com/leeBrown71309/L8Toolkit/releases/latest"><b>Download for Windows</b></a>
+  ·
+  <a href="#the-notch">The notch</a>
+  ·
+  <a href="#the-status-area">The status area</a>
+  ·
+  <a href="#the-dock">The dock</a>
+  ·
+  <a href="#install">Install</a>
+</p>
+
+- **The notch**: a small black shape against the top bezel that pours open into a panel. Search,
+  Music, Timer, Recents, Displays and Quick Accent live inside.
+- **The status area**: background apps, Bluetooth, network, sound, battery and clock, in a pill
+  hanging from the top-right edge. Rest on an item for a glance, click it for the details.
+- **The dock**: your pinned and open apps at the bottom of the screen, with a magnifying wave,
+  live window previews, jump lists, and L8's own Start panel.
+- In English and French, with a dark and a light theme, four materials and your accent color.
+
+---
+
+## The notch
+
+The notch idles as a small black shape against the bezel. Rest the pointer on it or press
+`Alt+Space` and it opens; switch widgets with the tabs, `Alt+←` / `Alt+→`, or `Alt+1`, `Alt+2`…
+in the order the tabs appear.
+
+### Search
+
+<p align="center">
+  <img src="docs/screenshots/notch-search.png" alt="The notch opened on Search, with apps matching &quot;co&quot;" width="760" />
+</p>
+
+A launcher that finds apps, files, folders and the web, and does quick math. Results rank like a
+launcher should (prefix, acronym and fuzzy matches, what you open most), and every result has its
+actions: run as administrator, show in folder, open with, open in Terminal, copy the path, pin it
+to Frequent, move it to the Recycle Bin. New apps and files are found as soon as they appear.
+
+### Music
+
+<p align="center">
+  <img src="docs/screenshots/notch-music.png" alt="The Music widget: cover, title, wavy progress line and controls in the colors of the cover" width="760" />
 </p>
 
 <p align="center">
   <img src="docs/screenshots/live-notch.png" alt="The folded notch while music plays: audio bars and the progress light" width="560" />
 </p>
 
+Whatever plays in Spotify, a browser (YouTube…) or any media app. While something plays, the
+folded notch shows a live activity: audio bars that move with the sound, and a light along its
+edge that traces the track. The Music tab has the cover, a wavy seekable progress line and the
+controls, all in the colors of the cover; the notch can briefly expand on track changes.
+
+### Timer
+
 <p align="center">
-  <img src="docs/screenshots/settings.png" alt="Settings, General: theme, panel material and accent color" width="620" />
+  <img src="docs/screenshots/notch-timer.png" alt="The Timer widget with its presets" width="760" />
 </p>
 
-Widgets:
-- **Spotlight**: a launcher that searches apps, files, folders, the web, and does quick math.
-- **Music**: whatever plays in Spotify, a browser (YouTube...) or any media app, read from the
-  Windows media sessions. While something plays, the folded notch shows a live activity: a light
-  along its edge traces the track progress, and audio bars in its middle move with the sound
-  (read from the speakers through WASAPI loopback, see `src-tauri/src/audio/`). It can briefly
-  expand on track changes; the Music tab has the cover, a wavy seekable progress line and the
-  controls, all in the colors of the cover.
-- **Quick Accent**: hold a letter and press `Space`, `←` or `→`: its accented characters drop out
-  of the notch; move with the same keys (`Shift+Space` goes back, `Esc` cancels) and release the
-  letter to type the chosen one, in any app. 29 languages plus currencies and symbols, chosen in
-  Settings › Quick Accent (`src-tauri/src/quick_accent/`).
-- **Timer**: a countdown (presets, `↑` `↓` or the mouse wheel to adjust) or a Pomodoro (focus,
-  short and long breaks, set in Settings › Timer). It keeps running with the notch closed: the
-  folded notch shows the time left and its light fills as time passes; a Windows notification
-  and a short peek announce the end (`src-tauri/src/timer/`).
+A countdown (presets, `↑` `↓` or the mouse wheel to adjust) or a Pomodoro (focus, short and long
+breaks). It keeps running with the notch closed: the folded notch shows the time left and its
+light fills as time passes, and a notification announces the end. When music plays at the same
+time, the activity you looked at last takes the notch and the other one moves to a small bubble
+beside it.
 
-- **Recents**: the last texts, images, screenshots and files copied (10 by default, kept across
-  restarts), plus files dropped on the notch (a shelf: drag a file onto the notch, switch windows,
-  drag it out later). Click an item to copy it again, drag it into any app, or open it. Pin one
-  (`Ctrl+P`) to keep it at the head of the list: it never moves and never leaves, even on "Clear
-  all". Files with a Windows thumbnail (photos, videos) show it on their card. A new screenshot
-  briefly shows in the notch. Copies from password managers (Bitwarden, 1Password, KeePass...) are
-  kept but never shown in clear, and are encrypted with DPAPI on disk; a setting leaves them out
-  entirely (`src-tauri/src/recents/`). Browser extensions copy through the browser, which marks
-  nothing, so texts that look like a password, an API key or a token are masked too
-  (`recents/secret.rs`). WebView2 refuses file drops, so the shelf uses a native drop window laid
-  over the notch while a drag comes in (`platform/win32/drop_zone.rs`).
-- **Displays**: brightness of every screen from the notch, plus contrast, the monitor's
-  speakers and its input source behind "⋯" when the monitor supports them. External monitors are
-  driven over DDC/CI (on in their own menu), a laptop panel through Windows (WMI). Monitors are
-  only probed when the tab opens, what they support is remembered, and a monitor that brought
-  Windows down while probed is set aside until retried in Settings › Displays
-  (`src-tauri/src/displays/`, `platform/win32/displays.rs`). A "Link" pill gives every screen one
-  brightness. Settings › Displays adds the monitors' color temperature presets, an evening mode (from one
-  time to another the screens take their evening settings, then get the previous ones back) and
-  named presets of the current settings.
+### Recents
 
-When music plays and a timer runs at the same time, the activity you looked at last takes the
-notch and the other one moves to a small bubble beside it, with its progress as a ring. Resting the
-pointer on the bubble opens the panel on that activity.
+<p align="center">
+  <img src="docs/screenshots/notch-recents.png" alt="Recents: a screenshot, a copied text, a photo, a file and a hidden password" width="760" />
+</p>
+
+The last texts, images, screenshots and files you copied, plus a shelf: drag a file onto the
+notch, switch windows, drag it out later. Click an item to copy it again, drag it into any app,
+or pin it (`Ctrl+P`) so it stays at the head of the list. A new screenshot briefly peeks out of the
+notch. Copies from password managers are kept but never shown in clear, and texts that look like
+a password, an API key or a token are masked too.
+
+### Displays
+
+<p align="center">
+  <img src="docs/screenshots/notch-displays.png" alt="Displays: brightness of the laptop panel and an external monitor" width="760" />
+</p>
+
+The brightness of every screen, the laptop's own panel and external monitors alike, plus their
+contrast, speakers and input source when they support them. A "Link" pill gives every screen one
+brightness. In Settings › Displays: the monitors' color temperature presets, an **evening mode**
+(from one time to another the screens take their evening settings, then get the previous ones
+back) and named presets of the current settings.
+
+### Quick Accent
+
+Hold a letter and press `Space`, `←` or `→`: its accented characters drop out of the notch. Move
+with the same keys (`Shift+Space` goes back, `Esc` cancels) and release the letter to type the
+chosen one, in any app. 29 languages plus currencies and symbols.
 
 While a fullscreen app (a game, a video) has the focus, the search shortcut is released to it and
-Quick Accent lets every key through, so playing never opens the notch by accident (Settings ›
-General › Games and fullscreen, `src-tauri/src/fullscreen_pause.rs`).
+Quick Accent lets every key through, so playing never opens the notch by accident.
 
-Switch widgets with the tabs, `Alt+←` / `Alt+→`, or `Alt+1`, `Alt+2`… for the tabs in their order (turned-off widgets are skipped).
-The interface is available in English and French (Settings > General > Language; "System" follows
-Windows). Strings live in `src/i18n/messages/` (web) and `src-tauri/src/i18n/` (Rust); both
-catalogs are type-checked so a missing translation does not compile. Hovering a notch that is playing opens Music;
-the keyboard shortcut opens Search. In Music: `Space` play/pause, `←` `→` seek, `Ctrl+←` `Ctrl+→`
-previous/next, click the cover or the app name to bring the player to the front. In Timer: `Space`
-or `Enter` start/pause, `↑` `↓` adjust (or add/remove a minute while running), `Delete` stops,
-`Ctrl+→` skips to the next Pomodoro phase. In Recents: `←` `→` select (`Home` / `End` jump to the
-ends, the mouse wheel scrolls), `Enter` copies, `Ctrl+Enter` opens, `Delete` removes, `Ctrl+P` pins; Settings › Recents lists
-them.
+---
+
+## The status area
+
+The taskbar's system items, in a pill hanging from the top-right edge of the screen. Choose the
+items and their order; rest the pointer on one for a small glance, click it for its panel.
+
+<p align="center">
+  <img src="docs/screenshots/status-hover.png" alt="The status area with the volume gauge showing under the speaker" width="460" />
+</p>
+
+<table>
+  <tr>
+    <td width="50%"><img src="docs/screenshots/status-sound.png" alt="The Sound panel: output and microphone levels, devices and the per-app mixer" /></td>
+    <td width="50%"><img src="docs/screenshots/status-apps.png" alt="Background apps: the tray icons of Discord, OneDrive, Steam, Epic Games and WhatsApp" /><br /><br /><img src="docs/screenshots/status-battery.png" alt="The Battery panel with the power mode" /></td>
+  </tr>
+  <tr>
+    <td width="50%"><img src="docs/screenshots/status-network.png" alt="The Network panel with two Wi-Fi adapters and the networks in range" /></td>
+    <td width="50%"><img src="docs/screenshots/status-clock.png" alt="The Date and time panel with a calendar" /></td>
+  </tr>
+</table>
+
+- **Background apps**: the icons apps keep near the clock (chat, sync, games, VPN…). Click one to
+  open it, right-click for its own menu, exactly as on the taskbar.
+- **Sound**: a small gauge on hover, the mouse wheel changes the volume. The panel sets the output
+  and the microphone, switches devices, and has a mixer per app.
+- **Network**: Wi-Fi on or off, the networks in range, connect and disconnect, on every Wi-Fi
+  adapter of the PC (a laptop's card and a USB key, say).
+- **Bluetooth**: on or off, and your paired devices.
+- **Battery**: the charge, the time left and Windows' power mode (efficiency, balanced,
+  performance).
+- **Clock**: the time, the date if you like, and a calendar.
+
+The pill can show or hide its black shape, glow along its edge, and stay hidden at rest until the
+pointer reaches the top edge (a setting shared with the notch). It has its own theme, material and
+accent in Settings › Status area.
+
+---
+
+## The dock
+
+L8's own dock in place of the Windows taskbar (turn it on in Settings › Dock). Windows' taskbar is
+always given back: when the dock is turned off, when L8 Toolkit quits, and even after a crash.
+
+<p align="center">
+  <img src="docs/screenshots/dock.png" alt="The dock with File Explorer, Outlook, Chrome, Visual Studio Code, Discord, Figma, Terminal and Steam; Chrome magnified under the pointer" width="800" />
+</p>
+
+- **Your apps**: pinned apps first, in your order, then the other apps with open windows. Marks
+  under each app count its windows: dots, dashes or a line, as you prefer.
+- **A magnifying wave**: icons grow under the pointer and their neighbours follow. Strength, wave,
+  speed and a slight bounce are set in Settings › Dock › Animations.
+- **Live previews**: rest on an open app to see its windows, live; click one to bring it forward.
+- **Jump lists**: right-click an app for its recent files and tasks, as on the taskbar, plus pin,
+  close and find.
+- **The mouse wheel** over the dock turns the volume up and down, in its own small bar.
+- **Always there, or out of the way**: keep the dock shown (maximised windows stop above it) or let
+  it slide away until the pointer reaches the bottom edge.
+- **Virtual desktops and settings**: optional buttons to switch desktops and open L8 Toolkit's
+  settings.
+
+### Start panel
+
+<p align="center">
+  <img src="docs/screenshots/dock-start.png" alt="L8's Start panel: a greeting, the focus timer, the PC at a glance, the current desktop and the pinned and frequent apps, with the music beside it" width="900" />
+</p>
+
+The Start button opens L8's Start panel over a dimmed, softly blurred screen: search, your pinned
+and frequent apps, a focus timer, the PC at a glance, the current virtual desktop and what is
+playing. Its right-click menu has Windows' Win+X links. Prefer Windows' own Start menu? One setting
+switches back to it.
+
+---
+
+## Settings and appearance
+
+<p align="center">
+  <img src="docs/screenshots/settings.png" alt="Settings, Status area: the items in the pill, their order and switches" width="620" />
+</p>
+
+Settings are grouped by piece: **Notch**, **Status area**, **Dock**, then General and Updates. Each
+piece has its own appearance: theme (system, dark, light), accent color (six presets or the
+Windows accent) and material.
+
+| Material | How it is drawn |
+| --- | --- |
+| Solid | Opaque surface (default) |
+| Translucent | See-through tint, live, no blur |
+| Mica | The desktop wallpaper, blurred and tinted (what real Mica samples) |
+| Acrylic | A snapshot of the screen behind, frosted |
+
+In the light theme the folded notch and the pill can stay black like a camera notch, or turn light
+with the rest of the interface.
+
+## Keyboard
+
+| Action | How |
+| --- | --- |
+| Open / close the notch on Search | `Alt+Space` (configurable), rest the pointer on the notch, click the tray icon, or run `l8-tools-kits.exe --toggle-search` |
+| Switch widgets | the tabs, `Alt+←` / `Alt+→`, `Alt+1`, `Alt+2`… |
+| Settings | `Ctrl+,`, the gear in the notch, or the tray menu |
+
+<details>
+<summary>Search</summary>
+
+| Action | Shortcut | Available on |
+| --- | --- | --- |
+| Move selection | `↑` `↓` (`←` `→` on the Frequent row) | |
+| Open | `Enter` | |
+| All actions of a result | `Ctrl+K`, `Tab`, or right-click | |
+| Clear / close | `Esc` (closes the action menu first) | |
+| Run as administrator | `Ctrl+Shift+Enter` | apps, executables |
+| Show in folder | `Ctrl+Enter` | apps, files, folders |
+| Open with… | `Ctrl+O` | files |
+| Open in Terminal | `Ctrl+T` | files (parent folder), folders |
+| Properties | `Alt+Enter` | apps, files, folders |
+| Copy path / link | `Ctrl+Shift+C` | apps, files, folders, web |
+| Copy file (paste it in Explorer) | menu | files, folders |
+| Pin to / unpin from Frequent | `Ctrl+P` | apps, files, folders |
+| Move to Recycle Bin (press twice) | `Ctrl+Shift+Delete` | files, folders |
+| Paste a calculation in the previous app | `Ctrl+Enter` | calculator |
+| Uninstall or modify | menu | apps |
+
+</details>
+
+<details>
+<summary>Music, Timer, Recents</summary>
+
+- **Music**: `Space` play/pause, `←` `→` seek, `Ctrl+←` `Ctrl+→` previous/next; click the cover or
+  the app name to bring the player to the front.
+- **Timer**: `Space` or `Enter` start/pause, `↑` `↓` adjust (or add/remove a minute while
+  running), `Delete` stops, `Ctrl+→` skips to the next Pomodoro phase.
+- **Recents**: `←` `→` select (`Home` / `End` jump to the ends, the mouse wheel scrolls), `Enter`
+  copies, `Ctrl+Enter` opens, `Delete` removes, `Ctrl+P` pins.
+
+</details>
 
 ## Install
 
@@ -85,14 +254,16 @@ for the current user (no administrator rights). Later versions install from **Se
 The installer is not code-signed yet, so Windows SmartScreen may show "Windows protected your PC":
 choose **More info › Run anyway**.
 
-## Requirements (development)
+The notch is on from the start; the status area and the dock are off until you turn them on in
+Settings.
 
-- Windows 10/11 with WebView2 (preinstalled on Windows 11)
-- [Rust](https://rustup.rs) 1.90+ with the MSVC toolchain
-- [Bun](https://bun.sh)
-- [GitHub CLI](https://cli.github.com) for the release scripts
+---
 
 ## Development
+
+Requirements: Windows 10/11 with WebView2 (preinstalled on Windows 11), [Rust](https://rustup.rs)
+1.90+ with the MSVC toolchain, [Bun](https://bun.sh), and the [GitHub CLI](https://cli.github.com)
+for the release scripts.
 
 ```powershell
 bun install
@@ -117,104 +288,65 @@ bun run dev:remove        # removes the test copy (keeps its settings for next t
 bun run release:install   # installs the latest release if it is missing or older
 ```
 
-| Action | How |
-| --- | --- |
-| Open / close Spotlight | `Alt+Space` (configurable), rest the pointer on the notch, click the tray icon, or run `l8-tools-kits.exe --toggle-search` |
-| Move selection | `↑` `↓` (`←` `→` on the Frequent row) |
-| Open | `Enter` |
-| All actions of a result | `Ctrl+K`, `Tab`, or right-click |
-| Clear / close | `Esc` (closes the action menu first) |
-| Settings | `Ctrl+,`, the gear in the notch, or the tray menu |
+### Design preview in a browser
 
-Actions, also usable directly from the search field:
+`bun run dev`, then open `http://localhost:1420` (notch), `?window=status-area`, `?window=dock` or
+`?window=settings`. Outside Tauri, a mock backend with sample data is used. Open the notch from the
+console: `window.l8Preview.emit("notch:opened", { source: "hotkey" })`.
 
-| Action | Shortcut | Available on |
-| --- | --- | --- |
-| Run as administrator | `Ctrl+Shift+Enter` | apps, executables |
-| Show in folder | `Ctrl+Enter` | apps, files, folders |
-| Open with… | `Ctrl+O` | files |
-| Open in Terminal | `Ctrl+T` | files (parent folder), folders |
-| Properties | `Alt+Enter` | apps, files, folders |
-| Copy path / link | `Ctrl+Shift+C` | apps, files, folders, web |
-| Copy file (paste it in Explorer) | menu | files, folders |
-| Pin to / unpin from Frequent | `Ctrl+P` | apps, files, folders |
-| Move to Recycle Bin (press twice) | `Ctrl+Shift+Delete` | files, folders |
-| Paste a calculation in the previous app | `Ctrl+Enter` | calculator |
-| Uninstall or modify | menu | apps |
+The sample apps show letters by default. To see their real icons (as in the screenshots above),
+run `powershell -File scripts/extract-preview-icons.ps1`: it copies the icons of a few well-known
+apps installed on your PC into `preview-icons.local/`, which is git-ignored and never bundled.
 
-## Appearance
-
-Settings > General: theme (system, dark, light), accent color (six presets or the Windows
-accent), and the panel material. The idle notch always stays black.
-
-| Material | How it is drawn |
-| --- | --- |
-| Solid | Opaque surface (default) |
-| Translucent | See-through tint, live, no blur |
-| Mica | The desktop wallpaper, blurred and tinted (what real Mica samples) |
-| Acrylic | A snapshot of the screen behind the notch taken as it opens, frosted |
-
-Windows' native Mica/Acrylic backdrops cannot be used: they ignore custom window shapes and
-paint the whole rectangular window (verified with `SetWindowRgn`), so the notch renders its
-materials itself. See `src-tauri/src/backdrop.rs`.
-
-## Architecture
+### Architecture
 
 ```
 src-tauri/src/            Rust core
   lib.rs                  app setup, plugins, command registration
   notch.rs                notch window: placement, open/collapse, hover, drop zone, fullscreen watcher
+  status_area/            status area window: hover and panels, sound, network, Bluetooth, tray host
+  dock/                   dock window: apps, jump lists, menus, previews popover, taskbar takeover
   hotkey.rs               global shortcut registration
   fullscreen_pause.rs     releases the shortcut and Quick Accent to fullscreen apps (games)
   search/                 pure search logic (no Tauri types, unit tested)
-    service.rs            ranking across apps, files, commands; top hit selection
-    matching.rs           nucleo fuzzy matching + launcher bonuses (prefix, acronym)
-    apps.rs / files.rs    app and file indexes
-    calculator.rs         arithmetic parser
-    web.rs                URL detection, search engine URLs
-  platform/               OS layer (Win32 today, stubs for macOS/Linux)
+  platform/               OS layer: all Win32 code (stubs for macOS/Linux in unsupported.rs)
   icons/                  shell icon extraction on a COM worker thread, PNG encoding
   actions.rs              what each result action does (open, elevate, reveal, recycle...)
   backdrop.rs             wallpaper (Mica) and screen snapshot (Acrylic) images
   media.rs                now playing: session watcher, change detection, playback commands
-  audio/                  audio bars: loopback capture loop, FFT band levels (spectrum.rs)
-  quick_accent/           Quick Accent: keyboard hook logic (machine.rs), accents per language
-  recents/                clipboard history and shelf: list logic (list.rs), clipboard images (image.rs)
-  displays/               screens: DDC/CI capabilities (caps.rs), probe guard, paced writes
-  timer/                  timer and Pomodoro: pure logic (machine.rs), deadline watcher, notification
+  audio/                  audio bars: loopback capture loop, FFT band levels
+  quick_accent/           Quick Accent: keyboard hook logic, accents per language
+  recents/                clipboard history and shelf
+  displays/               screens: DDC/CI capabilities, probe guard, paced writes
+  timer/                  timer and Pomodoro: pure logic, deadline watcher, notification
   updates.rs              in-app updates: periodic check, notification, signed install
-  appearance.rs           window theme for the light/dark setting
-  indexer.rs              background (re)indexing: watched Start menu and file folders, 15-minute safety net
+  i18n/                   Rust-side texts in English and French
   settings*.rs, usage.rs  persisted settings, launch history and pins (JSON)
-src/                      React UI (one bundle, two windows)
+src/                      React UI (one bundle for every window)
   styles/tokens.css       design tokens: dark/light themes, materials, accent
   widgets/notch/          the morphing notch shape, widget tabs, open/close/peek logic
   widgets/spotlight/      the search panel, result actions and action menu
-  widgets/music/          live activity, music panel, progress bar, cover glow color
-  widgets/timer/          timer panel, timer live activity and bubble
+  widgets/music/          live activity, music panel, progress line, cover colors
+  widgets/timer/          timer panel, live activity and bubble
   widgets/recents/        Recents cards, drag out, drop zone, screenshot peek
   widgets/displays/       Displays rows, level sliders, input source choice
+  widgets/status-area/    the status pill, its hover tongues and panels
+  widgets/dock/           the dock, its popover (menus, previews, Start panel)
   settings/               settings window
   shared/                 typed IPC layer, browser preview backend
 ```
 
 **Why Tauri:** Rust handles everything performance-sensitive (indexing, fuzzy search, icon
 extraction, Win32 integration) while the UI uses web rendering for the visual polish.
-Memory stays low: one WebView2 for the notch, the settings window only exists while open.
 
-**How the notch works:** the native window is a fixed, transparent, always-on-top canvas that
-is click-through while idle. The notch shape is drawn with CSS clip paths driven by registered
-custom properties (`@property`), so it morphs smoothly without ever resizing the native window.
-A 50 ms pointer poll (no global mouse hook) detects hovering; the notch hides when a fullscreen
-app covers its monitor.
+**How the windows work:** each piece is a fixed, transparent, always-on-top window that lets
+clicks through everywhere it draws nothing. Shapes are drawn with SVG paths and CSS clip paths
+driven by registered custom properties (`@property`), so they morph smoothly without ever resizing
+the native window. A 50 ms pointer poll (no global mouse hook) detects hovering; the windows hide
+when a fullscreen app covers their monitor. Windows' native Mica/Acrylic ignore custom window
+shapes, so the materials are drawn by the app itself (`src-tauri/src/backdrop.rs`).
 
-## Design preview in a browser
-
-`bun run dev` then open `http://localhost:1420` (notch) or `http://localhost:1420/?window=settings`.
-Outside Tauri, a mock backend with sample data is used. Open the notch from the console:
-`window.l8Preview.emit("notch:opened", { source: "hotkey" })`.
-
-## Checks
+### Checks
 
 ```powershell
 bun run typecheck
@@ -226,7 +358,7 @@ cd src-tauri; cargo test; cargo clippy --all-targets -- -D warnings
 Pull requests into `main` run the same checks on GitHub (`.github/workflows/ci.yml`); merging
 publishes a release when the version was bumped (see [docs/releasing.md](docs/releasing.md)).
 
-## Data
+### Data
 
 The test copy uses the same layout under `com.l8.toolkit.dev`.
 
