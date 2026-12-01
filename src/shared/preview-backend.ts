@@ -25,6 +25,9 @@ import type {
  * Timer: `window.l8Preview.timer.apply({ type: "startCountdown", durationMs: 60000 })` (`?timerSpeed=40` runs it faster).
  */
 
+/** The preview's pretend system volume, for the dock's wheel. */
+let previewVolume = 0.42;
+
 const PREVIEW_APPS = [
   "Visual Studio Code",
   "Spotify",
@@ -109,6 +112,7 @@ const DEFAULT_SETTINGS: AppSettings = {
     showSettingsButton: true,
     startMenu: "l8",
     startShowPhone: false,
+    startBackdrop: true,
     wheelVolume: true,
     animation: { magnification: "medium", wave: true, speed: "normal", bounce: true, hideDelayMs: 500 },
   },
@@ -345,7 +349,10 @@ export function createPreviewBackend(): Backend {
     dockSwitchDesktop: async (index) => console.info("[preview] desktop", index),
     dockNewDesktop: async () => console.info("[preview] new desktop"),
     dockTaskView: async () => console.info("[preview] Task View"),
-    dockVolume: async (steps) => console.info("[preview] volume", steps),
+    dockVolume: async (steps) => {
+      previewVolume = Math.min(1, Math.max(0, previewVolume + steps * 0.02));
+      return { level: previewVolume, muted: false };
+    },
     dockSetWidth: async () => undefined,
     recentsList: async () => recents.list(),
     displaysList: async () => displays.list(),

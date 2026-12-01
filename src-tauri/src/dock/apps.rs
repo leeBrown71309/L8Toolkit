@@ -37,9 +37,18 @@ pub fn executable_id(path: &str) -> String {
     path.to_lowercase()
 }
 
+/// What a window's app launches and draws its icon from: a hosted Store
+/// app's own entry in the Apps folder, else the executable.
+fn app_target(window: &AppWindow) -> Option<String> {
+    match &window.hosted_app_id {
+        Some(app_id) => Some(format!("shell:AppsFolder\\{app_id}")),
+        None => window.executable.clone(),
+    }
+}
+
 fn app_id(window: &AppWindow) -> String {
-    match &window.executable {
-        Some(path) => executable_id(path),
+    match app_target(window) {
+        Some(target) => executable_id(&target),
         None => format!("window:{}", window.handle),
     }
 }
@@ -68,10 +77,14 @@ pub fn group_windows(windows: &[AppWindow], active_window: isize, previous_order
             app.active |= active;
             continue;
         }
-        let name = window.executable.as_deref().and_then(executable_name).unwrap_or_else(|| window.title.clone());
+        // A hosted Store app's window title is its name ("Settings").
+        let name = match window.hosted_app_id {
+            Some(_) => window.title.clone(),
+            None => window.executable.as_deref().and_then(executable_name).unwrap_or_else(|| window.title.clone()),
+        };
         apps.push(DockApp {
             id,
-            executable: window.executable.clone(),
+            executable: app_target(window),
             name,
             windows: vec![entry],
             active,
@@ -112,7 +125,31 @@ mod tests {
     use super::*;
 
     fn window(handle: isize, executable: Option<&str>, title: &str) -> AppWindow {
-        AppWindow { handle, title: title.to_string(), executable: executable.map(str::to_string), minimized: false }
+        AppWindow {
+            handle,
+            title: title.to_string(),
+            executable: executable.map(str::to_string),
+            hosted_app_id: None,
+            minimized: false,
+        }
+    }
+
+    #[test]
+    fn a_hosted_store_app_is_itself_not_its_host() {
+        let host = r"C:\Windows\System32\ApplicationFrameHost.exe";
+        let hosted = |handle, title, app_id: &str| AppWindow {
+            hosted_app_id: Some(app_id.to_string()),
+            ..window(handle, Some(host), title)
+        };
+        let settings = hosted(1, "Settings", "windows.immersivecontrolpanel_cw5n1h2txyewy!microsoft.windows.settings");
+        let calculator = hosted(2, "Calculator", "Microsoft.WindowsCalculator_8wekyb3d8bbwe!App");
+        let apps = group_windows(&[settings, calculator], 0, &[]);
+        assert_eq!(apps.len(), 2, "two Store apps, two entries, though one host");
+        assert_eq!(apps[0].name, "Settings");
+        assert_eq!(
+            apps[1].executable.as_deref(),
+            Some(r"shell:AppsFolder\Microsoft.WindowsCalculator_8wekyb3d8bbwe!App")
+        );
     }
 
     #[test]

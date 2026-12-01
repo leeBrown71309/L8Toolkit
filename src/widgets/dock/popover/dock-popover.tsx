@@ -2,7 +2,19 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react
 
 import { useApplyAppearance, useSettingsSnapshot } from "../../../shared/appearance";
 import { backend, BACKEND_EVENTS } from "../../../shared/backend";
-import type { PopoverContent, PreviewSlot } from "../../../shared/types";
+import type { LauncherBackdrop, PopoverContent, PreviewSlot } from "../../../shared/types";
+
+/** Decodes the Start panel's images before it shows: they appear with it, not a frame later. */
+async function decodeBackdrop(backdrop: LauncherBackdrop): Promise<void> {
+  const sources = [backdrop.stage, backdrop.frost].filter((source): source is string => source !== null);
+  await Promise.all(
+    sources.map((source) => {
+      const image = new Image();
+      image.src = source;
+      return image.decode().catch((error: unknown) => console.warn("Cannot decode the Start backdrop", error));
+    }),
+  );
+}
 import { useBackendEvent } from "../../../shared/use-backend-event";
 import { useWallpaper } from "../use-dock";
 import { DockMenu } from "./dock-menu";
@@ -53,6 +65,8 @@ export function DockPopover() {
     setContent(value ? { generation, value } : null);
   });
   useBackendEvent<number>(BACKEND_EVENTS.dockPopoverShown, setShown);
+  const [closing, setClosing] = useState<number | null>(null);
+  useBackendEvent<number>(BACKEND_EVENTS.dockPopoverClosing, setClosing);
 
   useEffect(() => {
     backend.dockPopoverReady().catch((error: unknown) => console.error("Cannot start the dock popover", error));
@@ -64,9 +78,11 @@ export function DockPopover() {
   // Laid out: tell Rust the size and where each live preview goes.
   useLayoutEffect(() => {
     if (content?.value.kind === "launcher") {
-      // The Start panel takes the whole screen above the dock: Rust sizes it.
-      backend
-        .dockPopoverLayout(content.generation, 0, 0, [])
+      // The Start panel takes the whole screen: Rust sizes it, once its
+      // backdrop is decoded so both appear in the same frame.
+      const { generation } = content;
+      decodeBackdrop(content.value.backdrop)
+        .then(() => backend.dockPopoverLayout(generation, 0, 0, []))
         .catch((error: unknown) => console.error("Cannot place the Start panel", error));
       return;
     }
@@ -113,6 +129,7 @@ export function DockPopover() {
         showPhone={content.value.showPhone}
         backdrop={content.value.backdrop}
         dockHeight={content.value.dockHeight}
+        leaving={closing === content.generation}
         focusMinutes={settings?.settings.timer.focusMinutes ?? DEFAULT_FOCUS_MINUTES}
         shown={isShown}
         onClose={close}

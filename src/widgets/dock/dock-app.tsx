@@ -11,6 +11,7 @@ import { DockItem } from "./dock-item";
 import { useDock, useWallpaper } from "./use-dock";
 import { useMagnification } from "./use-magnification";
 import { useWheelVolume } from "./use-wheel-volume";
+import { VolumeDock } from "./volume-dock";
 
 import "./dock.css";
 
@@ -26,13 +27,23 @@ function centreOf(element: Element): number {
  */
 const SHRINK_REPORT_DELAY_MS = 480;
 
+/**
+ * L8's Start mark, not Windows' four squares (too close to the Desktops
+ * button): a panel with the app's notch cut into its top edge, and two
+ * small orbs floating beside it, like the Start panel and its satellites.
+ */
 function StartGlyph() {
   return (
-    <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true">
-      <rect x="2.5" y="2.5" width="8.5" height="8.5" rx="1.8" />
-      <rect x="13" y="2.5" width="8.5" height="8.5" rx="1.8" />
-      <rect x="2.5" y="13" width="8.5" height="8.5" rx="1.8" />
-      <rect x="13" y="13" width="8.5" height="8.5" rx="1.8" />
+    <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true">
+      <defs>
+        <mask id="start-glyph-notch">
+          <rect width="24" height="24" fill="#fff" />
+          <rect x="9" y="2" width="6" height="4.6" rx="2.3" fill="#000" />
+        </mask>
+      </defs>
+      <rect x="5" y="3.5" width="14" height="17" rx="4.2" mask="url(#start-glyph-notch)" />
+      <circle cx="2.4" cy="9" r="1.6" opacity="0.75" />
+      <circle cx="21.6" cy="15.5" r="1.6" opacity="0.75" />
     </svg>
   );
 }
@@ -107,7 +118,7 @@ export function DockApp() {
   const backdropRef = useRef<HTMLDivElement>(null);
   const resetMagnification = useMagnification(rowRef, indicatorRef, animation.wave ? WAVE_RANGE : NO_WAVE_RANGE);
   useReportedWidth(rowRef, stageRef);
-  useWheelVolume(stageRef, dock?.wheelVolume ?? true);
+  const volume = useWheelVolume(stageRef, dock?.wheelVolume ?? true);
   const backdrop = refracts ? wallpaper : null;
   useAlignedBackdrop(backdropRef, backdrop);
 
@@ -200,6 +211,8 @@ export function DockApp() {
           <div className="dock-body__light" />
         </div>
       </div>
+
+      <VolumeDock volume={volume} />
 
       <div
         ref={rowRef}

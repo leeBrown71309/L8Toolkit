@@ -24,6 +24,7 @@ import type {
   TimerRequest,
   TimerSnapshot,
   UpdateState,
+  VolumeState,
 } from "./types";
 
 export const BACKEND_EVENTS = {
@@ -57,6 +58,8 @@ export const BACKEND_EVENTS = {
   dockPopoverContent: "dock-popover:content",
   /** The popover window is on screen (its generation). */
   dockPopoverShown: "dock-popover:shown",
+  /** The Start panel is closing (its generation): play the exit. */
+  dockPopoverClosing: "dock-popover:closing",
 } as const;
 
 export type Unlisten = () => void;
@@ -119,8 +122,8 @@ export interface Backend {
   dockNewDesktop(): Promise<void>;
   /** Windows' Task View. */
   dockTaskView(): Promise<void>;
-  /** The wheel over the dock: `steps` volume steps, up when positive. */
-  dockVolume(steps: number): Promise<void>;
+  /** The wheel over the dock: `steps` volume steps, up when positive; null when the setting is off. */
+  dockVolume(steps: number): Promise<VolumeState | null>;
   /** The width of the dock's bar, in CSS pixels (Rust adds the room around it). */
   dockSetWidth(width: number): Promise<void>;
   /** Files are dragged onto the idle notch: open it to receive them. */

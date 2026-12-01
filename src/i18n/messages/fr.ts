@@ -248,6 +248,7 @@ export const fr: Record<MessageKey, string> = {
   "dockPreview.minimized": "Réduite",
   "dock.desktops": "Bureaux",
   "dock.settings": "Paramètres de L8 Toolkit",
+  "dock.volume": "Volume {level}",
   "dockStart.label": "Raccourcis du menu Démarrer",
   "dockStart.installedApps": "Applications installées",
   "dockStart.mobilityCenter": "Centre de mobilité",
@@ -330,6 +331,8 @@ export const fr: Record<MessageKey, string> = {
   "dockSettings.startPhone": "Carte téléphone",
   "dockSettings.startPhone.description":
     "Lien avec le téléphone dans le menu Démarrer, pour les messages et appels de votre téléphone.",
+  "dockSettings.startBackdrop": "Effet d'arrière-plan",
+  "dockSettings.startBackdrop.description": "L'écran derrière le menu Démarrer s'assombrit et se floute légèrement.",
   "dockSettings.title": "Dock",
   "dockSettings.description": "Votre propre dock, à la place de la barre des tâches de Windows.",
   "dockSettings.taskbar": "Barre des tâches",

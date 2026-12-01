@@ -103,6 +103,8 @@ export interface DockSettings {
   startMenu: StartMenuKind;
   /** The Start panel's phone card (Phone Link). */
   startShowPhone: boolean;
+  /** The Start panel dims and lightly blurs the screen behind it. */
+  startBackdrop: boolean;
   /** The mouse wheel over the dock turns the volume up and down. */
   wheelVolume: boolean;
   animation: DockAnimation;
@@ -246,11 +248,27 @@ export type PopoverContent =
       kind: "launcher";
       overview: StartOverview;
       showPhone: boolean;
-      /** The screen behind, small and blurred, to dim (null when it cannot be read). */
-      backdrop: string | null;
       /** CSS px the dock covers at the bottom of the stage. */
       dockHeight: number;
+      backdrop: LauncherBackdrop;
     };
+
+/** The speakers' master volume. */
+export interface VolumeState {
+  /** 0 to 1. */
+  level: number;
+  muted: boolean;
+}
+
+/** The screen behind the Start panel, captured small just before it shows. */
+export interface LauncherBackdrop {
+  /** The screen behind is dimmed (the effect is on). */
+  dim: boolean;
+  /** Lightly blurred, under the whole stage. */
+  stage: string | null;
+  /** Heavily blurred and small, behind the glass in Mica and Acrylic. */
+  frost: string | null;
+}
 
 /** Where a live preview goes, in CSS pixels of the popover window. */
 export interface PreviewSlot {

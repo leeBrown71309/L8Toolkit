@@ -185,6 +185,8 @@ pub struct DockSettings {
     pub start_menu: StartMenuKind,
     /// The Start panel's phone card (Phone Link), for those who use it.
     pub start_show_phone: bool,
+    /// The Start panel dims and lightly blurs the screen behind it.
+    pub start_backdrop: bool,
     /// The mouse wheel over the dock turns the volume up and down.
     pub wheel_volume: bool,
     pub animation: DockAnimation,
@@ -202,6 +204,7 @@ impl Default for DockSettings {
             show_settings_button: false,
             start_menu: StartMenuKind::L8,
             start_show_phone: false,
+            start_backdrop: true,
             wheel_volume: true,
             animation: DockAnimation::default(),
         }

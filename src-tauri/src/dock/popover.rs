@@ -28,6 +28,23 @@ pub mod events {
     pub const CONTENT: &str = "dock-popover:content";
     /// The window is on screen: the page plays its entrance.
     pub const SHOWN: &str = "dock-popover:shown";
+    /// The Start panel is closing: the page plays its exit, then the window hides.
+    pub const CLOSING: &str = "dock-popover:closing";
+}
+
+/// How long the Start panel's exit plays before its window hides.
+const LAUNCHER_EXIT: Duration = Duration::from_millis(170);
+
+/// The screen behind the Start panel, captured small just before it shows.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct LauncherBackdrop {
+    /// The screen behind is dimmed (the effect is on), with or without `stage`.
+    pub dim: bool,
+    /// Lightly blurred, under the whole stage.
+    pub stage: Option<String>,
+    /// Heavily blurred and small, behind the glass in Mica and Acrylic.
+    pub frost: Option<String>,
 }
 
 /// Space between the dock and the popover, logical pixels.
@@ -87,9 +104,8 @@ pub enum PopoverContent {
         desktops: Vec<DesktopView>,
     },
     /// L8's Start panel, over the whole screen, the dock raised above it.
-    /// `backdrop`: that screen as it was, small and blurred, for the page to
-    /// dim; `dock_height`: CSS px the dock covers at the bottom.
-    Launcher { overview: crate::start::StartOverview, show_phone: bool, backdrop: Option<String>, dock_height: f64 },
+    /// `dock_height`: CSS px the dock covers at the bottom.
+    Launcher { overview: crate::start::StartOverview, show_phone: bool, dock_height: f64, backdrop: LauncherBackdrop },
 }
 
 impl PopoverContent {
@@ -330,6 +346,8 @@ pub fn layout(app: &AppHandle, generation: u64, width: f64, height: f64, slots: 
         window.set_size(PhysicalSize::new((right - left) as u32, (bottom - top) as u32)),
     );
     log_failure("place the dock popover", window.set_position(PhysicalPosition::new(left, top)));
+    // The Start panel's exit leaves the window ignoring the pointer.
+    log_failure("let the dock popover take clicks", window.set_ignore_cursor_events(false));
     if !window.is_visible().unwrap_or(false) {
         log_failure("show the dock popover", window.show());
     }
@@ -385,21 +403,42 @@ pub fn close(app: &AppHandle, restore_focus: bool) {
     let Some(open) = controller.open().take() else {
         return;
     };
-    if matches!(open.content, PopoverContent::Launcher { .. }) {
+    let is_launcher = matches!(open.content, PopoverContent::Launcher { .. });
+    if is_launcher {
         *controller.launcher_closed_at.lock().unwrap_or_else(|poisoned| poisoned.into_inner()) = Some(Instant::now());
     }
     open.thumbnails.iter().for_each(|&thumbnail| platform::unregister_thumbnail(thumbnail));
-    if let Some(window) = popover_window(app) {
-        log_failure("hide the dock popover", window.hide());
-        let own = window_handle(&window);
-        let can_restore = open.previous_foreground != 0;
-        if restore_focus && can_restore && open.content.is_menu() && platform::foreground_window() == own {
-            platform::restore_foreground(open.previous_foreground);
-        }
+    let Some(window) = popover_window(app) else { return };
+    let own = window_handle(&window);
+    let can_restore = open.previous_foreground != 0;
+    if restore_focus && can_restore && open.content.is_menu() && platform::foreground_window() == own {
+        platform::restore_foreground(open.previous_foreground);
     }
+    if !is_launcher {
+        log_failure("hide the dock popover", window.hide());
+        clear(app, open.generation);
+        return;
+    }
+    // The Start panel fades out first: clicks go through it meanwhile, and
+    // the window hides once the page shows nothing (no stale frame next time).
+    log_failure("let clicks through the closing Start panel", window.set_ignore_cursor_events(true));
+    log_failure("close the Start panel", app.emit_to(POPOVER_WINDOW_LABEL, events::CLOSING, open.generation));
+    let app = app.clone();
+    thread::spawn(move || {
+        thread::sleep(LAUNCHER_EXIT);
+        // Something else opened meanwhile: it owns the window now.
+        if app.state::<PopoverController>().open().is_some() {
+            return;
+        }
+        log_failure("hide the dock popover", window.hide());
+        clear(&app, open.generation);
+    });
+}
+
+fn clear(app: &AppHandle, generation: u64) {
     log_failure(
         "clear the dock popover",
-        app.emit_to(POPOVER_WINDOW_LABEL, events::CONTENT, (open.generation, None::<PopoverContent>)),
+        app.emit_to(POPOVER_WINDOW_LABEL, events::CONTENT, (generation, None::<PopoverContent>)),
     );
 }
 
@@ -408,24 +447,60 @@ pub fn show_start_menu(app: &AppHandle, anchor_x: i32, bottom: i32) {
     open(app, PopoverContent::Start, None, anchor_x, bottom);
 }
 
-/// The screen behind the Start panel is this many times smaller, then
-/// blurred by this many of its small pixels: a light veil, the windows
-/// behind still recognisable.
-const LAUNCHER_BACKDROP_DOWNSCALE: u32 = 4;
+/// The screen behind the Start panel is captured this many times smaller
+/// (GDI averages it), then blurred by a pixel: a light veil, the windows
+/// behind still recognisable, ready in a few milliseconds.
+const LAUNCHER_CAPTURE_DOWNSCALE: i32 = 6;
 const LAUNCHER_BACKDROP_BLUR: u32 = 1;
+/// Behind the glass (Mica, Acrylic): the same capture, smaller and frosted.
+const LAUNCHER_FROST_DOWNSCALE: u32 = 3;
+const LAUNCHER_FROST_BLUR: u32 = 3;
 
-/// L8's Start panel, over the screen above the dock (`bottom`). Captures the
-/// screen and reads the registry: call it off the main thread.
-pub fn show_launcher(app: &AppHandle, anchor_x: i32, bottom: i32, show_phone: bool) {
+/// How the Start panel looks, from the dock's settings.
+#[derive(Debug, Clone, Copy)]
+pub struct LauncherLooks {
+    pub show_phone: bool,
+    /// Dim and lightly blur the screen behind it.
+    pub backdrop: bool,
+    /// The dock's material shows the screen frosted behind the glass.
+    pub frosted: bool,
+}
+
+/// The screen behind the Start panel, small: the lightly blurred stage and
+/// the frost behind the glass, each only when asked for.
+fn launcher_backdrop(rect: ScreenRect, looks: LauncherLooks) -> LauncherBackdrop {
+    if !looks.backdrop && !looks.frosted {
+        return LauncherBackdrop { dim: false, stage: None, frost: None };
+    }
+    let width = (rect.2 - rect.0) / LAUNCHER_CAPTURE_DOWNSCALE;
+    let height = (rect.3 - rect.1) / LAUNCHER_CAPTURE_DOWNSCALE;
+    let capture = platform::capture_screen_scaled_rgba(rect, width, height)
+        .map_err(|error| log::debug!("No backdrop for the Start panel: {error}"))
+        .ok();
+    let image = |wanted: bool, factor, radius| {
+        let (pixels, width, height) = capture.as_ref().filter(|_| wanted)?;
+        crate::backdrop::blurred_data_url(pixels, *width, *height, factor, radius)
+            .map_err(|error| log::debug!("Cannot prepare the Start panel's backdrop: {error}"))
+            .ok()
+    };
+    LauncherBackdrop {
+        dim: looks.backdrop,
+        stage: image(looks.backdrop, 1, LAUNCHER_BACKDROP_BLUR),
+        frost: image(looks.frosted, LAUNCHER_FROST_DOWNSCALE, LAUNCHER_FROST_BLUR),
+    }
+}
+
+/// L8's Start panel, over the whole screen: the screen behind is captured
+/// first (the panel would capture itself), small and fast, so the panel and
+/// its backdrop appear together. Reads the registry: off the main thread.
+pub fn show_launcher(app: &AppHandle, anchor_x: i32, bottom: i32, looks: LauncherLooks) {
     let Some(monitor) = app.primary_monitor().ok().flatten() else { return };
     let (left, top) = (monitor.position().x, monitor.position().y);
     let rect = (left, top, left + monitor.size().width as i32, top + monitor.size().height as i32);
-    let backdrop = crate::backdrop::blurred_snapshot_data_url(rect, LAUNCHER_BACKDROP_DOWNSCALE, LAUNCHER_BACKDROP_BLUR)
-        .map_err(|error| log::debug!("No backdrop for the Start panel: {error}"))
-        .ok();
+    let backdrop = launcher_backdrop(rect, looks);
     let dock_height = f64::from((rect.3 - bottom).max(0)) / monitor.scale_factor();
     let overview = crate::start::overview(app);
-    let content = PopoverContent::Launcher { overview, show_phone, backdrop, dock_height };
+    let content = PopoverContent::Launcher { overview, show_phone: looks.show_phone, dock_height, backdrop };
     open(app, content, None, anchor_x, bottom);
 }
 

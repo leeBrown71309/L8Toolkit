@@ -2,6 +2,8 @@
 //! the battery, how much memory is in use and how long Windows has been on.
 //! Each is one cheap system call, read when the panel opens.
 
+use std::sync::OnceLock;
+
 use windows::core::PWSTR;
 use windows::Win32::Security::Authentication::Identity::{GetUserNameExW, NameDisplay};
 use windows::Win32::System::Power::{GetSystemPowerStatus, SYSTEM_POWER_STATUS};
@@ -16,8 +18,16 @@ const UNKNOWN_BATTERY: u8 = 255;
 /// `ACLineStatus`: on mains power.
 const AC_ONLINE: u8 = 1;
 
+/// Read once: on a PC joined to a domain, Windows may ask the domain
+/// controller, which can take a while (and the name does not change).
+static DISPLAY_NAME: OnceLock<Option<String>> = OnceLock::new();
+
 /// "Lee Brown" rather than the account's short name, when Windows knows it.
 pub fn user_display_name() -> Option<String> {
+    DISPLAY_NAME.get_or_init(read_user_display_name).clone()
+}
+
+fn read_user_display_name() -> Option<String> {
     let mut buffer = [0u16; 256];
     let mut size = buffer.len() as u32;
     // SAFETY: writes at most `size` units into the local buffer.

@@ -2,7 +2,7 @@ use std::mem::size_of;
 
 use windows::Win32::UI::Input::KeyboardAndMouse::{
     SendInput, INPUT, INPUT_0, INPUT_KEYBOARD, KEYBDINPUT, KEYBD_EVENT_FLAGS, KEYEVENTF_KEYUP, VIRTUAL_KEY, VK_CONTROL,
-    VK_D, VK_LEFT, VK_LWIN, VK_R, VK_RIGHT, VK_S, VK_TAB, VK_V, VK_VOLUME_DOWN, VK_VOLUME_UP,
+    VK_D, VK_LEFT, VK_LWIN, VK_R, VK_RIGHT, VK_S, VK_TAB, VK_V,
 };
 
 fn key_event(key: VIRTUAL_KEY, release: bool) -> INPUT {
@@ -44,20 +44,6 @@ pub fn send_system_shortcut(shortcut: crate::platform::SystemShortcut) -> Result
         Ok(())
     } else {
         Err(format!("Windows blocked the {shortcut:?} shortcut"))
-    }
-}
-
-/// Presses the volume key `count` times: Windows changes the volume by its
-/// own step and shows its own volume flyout, exactly as a keyboard's keys.
-pub fn send_volume_steps(up: bool, count: u32) -> Result<(), String> {
-    let key = if up { VK_VOLUME_UP } else { VK_VOLUME_DOWN };
-    let inputs: Vec<INPUT> = (0..count).flat_map(|_| [key_event(key, false), key_event(key, true)]).collect();
-    // SAFETY: well-formed keyboard events, every press released.
-    let sent = unsafe { SendInput(&inputs, size_of::<INPUT>() as i32) };
-    if sent as usize == inputs.len() {
-        Ok(())
-    } else {
-        Err("Windows blocked the volume keys".to_string())
     }
 }
 

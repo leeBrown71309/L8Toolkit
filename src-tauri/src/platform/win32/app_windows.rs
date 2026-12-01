@@ -6,12 +6,14 @@ use std::mem::size_of;
 use windows::core::BOOL;
 use windows::Win32::Foundation::{HWND, LPARAM, WPARAM};
 use windows::Win32::Graphics::Dwm::{DwmGetWindowAttribute, DWMWA_CLOAKED};
+use windows::core::w;
 use windows::Win32::UI::WindowsAndMessaging::{
-    EnumWindows, GetWindow, GetWindowLongPtrW, GetWindowTextLengthW, GetWindowTextW, IsIconic, IsWindow,
+    EnumWindows, FindWindowExW, GetWindow, GetWindowLongPtrW, GetWindowTextLengthW, GetWindowTextW, IsIconic, IsWindow,
     IsWindowVisible, PostMessageW, ShowWindow, GWL_EXSTYLE, GW_OWNER, SW_MINIMIZE, SW_RESTORE, WM_CLOSE,
     WS_EX_APPWINDOW, WS_EX_NOACTIVATE, WS_EX_TOOLWINDOW,
 };
 
+use super::jump_lists::{process_package_app_id, window_app_id};
 use super::process::{process_image_path, window_process_id};
 use super::window::force_foreground;
 use crate::platform::AppWindow;
@@ -62,9 +64,30 @@ fn window_title(hwnd: HWND) -> String {
     String::from_utf16_lossy(&buffer[..length.max(0) as usize])
 }
 
-/// The windows a taskbar would show, topmost first, except those of
-/// `own_process` (the dock and the notch themselves).
-pub fn list_app_windows(own_process: u32) -> Vec<AppWindow> {
+/// Store apps (Settings, Calculator...) run inside ApplicationFrameHost's
+/// frame window: the app itself is the process of its CoreWindow child.
+const FRAME_HOST_EXECUTABLE: &str = "applicationframehost.exe";
+
+fn is_frame_host(executable: Option<&str>) -> bool {
+    executable.is_some_and(|path| path.to_lowercase().ends_with(FRAME_HOST_EXECUTABLE))
+}
+
+/// The id of the Store app a frame window hosts: from its CoreWindow child's
+/// process while it runs, else from the frame's own shell properties
+/// (a suspended or minimised app may have no child at that moment).
+fn hosted_app_id(frame: HWND) -> Option<String> {
+    // SAFETY: read-only lookup of a child window of a live frame.
+    let child = unsafe { FindWindowExW(Some(frame), None, w!("Windows.UI.Core.CoreWindow"), None) }.ok();
+    child
+        .map(window_process_id)
+        .filter(|&process| process != 0)
+        .and_then(process_package_app_id)
+        .or_else(|| window_app_id(frame.0 as isize))
+}
+
+/// The windows a taskbar would show, topmost first. Those of `own_process`
+/// (the dock, the notch) are left out, except `own_shown` (Settings).
+pub fn list_app_windows(own_process: u32, own_shown: &[isize]) -> Vec<AppWindow> {
     let mut handles: Vec<HWND> = Vec::new();
     // SAFETY: the callback only pushes into `handles`, which outlives the call.
     if let Err(error) = unsafe { EnumWindows(Some(collect_window), LPARAM(&mut handles as *mut Vec<HWND> as isize)) } {
@@ -75,13 +98,16 @@ pub fn list_app_windows(own_process: u32) -> Vec<AppWindow> {
         .filter(|&hwnd| belongs_on_taskbar(hwnd))
         .filter_map(|hwnd| {
             let process_id = window_process_id(hwnd);
-            if process_id == own_process {
+            if process_id == own_process && !own_shown.contains(&(hwnd.0 as isize)) {
                 return None;
             }
+            let executable = process_image_path(process_id);
+            let hosted_app_id = if is_frame_host(executable.as_deref()) { hosted_app_id(hwnd) } else { None };
             Some(AppWindow {
                 handle: hwnd.0 as isize,
                 title: window_title(hwnd),
-                executable: process_image_path(process_id),
+                executable,
+                hosted_app_id,
                 // SAFETY: read-only query.
                 minimized: unsafe { IsIconic(hwnd) }.as_bool(),
             })

@@ -299,10 +299,13 @@ pub fn dock_task_view(app: AppHandle) {
     dock::open_task_view(&app);
 }
 
-/// The mouse wheel over the dock: `steps` volume steps, up when positive.
+/// The mouse wheel over the dock: `steps` volume steps, up when positive
+/// (0 reads it). None when the setting is off.
 #[tauri::command]
-pub fn dock_volume(app: AppHandle, steps: i32) {
-    dock::change_volume(&app, steps);
+pub async fn dock_volume(app: AppHandle, steps: i32) -> Result<Option<crate::platform::VolumeState>, String> {
+    tauri::async_runtime::spawn_blocking(move || dock::change_volume(&app, steps))
+        .await
+        .map_err(|error| format!("Volume task failed: {error}"))?
 }
 
 /// The dock's page has drawn itself: its window can be shown.

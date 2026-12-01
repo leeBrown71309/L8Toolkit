@@ -117,6 +117,9 @@ pub struct AppWindow {
     pub title: String,
     /// Executable on disk; None when Windows refuses to tell (elevated apps).
     pub executable: Option<String>,
+    /// For a Store app drawn by ApplicationFrameHost (Settings, Calculator...):
+    /// the hosted app's id, since the executable names only the host.
+    pub hosted_app_id: Option<String>,
     pub minimized: bool,
 }
 
@@ -144,6 +147,15 @@ pub enum RawJumpCategory {
     /// The automatic list goes here (1: frequent, 2: recent).
     Known(u32),
     Tasks(Vec<ShellLinkInfo>),
+}
+
+/// The speakers' master volume.
+#[derive(Debug, Clone, Copy, PartialEq, serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct VolumeState {
+    /// 0 to 1.
+    pub level: f32,
+    pub muted: bool,
 }
 
 /// The battery's charge, for the Start panel.

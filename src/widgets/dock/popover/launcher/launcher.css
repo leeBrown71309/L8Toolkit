@@ -9,6 +9,10 @@
  * Corner scale: 34px panel, 24px cards, 16px tiles and rows, full round
  * for orbs, pills and the bar.
  *
+ * Materials follow the dock's: Solid is opaque, Translucent lets the dimmed
+ * screen through, Mica and Acrylic show the screen frosted behind the glass
+ * (an image Rust blurs, lined up by stage-backdrop.tsx, no backdrop-filter).
+ *
  * Cost: everything that moves is transform or opacity, on a dozen layers.
  * The drift pauses for reduced motion; the tilt only touches the hovered
  * card. Nothing animates while the stage is hidden (it is unmounted).
@@ -39,10 +43,31 @@
   color: var(--text-1);
 }
 
+/* ---------- Materials (the dock's) ---------- */
+
+html[data-material="solid"] .launcher-stage {
+  --glass: var(--ink-1);
+  --glass-strong: var(--ink-1);
+}
+
+html[data-material="mica"] .launcher-stage {
+  --glass: color-mix(in srgb, var(--ink-1) 66%, transparent);
+  --glass-strong: color-mix(in srgb, var(--ink-1) 74%, transparent);
+}
+
+html[data-material="acrylic"] .launcher-stage {
+  --glass: color-mix(in srgb, var(--ink-1) 50%, transparent);
+  --glass-strong: color-mix(in srgb, var(--ink-1) 60%, transparent);
+}
+
+/* Mica and Acrylic: the frosted screen behind the glass, once Rust sent it. */
+html[data-material="mica"] .launcher-stage[data-frosted="true"],
+html[data-material="acrylic"] .launcher-stage[data-frosted="true"] {
+  --frost-image: var(--frost);
+}
+
 html[data-theme="light"] .launcher-stage {
   --stage-dim: rgb(18 22 34 / 0.16);
-  --glass: color-mix(in srgb, var(--ink-1) 76%, transparent);
-  --glass-strong: color-mix(in srgb, var(--ink-1) 90%, transparent);
   --glass-card: color-mix(in srgb, #fff 55%, transparent);
   --glass-card-hover: color-mix(in srgb, #fff 75%, transparent);
   --rim: linear-gradient(
@@ -66,7 +91,7 @@ html[data-theme="light"] .launcher-stage {
   inset: 0;
   pointer-events: none;
   opacity: 0;
-  transition: opacity 220ms var(--ease-out);
+  transition: opacity 180ms var(--ease-out);
 }
 
 .launcher-stage__backdrop {
@@ -83,9 +108,22 @@ html[data-theme="light"] .launcher-stage {
     var(--stage-dim);
 }
 
-.launcher-stage[data-shown="true"] .launcher-stage__backdrop,
-.launcher-stage[data-shown="true"] .launcher-stage__dim {
+/* The backdrop arrives a moment after the panel: it fades in once decoded. */
+.launcher-stage[data-shown="true"] .launcher-stage__backdrop[data-ready="true"],
+.launcher-stage[data-shown="true"][data-dimmed="true"] .launcher-stage__dim {
   opacity: 1;
+}
+
+/* ---------- Exit: everything fades together, quickly, no stagger ---------- */
+
+.launcher-stage[data-leaving="true"] :is(.launcher-stage__backdrop, .launcher-stage__dim, .launcher-float, .launcher-panel) {
+  transition-duration: 150ms;
+  transition-delay: 0ms;
+  transition-timing-function: var(--ease-out);
+}
+
+.launcher-stage[data-leaving="true"] .launcher-panel {
+  translate: 0 10px;
 }
 
 /* ---------- The scene: panel and its satellites ---------- */
@@ -139,23 +177,27 @@ html[data-theme="light"] .launcher-stage {
 
 .launcher-float {
   opacity: 0;
-  scale: 0.9;
+  scale: 0.92;
   transition:
-    opacity 260ms var(--ease-out),
-    scale 420ms var(--ease-drawer);
-  transition-delay: calc(70ms + var(--order, 0) * 32ms);
+    opacity 200ms var(--ease-out),
+    scale 320ms var(--ease-drawer);
+  transition-delay: calc(30ms + var(--order, 0) * 18ms);
 }
 
 .launcher-stage[data-shown="true"] .launcher-float {
   opacity: 1;
   scale: 1;
+}
+
+/* The drift keeps going while the stage fades out: no jump on the way out. */
+.launcher-stage:is([data-shown="true"], [data-leaving="true"]) .launcher-float {
   animation: launcher-drift 8s var(--ease-in-out-sine, ease-in-out) infinite alternate;
   /* Each piece its own phase and pace, so they never bob together. */
   animation-delay: calc(var(--order, 0) * -1.3s);
   animation-duration: calc(7s + var(--order, 0) * 0.45s);
 }
 
-.launcher-stage[data-shown="true"] .launcher-float--still {
+.launcher-stage .launcher-float--still {
   animation: none;
 }
 
@@ -174,7 +216,7 @@ html[data-theme="light"] .launcher-stage {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .launcher-stage[data-shown="true"] .launcher-float {
+  .launcher-stage:is([data-shown="true"], [data-leaving="true"]) .launcher-float {
     animation: none;
   }
 
@@ -192,10 +234,31 @@ html[data-theme="light"] .launcher-stage {
 .launcher-orb,
 .launcher-satellite,
 .launcher-power__menu {
+  --tint: var(--glass);
+
   position: relative;
   isolation: isolate;
-  background: var(--glass);
+  /* The tint over the frosted screen (Mica, Acrylic; none otherwise). */
+  background-image: linear-gradient(var(--tint), var(--tint)), var(--frost-image, none);
+  background-size:
+    100% 100%,
+    var(--frost-w, 100vw) var(--frost-h, 100vh);
+  background-position:
+    0 0,
+    calc(var(--frost-x, 0px) * -1) calc(var(--frost-y, 0px) * -1);
+  background-repeat: no-repeat;
   box-shadow: var(--float-shadow), inset 0 1px 0 var(--highlight);
+}
+
+/* Acrylic's fine grain, on the panel. */
+html[data-material="acrylic"] .launcher-panel__sheen::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  opacity: 0.05;
+  mix-blend-mode: screen;
 }
 
 /* The rim: a 1px iridescent line, drawn by masking a gradient to the border. */
@@ -221,19 +284,20 @@ html[data-theme="light"] .launcher-stage {
 /* ---------- The panel ---------- */
 
 .launcher-panel {
+  --tint: var(--glass-strong);
+
   grid-area: panel;
   min-height: 0;
   overflow: hidden;
   border-radius: 34px;
-  background: var(--glass-strong);
   opacity: 0;
-  translate: 0 22px;
-  scale: 0.97;
+  translate: 0 16px;
+  scale: 0.98;
   transform-origin: 50% 100%;
   transition:
-    opacity 220ms var(--ease-out),
-    translate 380ms var(--ease-drawer),
-    scale 380ms var(--ease-drawer);
+    opacity 180ms var(--ease-out),
+    translate 300ms var(--ease-drawer),
+    scale 300ms var(--ease-drawer);
 }
 
 .launcher-stage[data-shown="true"] .launcher-panel {
@@ -851,8 +915,9 @@ html[data-theme="light"] .launcher-stage {
 }
 
 .launcher-orb:hover {
+  --tint: var(--glass-strong);
+
   transform: scale(1.08);
-  background: var(--glass-strong);
 }
 
 .launcher-orb:active {
@@ -920,6 +985,8 @@ html[data-theme="light"] .launcher-stage {
 }
 
 .launcher-power__menu {
+  --frost-image: none;
+
   position: absolute;
   right: 0;
   bottom: calc(100% + 12px);
@@ -928,7 +995,7 @@ html[data-theme="light"] .launcher-stage {
   width: 220px;
   padding: 6px;
   border-radius: 22px;
-  background: var(--glass-strong);
+  --tint: var(--glass-strong);
   transform-origin: 100% 100%;
   animation: launcher-menu-in 200ms var(--ease-out);
 }

@@ -223,6 +223,10 @@ pub fn extract_thumbnail_rgba(_path: &str, _size: i32) -> Result<(Vec<u8>, u32, 
     unsupported()
 }
 
+pub fn capture_screen_scaled_rgba(_rect: ScreenRect, _width: i32, _height: i32) -> Result<(Vec<u8>, u32, u32), String> {
+    unsupported()
+}
+
 pub fn capture_screen_rgba(_rect: ScreenRect) -> Result<(Vec<u8>, u32, u32), String> {
     unsupported()
 }
@@ -257,7 +261,7 @@ pub fn fullscreen_foreground_rect(_own_window: isize) -> Option<ScreenRect> {
     None
 }
 
-pub fn list_app_windows(_own_process: u32) -> Vec<crate::platform::AppWindow> {
+pub fn list_app_windows(_own_process: u32, _own_shown: &[isize]) -> Vec<crate::platform::AppWindow> {
     Vec::new()
 }
 
@@ -331,16 +335,20 @@ pub fn window_frame_size(_handle: isize) -> Option<(i32, i32)> {
     None
 }
 
-pub fn send_volume_steps(_up: bool, _count: u32) -> Result<(), String> {
-    unsupported()
-}
-
 pub fn send_system_shortcut(_shortcut: crate::platform::SystemShortcut) -> Result<(), String> {
     unsupported()
 }
 
 pub fn virtual_desktops() -> crate::platform::VirtualDesktops {
     crate::platform::VirtualDesktops { names: vec![None], current: 0 }
+}
+
+pub fn master_volume() -> Result<crate::platform::VolumeState, String> {
+    unsupported()
+}
+
+pub fn change_master_volume(_delta: f32) -> Result<crate::platform::VolumeState, String> {
+    unsupported()
 }
 
 pub fn battery_status() -> Option<crate::platform::BatteryStatus> {

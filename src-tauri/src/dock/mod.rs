@@ -33,8 +33,8 @@ pub use start_menu::StartAction;
 use takeover::Takeover;
 
 use crate::notch;
-use crate::platform::{self, ScreenRect, ShellVerb, SystemShortcut};
-use crate::settings::{DockMode, DockSettings, PinnedApp, SettingsStore, StartMenuKind};
+use crate::platform::{self, ScreenRect, ShellVerb, SystemShortcut, VolumeState};
+use crate::settings::{DockMode, DockSettings, Material, PinnedApp, SettingsStore, StartMenuKind};
 use crate::settings_sync;
 use crate::settings_window::{self, SettingsSection};
 
@@ -437,7 +437,12 @@ pub fn open_start(app: &AppHandle, anchor_x: f64) {
         return;
     }
     if let Some((x, bottom)) = anchor(app, anchor_x) {
-        popover::show_launcher(app, x, bottom, dock.start_show_phone);
+        let looks = popover::LauncherLooks {
+            show_phone: dock.start_show_phone,
+            backdrop: dock.start_backdrop,
+            frosted: matches!(dock.appearance.material, Material::Mica | Material::Acrylic),
+        };
+        popover::show_launcher(app, x, bottom, looks);
     }
 }
 
@@ -484,20 +489,25 @@ pub fn new_desktop(app: &AppHandle) {
     }
 }
 
-/// One wheel turn moves the volume this many of Windows' steps at most:
-/// a fast spin of a free-wheeling mouse must not jump to 100 %.
-const MAX_VOLUME_STEPS: u32 = 5;
+/// One wheel notch moves the volume by Windows' own keyboard step.
+const VOLUME_STEP: f32 = 0.02;
+/// A fast spin of a free-wheeling mouse must not jump to 100 % at once.
+const MAX_VOLUME_STEPS: i32 = 5;
 
-/// The mouse wheel over the dock (a setting): Windows' own volume keys, so
-/// its own volume flyout shows.
-pub fn change_volume(app: &AppHandle, steps: i32) {
-    if steps == 0 || !settings(app).wheel_volume {
-        return;
+/// The mouse wheel over the dock (a setting): `steps` notches, up when
+/// positive. Returns the new volume for the dock's own volume bar, or None
+/// when the setting is off. Core Audio: call it off the main thread.
+pub fn change_volume(app: &AppHandle, steps: i32) -> Result<Option<VolumeState>, String> {
+    if !settings(app).wheel_volume {
+        return Ok(None);
     }
-    let count = steps.unsigned_abs().min(MAX_VOLUME_STEPS);
-    if let Err(error) = platform::send_volume_steps(steps > 0, count) {
-        log::warn!("{error}");
-    }
+    let steps = steps.clamp(-MAX_VOLUME_STEPS, MAX_VOLUME_STEPS);
+    let state = if steps == 0 {
+        platform::master_volume()?
+    } else {
+        platform::change_master_volume(steps as f32 * VOLUME_STEP)?
+    };
+    Ok(Some(state))
 }
 
 /// Windows' Task View (all windows and desktops).
@@ -634,7 +644,14 @@ pub fn settings_changed(app: &AppHandle, previous: &DockSettings) {
 /// Reads the open windows and tells the page when the dock's apps changed.
 fn refresh_apps(app: &AppHandle) {
     let own_process = std::process::id();
-    let windows = platform::list_app_windows(own_process);
+    // L8 Toolkit's own Settings window is an app window like any other.
+    let own_shown: Vec<isize> = app
+        .get_webview_window(crate::settings_window::SETTINGS_WINDOW_LABEL)
+        .and_then(|window| window.hwnd().ok())
+        .map(|hwnd| hwnd.0 as isize)
+        .into_iter()
+        .collect();
+    let windows = platform::list_app_windows(own_process, &own_shown);
     let foreground = platform::foreground_window();
     let pinned = settings(app).pinned;
     let changed = {
@@ -643,10 +660,11 @@ fn refresh_apps(app: &AppHandle) {
         // Our own windows (the dock, the notch, Settings) keep the app that
         // was in front; anything else outside the dock (the desktop, the
         // Start menu) means no app is.
-        if platform::window_process(foreground) != own_process {
+        if platform::window_process(foreground) != own_process || own_shown.contains(&foreground) {
             state.active_window = if windows.iter().any(|window| window.handle == foreground) { foreground } else { 0 };
         }
-        let running = apps::group_windows(&windows, state.active_window, &state.order);
+        let mut running = apps::group_windows(&windows, state.active_window, &state.order);
+        name_own_entry(app, &mut running);
         state.order = running.iter().map(|entry| entry.id.clone()).collect();
         let apps = apps::dock_entries(&pinned, running);
         let changed = apps != state.apps;
@@ -656,6 +674,16 @@ fn refresh_apps(app: &AppHandle) {
     if let Some(apps) = changed {
         log_failure("update the dock's apps", app.emit_to(DOCK_WINDOW_LABEL, events::APPS, apps));
     }
+}
+
+/// L8 Toolkit's own entry (its Settings window) shows the product's name,
+/// not its executable's ("l8-tools-kits").
+fn name_own_entry(app: &AppHandle, running: &mut [DockApp]) {
+    let Some(own_id) = std::env::current_exe().ok().map(|path| apps::executable_id(&path.to_string_lossy())) else {
+        return;
+    };
+    let product = app.config().product_name.clone().unwrap_or_else(|| app.package_info().name.clone());
+    running.iter_mut().filter(|entry| entry.id == own_id).for_each(|entry| entry.name = product.clone());
 }
 
 /// Fullscreen apps (games, videos) get the whole screen, as with the taskbar.

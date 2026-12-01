@@ -108,11 +108,16 @@ pub fn snapshot_data_url(rect: ScreenRect) -> Result<String, String> {
     png_data_url(&small, small_width, small_height)
 }
 
-/// What is on screen in `rect`, `factor` times smaller and already blurred
-/// by `blur_radius` of those small pixels: ready to show as is.
-pub fn blurred_snapshot_data_url(rect: ScreenRect, factor: u32, blur_radius: u32) -> Result<String, String> {
-    let (pixels, width, height) = platform::capture_screen_rgba(rect)?;
-    let (mut small, small_width, small_height) = downscale_rgba(&pixels, width, height, factor);
+/// A captured screen (RGBA), `factor` times smaller and blurred by
+/// `blur_radius` of those small pixels: ready to show as is.
+pub fn blurred_data_url(
+    pixels: &[u8],
+    width: u32,
+    height: u32,
+    factor: u32,
+    blur_radius: u32,
+) -> Result<String, String> {
+    let (mut small, small_width, small_height) = downscale_rgba(pixels, width, height, factor);
     box_blur_rgba(&mut small, small_width, small_height, blur_radius, 3);
     png_data_url(&small, small_width, small_height)
 }

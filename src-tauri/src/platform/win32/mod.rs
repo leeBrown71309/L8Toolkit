@@ -23,6 +23,7 @@ mod system_glance;
 mod taskbar;
 mod thumbnails;
 mod virtual_desktops;
+mod volume;
 mod window;
 
 pub use app_windows::{activate_window, close_window, list_app_windows, minimize_window, window_process};
@@ -41,7 +42,7 @@ pub use file_actions::{
 };
 pub use folder_watch::watch_folders;
 pub use icons::{extract_file_preview_rgba, extract_icon_rgba, extract_thumbnail_rgba};
-pub use input::{send_paste_shortcut, send_system_shortcut, send_volume_steps};
+pub use input::{send_paste_shortcut, send_system_shortcut};
 pub use jump_lists::{
     known_folder_roots, launch_shell_target, process_package_app_id, read_custom_destinations, read_dest_list,
     window_app_id,
@@ -50,7 +51,7 @@ pub use keyboard::{caps_lock_on, install_keyboard_hook, pressed_modifiers, type_
 pub use locale::system_primary_language;
 pub use loopback::LoopbackCapture;
 pub use media::MediaSessions;
-pub use screen::{capture_screen_rgba, desktop_wallpaper_path};
+pub use screen::{capture_screen_rgba, capture_screen_scaled_rgba, desktop_wallpaper_path};
 pub use shell::{lock_workstation, reveal_in_file_manager, shell_open};
 pub use system_colors::{system_accent_color, system_prefers_light};
 pub use system_glance::{battery_status, memory_load, uptime_ms, user_display_name};
@@ -60,6 +61,7 @@ pub use taskbar::{
 };
 pub use thumbnails::{place_thumbnail, register_thumbnail, unregister_thumbnail, window_frame_size};
 pub use virtual_desktops::virtual_desktops;
+pub use volume::{change_master_volume, master_volume};
 pub use window::{
     cursor_position, force_foreground, foreground_window, foreground_window_class, fullscreen_foreground_rect,
     left_button_down, local_minutes_of_day, raise_window, restore_foreground, show_without_activation,

@@ -148,6 +148,19 @@ export function DockSection({ snapshot, controller }: DockSectionProps) {
             />
           }
         />
+        <SettingRow
+          label={t("dockSettings.startBackdrop")}
+          description={t("dockSettings.startBackdrop.description")}
+          disabled={dock.startMenu !== "l8"}
+          control={
+            <Toggle
+              label={t("dockSettings.startBackdrop")}
+              checked={dock.startBackdrop}
+              disabled={dock.startMenu !== "l8"}
+              onChange={(startBackdrop) => update({ startBackdrop })}
+            />
+          }
+        />
       </SettingsGroup>
 
       <SettingsGroup title={t("dockSettings.buttons")}>

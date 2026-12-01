@@ -3,11 +3,12 @@ import { useEffect, useMemo, useRef, useState, type CSSProperties, type Keyboard
 
 import { useI18n } from "../../../../i18n/i18n-context";
 import { backend } from "../../../../shared/backend";
-import type { SearchResult, StartOverview } from "../../../../shared/types";
+import type { LauncherBackdrop, SearchResult, StartOverview } from "../../../../shared/types";
 import { useNowPlaying } from "../../../music/use-now-playing";
 import { failed, openResult, properName } from "./launcher-actions";
 import { AllApps, Home, Results } from "./launcher-views";
 import { AvatarOrb, Floating, NowPlayingCard, PhoneCard, PowerOrb, QuickAccess } from "./satellites";
+import { StageBackdrop, useFrostAlignment } from "./stage-backdrop";
 
 import "./launcher.css";
 
@@ -23,8 +24,10 @@ const INSIDE_SELECTOR = ".launcher-panel, .launcher-float";
 interface LauncherProps {
   overview: StartOverview;
   showPhone: boolean;
-  /** The screen behind, already blurred by Rust (null when unreadable). */
-  backdrop: string | null;
+  /** The screen behind, captured small and blurred by Rust. */
+  backdrop: LauncherBackdrop;
+  /** Closing: the exit plays, then Rust hides the window. */
+  leaving: boolean;
   /** CSS px the dock covers at the bottom: the panel stands above it. */
   dockHeight: number;
   focusMinutes: number;
@@ -64,7 +67,7 @@ function useSearch(query: string) {
  * float around it on their own, like ornaments around a window in space.
  */
 export function Launcher(props: LauncherProps) {
-  const { overview: raw, showPhone, backdrop, dockHeight, focusMinutes, shown, onClose } = props;
+  const { overview: raw, showPhone, backdrop, dockHeight, focusMinutes, shown, leaving, onClose } = props;
   const { t } = useI18n();
   const overview = useMemo(() => ({ ...raw, userName: properName(raw.userName) }), [raw]);
   const media = useNowPlaying(true);
@@ -73,7 +76,11 @@ export function Launcher(props: LauncherProps) {
   const [selected, setSelected] = useState(0);
   const [powerOpen, setPowerOpen] = useState(false);
   const results = useSearch(query);
+  const view = query.trim() ? "results" : tab;
   const inputRef = useRef<HTMLInputElement>(null);
+  const stageRef = useRef<HTMLDivElement>(null);
+  // Re-aligned when the layout changes: another view, the music card coming or going.
+  useFrostAlignment(stageRef, backdrop.frost, `${view}:${media ? "media" : ""}:${shown}`);
 
   // On screen: typing goes straight to the search.
   useEffect(() => {
@@ -107,19 +114,22 @@ export function Launcher(props: LauncherProps) {
     else if (powerOpen && !target.closest(".launcher-power")) setPowerOpen(false);
   };
 
-  const view = query.trim() ? "results" : tab;
   const sideCount = (media ? 1 : 0) + (showPhone ? 1 : 0);
 
   return (
     <div
+      ref={stageRef}
       className="launcher-stage"
-      data-shown={shown}
+      data-shown={shown && !leaving}
+      data-leaving={leaving}
+      data-frosted={backdrop.frost !== null}
+      data-dimmed={backdrop.dim}
       role="dialog"
       aria-label={t("launcher.label")}
       onKeyDown={handleKeyDown}
       onPointerDown={handleStagePointerDown}
     >
-      {backdrop && <img className="launcher-stage__backdrop" src={backdrop} alt="" draggable={false} />}
+      {backdrop.stage && <StageBackdrop key={backdrop.stage.length} source={backdrop.stage} />}
       <div className="launcher-stage__dim" aria-hidden="true" />
 
       <div className="launcher-scene" data-view={view} style={{ "--dock-height": `${dockHeight}px` } as CSSProperties}>
