@@ -401,6 +401,9 @@ pub struct AppSettings {
     /// While a fullscreen app (game, video) has the focus, the search
     /// shortcut and Quick Accent let every key through to it.
     pub pause_in_fullscreen: bool,
+    /// A newer version found in the background installs by itself (off: the
+    /// notch announces it and the user installs it).
+    pub auto_update: bool,
     /// The notch's theme, material and accent (Settings follows its accent).
     pub appearance: AppearanceSettings,
     pub notch: NotchSettings,
@@ -595,6 +598,7 @@ impl Default for AppSettings {
             app_theme: ThemeMode::default(),
             launch_at_startup: false,
             pause_in_fullscreen: true,
+            auto_update: false,
             appearance: AppearanceSettings::default(),
             notch: NotchSettings::default(),
             spotlight: SpotlightSettings::default(),
@@ -696,6 +700,7 @@ mod tests {
         assert!(!parsed.dock.enabled, "the dock never takes over the taskbar by itself");
         assert!(parsed.music.enabled);
         assert!(parsed.pause_in_fullscreen, "files written before the setting pause in fullscreen");
+        assert!(!parsed.auto_update, "updates never install by themselves unless the user asked");
     }
 
     #[test]

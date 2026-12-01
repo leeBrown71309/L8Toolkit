@@ -2,15 +2,17 @@ import { ArrowsClockwise, CheckCircle, DownloadSimple, ShieldCheck, WarningCircl
 
 import { useI18n } from "../../i18n/i18n-context";
 import type { SettingsSnapshot, UpdateState } from "../../shared/types";
-import { SectionHeader, SettingRow, SettingsGroup } from "../components/controls";
+import { SectionHeader, SettingRow, SettingsGroup, Toggle } from "../components/controls";
+import type { SettingsController } from "../use-settings-controller";
 import type { UpdateController } from "../use-update-state";
 
 interface UpdatesSectionProps {
   snapshot: SettingsSnapshot;
   updates: UpdateController;
+  controller: SettingsController;
 }
 
-export function UpdatesSection({ snapshot, updates }: UpdatesSectionProps) {
+export function UpdatesSection({ snapshot, updates, controller }: UpdatesSectionProps) {
   const { t } = useI18n();
   const { state } = updates;
 
@@ -20,6 +22,20 @@ export function UpdatesSection({ snapshot, updates }: UpdatesSectionProps) {
 
       <SettingsGroup title={t("updates.status")}>
         <UpdateCard state={state} onCheck={updates.check} onInstall={updates.install} />
+      </SettingsGroup>
+
+      <SettingsGroup title={t("updates.automaticGroup")}>
+        <SettingRow
+          label={t("updates.autoInstall")}
+          description={t("updates.autoInstall.description")}
+          control={
+            <Toggle
+              label={t("updates.autoInstall")}
+              checked={snapshot.settings.autoUpdate}
+              onChange={(autoUpdate) => controller.updateSettings((current) => ({ ...current, autoUpdate }))}
+            />
+          }
+        />
       </SettingsGroup>
 
       <SettingsGroup title={t("updates.about")}>

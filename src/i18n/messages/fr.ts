@@ -136,6 +136,15 @@ export const fr: Record<MessageKey, string> = {
   "recents.drop.text": "Il reste dans Récents, prêt à être glissé où vous voulez.",
   "recents.screenshot.title": "Capture enregistrée",
   "recents.screenshot.text": "Survolez l'encoche pour la glisser dans une app",
+  "updates.notice.title": "Mise à jour disponible",
+  "updates.notice.text": "La version {version} est prête",
+  "updates.notice.install": "Installer",
+  "updates.notice.updating": "Mise à jour de L8 Toolkit",
+  "updates.notice.downloading": "Téléchargement… {percent} %",
+  "updates.notice.downloadingUnknown": "Téléchargement…",
+  "updates.notice.installing": "Installation, l'app redémarre",
+  "updates.notice.open": "Ouvrir les réglages de mise à jour",
+  "updates.notice.dismiss": "Fermer",
 
   // Écrans
   "displays.turnOff": "Éteindre les écrans",
@@ -617,6 +626,10 @@ export const fr: Record<MessageKey, string> = {
   "updates.upToDate": "L8 Toolkit est à jour",
   "updates.automatic": "Vérifié automatiquement en arrière-plan.",
   "updates.checkNow": "Rechercher",
+  "updates.automaticGroup": "Mises à jour automatiques",
+  "updates.autoInstall": "Installer les mises à jour automatiquement",
+  "updates.autoInstall.description":
+    "Quand une nouvelle version est trouvée en arrière-plan, elle est téléchargée et installée sans demander, puis l'app redémarre.",
   "updates.available": "L8 Toolkit {version} est disponible",
   "updates.publishedOn": "Publiée le {date}",
   "updates.install": "Mettre à jour",

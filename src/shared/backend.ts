@@ -119,6 +119,10 @@ export interface Backend {
   timerCommand(request: TimerRequest): Promise<TimerSnapshot>;
   /** The folded notch's geometry, for Rust's hover zones (`idleWidth` in CSS pixels). */
   notchSetLayout(bubble: boolean, idleWidth: number): Promise<void>;
+  /** A notice stays on the folded notch: its window stays visible and takes clicks over it. */
+  notchSetNotice(active: boolean): Promise<void>;
+  /** Opens Settings on the Updates section. */
+  openUpdatesSettings(): Promise<void>;
   dockState(): Promise<DockSnapshot>;
   /** Brings the app forward, or minimises it when it is in front. */
   dockActivate(id: string): Promise<void>;
@@ -239,6 +243,8 @@ const tauriBackend: Backend = {
   timerState: () => invoke("timer_state"),
   timerCommand: (request) => invoke("timer_command", { request }),
   notchSetLayout: (bubble, idleWidth) => invoke("notch_set_layout", { bubble, idleWidth }),
+  notchSetNotice: (active) => invoke("notch_set_notice", { active }),
+  openUpdatesSettings: () => invoke("open_updates_settings"),
   dockState: () => invoke("dock_state"),
   dockActivate: (id) => invoke("dock_activate", { id }),
   dockOpenStart: (anchorX) => invoke("dock_open_start", { anchorX }),

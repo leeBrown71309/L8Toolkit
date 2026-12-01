@@ -40,6 +40,10 @@ const HOVER_ZONE_PADDING: f64 = 10.0;
 /// `.notch-bubble` in `notch-shape.css`.
 const BUBBLE_GAP: f64 = 8.0;
 const BUBBLE_SIZE: f64 = 30.0;
+/// A persistent notice (an update is ready) swells the folded notch to this
+/// size. Must match `.notch-canvas[data-mode="peek"]` in `notch-shape.css`.
+const NOTICE_WIDTH: f64 = 400.0;
+const NOTICE_HEIGHT: f64 = 64.0;
 const POINTER_POLL_INTERVAL: Duration = Duration::from_millis(50);
 /// ~150 ms of resting on the notch before it opens, so passing by does not.
 const HOVER_DWELL_TICKS: u32 = 3;
@@ -122,6 +126,11 @@ pub struct NotchController {
     idle_width: AtomicU32,
     /// Kept visible for a moment (a timer alert peeks in the idle notch).
     held: AtomicBool,
+    /// A notice stays on the folded notch until the user closes it: the window
+    /// stays visible and takes the pointer while it is over the notice.
+    notice: AtomicBool,
+    /// The pointer is over the notice (the window takes clicks meanwhile).
+    notice_hovered: AtomicBool,
     hold_generation: AtomicU64,
     collapse_generation: AtomicU64,
     /// Bumped whenever the idle notch is shown, to cancel a pending hide.
@@ -377,6 +386,23 @@ pub fn hold_visible(app: &AppHandle, duration: Duration) {
     });
 }
 
+/// Shows or removes the persistent notice on the folded notch. While it is
+/// shown the notch window stays visible, even when the notch is set to hide.
+pub fn set_notice(app: &AppHandle, active: bool) {
+    let controller = app.state::<NotchController>();
+    if controller.notice.swap(active, Ordering::SeqCst) == active {
+        return;
+    }
+    if !active && !controller.is_open.load(Ordering::SeqCst) {
+        // The notice is gone from under the pointer: clicks go through again.
+        controller.notice_hovered.store(false, Ordering::SeqCst);
+        if let Some(window) = notch_window(app) {
+            log_failure("make the notch click-through", window.set_ignore_cursor_events(true));
+        }
+    }
+    sync_idle_visibility(app);
+}
+
 /// A fullscreen app (game, video) covers the notch's monitor.
 pub fn is_covered_by_fullscreen_app(app: &AppHandle) -> bool {
     app.state::<NotchController>().fullscreen_app_active.load(Ordering::SeqCst)
@@ -400,6 +426,7 @@ fn idle_notch_wanted(app: &AppHandle) -> bool {
     });
     always
         || app.state::<NotchController>().held.load(Ordering::SeqCst)
+        || app.state::<NotchController>().notice.load(Ordering::SeqCst)
         || (while_playing && app.state::<MediaService>().is_playing())
         || (while_timing && app.state::<TimerService>().is_active())
 }
@@ -464,6 +491,14 @@ pub fn is_in_hover_zone(placement: &Placement, idle_width: f64, x: i32, y: i32) 
     x >= center - half_width && x <= center + half_width && y >= placement.y && y <= bottom
 }
 
+/// True when the pointer is on the notice that swells the folded notch.
+pub fn is_in_notice_zone(placement: &Placement, x: i32, y: i32) -> bool {
+    let center = placement.x + placement.width / 2;
+    let half_width = ((NOTICE_WIDTH / 2.0 + HOVER_ZONE_PADDING / 2.0) * placement.scale) as i32;
+    let bottom = placement.y + ((NOTICE_HEIGHT + HOVER_ZONE_PADDING / 2.0) * placement.scale) as i32;
+    x >= center - half_width && x <= center + half_width && y >= placement.y && y <= bottom
+}
+
 /// True when the pointer is on the bubble beside the folded notch.
 pub fn is_in_bubble_zone(placement: &Placement, idle_width: f64, x: i32, y: i32) -> bool {
     let center = placement.x + placement.width / 2;
@@ -510,6 +545,19 @@ fn start_pointer_watch(app: AppHandle) {
             let cursor = platform::cursor_position();
             let button_down = platform::left_button_down();
 
+            // The window lets clicks through, except over a notice (its close
+            // button and the click that opens the update settings).
+            let notice = controller.notice.load(Ordering::SeqCst) && unobstructed;
+            let over_notice = idle && notice && cursor.is_some_and(|(x, y)| is_in_notice_zone(&placement, x, y));
+            if !idle {
+                // Open: the window takes the pointer anyway (see `open_at`).
+                controller.notice_hovered.store(false, Ordering::SeqCst);
+            } else if controller.notice_hovered.swap(over_notice, Ordering::SeqCst) != over_notice {
+                if let Some(window) = notch_window(&app) {
+                    log_failure("switch the notice clicks", window.set_ignore_cursor_events(!over_notice));
+                }
+            }
+
             // Files can be dropped on the folded notch and on the open one.
             let drop_allowed = shelf_enabled && unobstructed && (notch_shown || !idle);
             let idle_width = controller.idle_width();
@@ -525,7 +573,9 @@ fn start_pointer_watch(app: AppHandle) {
 
             // A held button is a drag (a file, a window): the drop zone
             // handles it, resting on the notch must not open it.
-            let hover_allowed = notch_shown && notch_settings.hover_to_open;
+            // The notice owns the notch while it is shown: resting on it must
+            // not swap it for the panel (the shortcut still opens it).
+            let hover_allowed = notch_shown && notch_settings.hover_to_open && !notice;
             let edge_allowed = !notch_shown && notch_settings.open_from_top_edge;
             if !idle {
                 must_leave_zone = true;
@@ -687,6 +737,16 @@ fn log_failure<T, E: std::fmt::Display>(action: &str, outcome: Result<T, E>) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn notice_zone_covers_the_swollen_notch() {
+        let placement = Placement { x: 1000, y: 0, width: 760, height: 540, scale: 1.0, on_primary_monitor: true };
+        let center = 1000 + 380;
+        assert!(is_in_notice_zone(&placement, center, 0));
+        assert!(is_in_notice_zone(&placement, center + 200, 60));
+        assert!(!is_in_notice_zone(&placement, center + 220, 10), "beside the notice");
+        assert!(!is_in_notice_zone(&placement, center, 80), "below the notice");
+    }
 
     #[test]
     fn hover_zone_follows_scale_and_position() {

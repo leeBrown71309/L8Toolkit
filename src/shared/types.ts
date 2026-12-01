@@ -603,6 +603,8 @@ export interface AppSettings {
   launchAtStartup: boolean;
   /** While a fullscreen app has the focus, the search shortcut and Quick Accent let every key through. */
   pauseInFullscreen: boolean;
+  /** A newer version found in the background installs by itself. */
+  autoUpdate: boolean;
   appearance: AppearanceSettings;
   notch: NotchSettings;
   spotlight: SpotlightSettings;

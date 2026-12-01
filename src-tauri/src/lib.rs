@@ -131,6 +131,8 @@ pub fn run() {
             commands::timer_state,
             commands::timer_command,
             commands::notch_set_layout,
+            commands::notch_set_notice,
+            commands::open_updates_settings,
             commands::dock_state,
             commands::dock_activate,
             commands::dock_open_start,

@@ -110,7 +110,7 @@ export function SettingsApp() {
               {section === "dockAppearance" && <DockAppearanceSection snapshot={snapshot} controller={controller} />}
               {section === "dockAnimations" && <DockAnimationsSection snapshot={snapshot} controller={controller} />}
               {section === "general" && <GeneralSection snapshot={snapshot} controller={controller} />}
-              {section === "updates" && <UpdatesSection snapshot={snapshot} updates={updates} />}
+              {section === "updates" && <UpdatesSection snapshot={snapshot} updates={updates} controller={controller} />}
             </>
           )}
         </div>

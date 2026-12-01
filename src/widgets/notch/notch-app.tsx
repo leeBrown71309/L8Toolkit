@@ -31,6 +31,8 @@ import { TimerBubbleContent, TimerLive } from "../timer/timer-live";
 import { TimerPanel } from "../timer/timer-panel";
 import { useTimer } from "../timer/timer-state";
 import { elapsedRatio, isTimerActive, timerColor } from "../timer/timer-time";
+import { UpdateNoticeLive } from "../updates/update-notice-live";
+import { useUpdateNotice } from "../updates/use-update-notice";
 import { NotchShape, type NotchBackdrop, type NotchBubble, type NotchLiveActivity, type NotchMode } from "./notch-shape";
 import { type Activity, hasCompactHeader, idleNotchWidth, openPanelWidth } from "./notch-sizes";
 import { TAB_ORDER, tabForKeyCode } from "./tab-shortcuts";
@@ -97,6 +99,11 @@ function readNoProgress(): number | null {
   return null;
 }
 
+/** The update notice has no position: its edge light stays off. */
+function readNoticeProgress(): number | null {
+  return 0;
+}
+
 /** Track identity, to notice when the song (or video) changes. */
 function trackKey(media: NowPlaying | null): string | null {
   return media ? `${media.sourceName}|${media.title}|${media.artist}` : null;
@@ -145,6 +152,9 @@ export function NotchApp() {
   const [shot, setShot] = useState<RecentView | null>(null);
   /** Files are being dragged over the notch. */
   const [dropActive, setDropActive] = useState(false);
+  /** An update is ready: a notice stays on the folded notch until it is closed. */
+  const updateNotice = useUpdateNotice();
+  const notice = updateNotice.notice;
   const glow = useArtworkGlow(media?.artwork ?? null, Boolean(music?.artworkTint));
   const wallpaper = useWallpaper(appearance?.material === "mica", session.id);
   const backdrop = resolveBackdrop(appearance?.material, wallpaper, snapshot);
@@ -417,6 +427,14 @@ export function NotchApp() {
       .catch((error: unknown) => console.error("Cannot update the notch layout", error));
   }, [hasBubble, idleWidth]);
 
+  // Rust keeps the notch window visible and clickable over the notice.
+  const noticeWanted = notice !== null;
+  useEffect(() => {
+    backend
+      .notchSetNotice(noticeWanted)
+      .catch((error: unknown) => console.error("Cannot update the notch notice", error));
+  }, [noticeWanted]);
+
   useEffect(() => cancelLeaveTimer, [cancelLeaveTimer]);
 
   const markEngaged = useCallback(() => {
@@ -434,6 +452,10 @@ export function NotchApp() {
 
   const openSettings = useCallback(() => {
     backend.openSettings().catch((error: unknown) => console.error("Cannot open settings", error));
+  }, []);
+
+  const openUpdateSettings = useCallback(() => {
+    backend.openUpdatesSettings().catch((error: unknown) => console.error("Cannot open the update settings", error));
   }, []);
 
   // Stable: reads the latest media through the ref, so the light's timer is
@@ -471,10 +493,30 @@ export function NotchApp() {
       }
     : null;
   const activityLive = mainActivity === "music" ? musicLive : mainActivity === "timer" ? timerLive : null;
+  // The update notice swells the folded notch and stays; the panel, a
+  // screenshot, a timer alert and the accent bar all come before it.
+  const noticeShown = notice !== null && mode === "idle" && !accent?.visible;
+  const noticeLive: NotchLiveActivity | null =
+    notice !== null
+      ? {
+          content: (
+            <UpdateNoticeLive
+              notice={notice}
+              visible={noticeShown}
+              onOpen={openUpdateSettings}
+              onInstall={updateNotice.install}
+              onDismiss={updateNotice.dismiss}
+            />
+          ),
+          playing: false,
+          glow: null,
+          readProgress: readNoticeProgress,
+        }
+      : null;
   // A new screenshot briefly takes over the notch; the activity comes back after.
   const live: NotchLiveActivity | null = shotShown
     ? { content: <ScreenshotLive shot={shot} visible={mode === "peek"} />, playing: true, glow: null, readProgress: readNoProgress }
-    : activityLive;
+    : (noticeLive ?? activityLive);
 
   let bubble: NotchBubble | null = null;
   if (bubbleActivity === "music" && media) {
@@ -492,7 +534,7 @@ export function NotchApp() {
   // The open panel always wins; otherwise an accent bar takes over the idle
   // notch (or a peek) until it closes.
   const accentVisible = Boolean(accent?.visible) && mode !== "open";
-  const shownMode: NotchMode = accentVisible ? "accent" : mode;
+  const shownMode: NotchMode = accentVisible ? "accent" : noticeShown ? "peek" : mode;
   // Once used, the bar stays mounted so it can fade out with the notch.
   const overlay = accent
     ? {
@@ -504,7 +546,7 @@ export function NotchApp() {
   return (
     <NotchShape
       mode={shownMode}
-      absent={notchHiddenWhenIdle && !keepsHiddenNotch && !shotShown}
+      absent={notchHiddenWhenIdle && !keepsHiddenNotch && !shotShown && notice === null}
       openWidth={openPanelWidth(activeTab)}
       openHeight={Math.min(panelHeight, MAX_PANEL_HEIGHT)}
       idleWidth={idleWidth}

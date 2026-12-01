@@ -85,6 +85,7 @@ const DEFAULT_SETTINGS: AppSettings = {
   appTheme: "dark",
   launchAtStartup: false,
   pauseInFullscreen: true,
+  autoUpdate: false,
   appearance: { theme: "dark", material: "solid", accent: "ember", compactFollowsTheme: false },
   notch: { idleDisplay: "visible", hoverToOpen: true, openFromTopEdge: true },
   spotlight: {
@@ -348,6 +349,8 @@ export function createPreviewBackend(): Backend {
     timerState: async () => timer.snapshot(),
     timerCommand: async (request) => timer.apply(request),
     notchSetLayout: async () => undefined,
+    notchSetNotice: async () => undefined,
+    openUpdatesSettings: async () => console.info("[preview] open the Updates settings"),
     dockState: async () => dock.snapshot(),
     dockActivate: async (id) => dock.activate(id),
     dockOpenStart: async () => console.info("[preview] open the Start panel"),
