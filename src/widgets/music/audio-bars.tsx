@@ -14,6 +14,12 @@ const MIN_SCALE = 0.14;
 const RISE_PER_FRAME = 0.45;
 const FALL_PER_FRAME = 0.16;
 const FRAME_MS = 1000 / 60;
+/**
+ * Levels arrive ~30 times a second: painting faster than 60 Hz (a 144 Hz
+ * screen) restyles the bars more than twice as often for no visible gain.
+ * A little under 60 Hz, so a 60 Hz screen never skips a frame on jitter.
+ */
+const MIN_PAINT_INTERVAL_MS = 15;
 const REST_EPSILON = 0.002;
 /**
  * Playing, yet nothing heard on this PC for this long: the sound is elsewhere
@@ -60,6 +66,10 @@ export function AudioBars({ active }: AudioBarsProps) {
   const simulated = useRef(new Float32Array(BAND_COUNT));
 
   const paint = (now: number) => {
+    if (lastPaint.current && now - lastPaint.current < MIN_PAINT_INTERVAL_MS) {
+      frame.current = requestAnimationFrame(paint);
+      return;
+    }
     const elapsed = lastPaint.current ? Math.min(100, now - lastPaint.current) : FRAME_MS;
     lastPaint.current = now;
     const frames = elapsed / FRAME_MS;
