@@ -286,6 +286,7 @@ export function DockApp() {
               onActivate={activate}
               onContextMenu={openMenu}
               onPreview={showPreviews}
+              previewsOpen={previewsShown}
             />
           </Fragment>
         ))}

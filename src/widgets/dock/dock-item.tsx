@@ -10,6 +10,8 @@ const MAX_WINDOW_DOTS = 3;
 const LAUNCH_BOUNCE_MS = 3000;
 /** Resting this long on a running app shows its window previews. */
 const PREVIEW_DELAY_MS = 420;
+/** The same, when another app's previews are already showing. */
+const PREVIEW_SWITCH_DELAY_MS = 60;
 
 /** The horizontal centre of an element, in the dock window (CSS px). */
 function centreOf(element: Element): number {
@@ -26,10 +28,12 @@ interface DockItemProps {
   /** Right-click: the app's menu, above `anchorX` (the icon's centre). */
   onContextMenu: (id: string, anchorX: number) => void;
   onPreview: (id: string, anchorX: number) => void;
+  /** Some app's previews are on screen. */
+  previewsOpen: boolean;
 }
 
 /** One app of the dock: its real icon, and a dot per open window. */
-export function DockItem({ app, showDots, indicator, onActivate, onContextMenu, onPreview }: DockItemProps) {
+export function DockItem({ app, showDots, indicator, onActivate, onContextMenu, onPreview, previewsOpen }: DockItemProps) {
   const { t } = useI18n();
   const icon = useShellIcon(app.executable);
   const running = app.windows.length > 0;
@@ -67,7 +71,9 @@ export function DockItem({ app, showDots, indicator, onActivate, onContextMenu, 
     if (!running) return;
     const target = event.currentTarget;
     window.clearTimeout(previewTimerRef.current);
-    previewTimerRef.current = window.setTimeout(() => onPreview(app.id, centreOf(target)), PREVIEW_DELAY_MS);
+    // Previews already up: the next app's follow the pointer almost at once.
+    const delay = previewsOpen ? PREVIEW_SWITCH_DELAY_MS : PREVIEW_DELAY_MS;
+    previewTimerRef.current = window.setTimeout(() => onPreview(app.id, centreOf(target)), delay);
   };
 
   return (
