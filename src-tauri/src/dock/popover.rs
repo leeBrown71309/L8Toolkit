@@ -28,6 +28,9 @@ pub mod events {
     pub const CONTENT: &str = "dock-popover:content";
     /// The window is on screen: the page plays its entrance.
     pub const SHOWN: &str = "dock-popover:shown";
+    /// Previews replaced previews: the window moved by this many CSS px, the
+    /// page glides the card from the old place to the new one.
+    pub const SLIDE: &str = "dock-popover:slide";
     /// The Start panel is closing: the page plays its exit, then the window hides.
     pub const CLOSING: &str = "dock-popover:closing";
 }
@@ -151,6 +154,9 @@ struct OpenPopover {
     previous_foreground: isize,
     /// Bumped at each opening: a late layout report for an older one is dropped.
     generation: u64,
+    /// Previews that replaced other previews: they glide over from where the
+    /// old ones stood instead of sinking and rising again.
+    swapped: bool,
 }
 
 #[derive(Default)]
@@ -340,6 +346,8 @@ fn open(app: &AppHandle, content: PopoverContent, entry: Option<DockApp>, anchor
             .filter(|&window| platform::window_process(window) != std::process::id())
             .unwrap_or(0),
     };
+    let swapped = matches!(previous.as_ref().map(|previous| &previous.content), Some(PopoverContent::Previews { .. }))
+        && matches!(content, PopoverContent::Previews { .. });
     *controller.open() = Some(OpenPopover {
         content: content.clone(),
         app: entry,
@@ -350,6 +358,7 @@ fn open(app: &AppHandle, content: PopoverContent, entry: Option<DockApp>, anchor
         thumbnails: Vec::new(),
         previous_foreground,
         generation,
+        swapped,
     });
     log_failure(
         "fill the dock popover",
@@ -392,6 +401,7 @@ pub fn layout(app: &AppHandle, generation: u64, width: f64, height: f64, slots: 
     let screen_top = monitor.position().y;
     let screen_right = screen_left + monitor.size().width as i32;
     let screen_bottom = screen_top + monitor.size().height as i32;
+    let swapped = controller.open().as_ref().is_some_and(|open| open.generation == generation && open.swapped);
     let (rect, is_menu, previous_thumbnails) = {
         let mut open = controller.open();
         let Some(open) = open.as_mut().filter(|open| open.generation == generation) else {
@@ -435,6 +445,8 @@ pub fn layout(app: &AppHandle, generation: u64, width: f64, height: f64, slots: 
     previous_thumbnails.into_iter().for_each(platform::unregister_thumbnail);
 
     let (left, top, right, bottom) = rect;
+    let was_visible = window.is_visible().unwrap_or(false);
+    let before = window.outer_position().ok();
     // Position first, then size: the window takes the target screen's DPI
     // when it moves, and a size set before would be rescaled by it.
     log_failure("place the dock popover", window.set_position(PhysicalPosition::new(left, top)));
@@ -463,6 +475,10 @@ pub fn layout(app: &AppHandle, generation: u64, width: f64, height: f64, slots: 
         }
     };
     log_failure("arrange the dock popover", app.run_on_main_thread(arrange));
+    if let (true, true, Some(before)) = (swapped, was_visible, before) {
+        let shift = f64::from(before.x - left) / scale;
+        log_failure("slide the dock popover", app.emit_to(POPOVER_WINDOW_LABEL, events::SLIDE, (generation, shift)));
+    }
     log_failure("tell the dock popover it shows", app.emit_to(POPOVER_WINDOW_LABEL, events::SHOWN, generation));
     if !is_menu {
         tell_dock_previews(app, true, (anchor_x, anchor_bottom));

@@ -28,6 +28,9 @@ import "./popover.css";
 const WINDOW_PADDING = 16;
 /** The timer's default focus period, until the settings arrive. */
 const DEFAULT_FOCUS_MINUTES = 25;
+/** The previews glide from one app's icon to the next. */
+const SLIDE_MS = 240;
+const SLIDE_EASING = "cubic-bezier(0.23, 1, 0.32, 1)";
 /** A blur this soon after the popover shows is the focus settling, not a click elsewhere. */
 const OPENING_GRACE_MS = 350;
 /** A blur counts only if the focus has not come back after this long. */
@@ -69,9 +72,25 @@ export function DockPopover() {
   const cardRef = useRef<HTMLDivElement>(null);
   const backdropRef = useRef<HTMLDivElement>(null);
 
+  const contentRef = useRef(content);
+  contentRef.current = content;
+  const closingRef = useRef<number | null>(null);
   useBackendEvent<[number, PopoverContent | null]>(BACKEND_EVENTS.dockPopoverContent, ([generation, value]) => {
-    setShown(null);
+    // Previews replacing previews stay up (no sink and rise): the card glides
+    // to its new place when Rust moves the window (see the slide event).
+    const current = contentRef.current;
+    const swaps =
+      value?.kind === "previews" &&
+      current?.value.kind === "previews" &&
+      closingRef.current !== current.generation;
+    setShown(swaps ? generation : null);
     setContent(value ? { generation, value } : null);
+  });
+  useBackendEvent<[number, number]>(BACKEND_EVENTS.dockPopoverSlide, ([, shift]) => {
+    const card = cardRef.current;
+    if (!card || shift === 0 || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    // The `translate` property is free (the entrance uses `transform`).
+    card.animate([{ translate: `${shift}px 0` }, { translate: "0 0" }], { duration: SLIDE_MS, easing: SLIDE_EASING });
   });
   const shownAtRef = useRef(0);
   useBackendEvent<number>(BACKEND_EVENTS.dockPopoverShown, (generation) => {
@@ -79,7 +98,10 @@ export function DockPopover() {
     setShown(generation);
   });
   const [closing, setClosing] = useState<number | null>(null);
-  useBackendEvent<number>(BACKEND_EVENTS.dockPopoverClosing, setClosing);
+  useBackendEvent<number>(BACKEND_EVENTS.dockPopoverClosing, (generation) => {
+    closingRef.current = generation;
+    setClosing(generation);
+  });
 
   useEffect(() => {
     backend.dockPopoverReady().catch((error: unknown) => console.error("Cannot start the dock popover", error));
