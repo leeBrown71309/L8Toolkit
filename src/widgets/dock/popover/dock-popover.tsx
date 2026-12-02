@@ -28,9 +28,15 @@ import "./popover.css";
 const WINDOW_PADDING = 16;
 /** The timer's default focus period, until the settings arrive. */
 const DEFAULT_FOCUS_MINUTES = 25;
-/** The previews glide from one app's icon to the next. */
-const SLIDE_MS = 240;
-const SLIDE_EASING = "cubic-bezier(0.23, 1, 0.32, 1)";
+/** The previews' card grows, shrinks and moves to the next app's previews. */
+const MORPH_MS = 260;
+const MORPH_EASING = "cubic-bezier(0.23, 1, 0.32, 1)";
+/** The new previews fade in over the old ones' going. */
+const CONTENT_FADE_MS = 180;
+
+function prefersReducedMotion(): boolean {
+  return window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+}
 /** A blur this soon after the popover shows is the focus settling, not a click elsewhere. */
 const OPENING_GRACE_MS = 350;
 /** A blur counts only if the focus has not come back after this long. */
@@ -76,21 +82,36 @@ export function DockPopover() {
   contentRef.current = content;
   const closingRef = useRef<number | null>(null);
   useBackendEvent<[number, PopoverContent | null]>(BACKEND_EVENTS.dockPopoverContent, ([generation, value]) => {
-    // Previews replacing previews stay up (no sink and rise): the card glides
-    // to its new place when Rust moves the window (see the slide event).
+    // Previews replacing previews: the small dock stays, only its contents
+    // change and it grows or shrinks to fit them (see the layout effect).
     const current = contentRef.current;
+    const card = cardRef.current;
     const swaps =
       value?.kind === "previews" &&
       current?.value.kind === "previews" &&
-      closingRef.current !== current.generation;
+      closingRef.current !== current.generation &&
+      card !== null;
+    if (swaps) {
+      // Where the card is right now, even mid-animation, before it is cancelled.
+      const box = card.getBoundingClientRect();
+      morphFromRef.current = box;
+      leftFromRef.current = box.left;
+      card.getAnimations().filter((animation) => !(animation instanceof CSSTransition)).forEach((animation) => animation.cancel());
+    } else {
+      morphFromRef.current = null;
+      leftFromRef.current = null;
+      setPlacement(null);
+    }
     setShown(swaps ? generation : null);
     setContent(value ? { generation, value } : null);
   });
-  useBackendEvent<[number, number]>(BACKEND_EVENTS.dockPopoverSlide, ([, shift]) => {
-    const card = cardRef.current;
-    if (!card || shift === 0 || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-    // The `translate` property is free (the entrance uses `transform`).
-    card.animate([{ translate: `${shift}px 0` }, { translate: "0 0" }], { duration: SLIDE_MS, easing: SLIDE_EASING });
+  const [placement, setPlacement] = useState<{ generation: number; shift: number } | null>(null);
+  const shiftRef = useRef(0);
+  shiftRef.current = placement?.shift ?? 0;
+  const morphFromRef = useRef<DOMRect | null>(null);
+  const leftFromRef = useRef<number | null>(null);
+  useBackendEvent<[number, number]>(BACKEND_EVENTS.dockPopoverShift, ([generation, shift]) => {
+    setPlacement({ generation, shift });
   });
   const shownAtRef = useRef(0);
   useBackendEvent<number>(BACKEND_EVENTS.dockPopoverShown, (generation) => {
@@ -124,7 +145,9 @@ export function DockPopover() {
     const card = cardRef.current;
     if (!card || !content) return;
     const slots: PreviewSlot[] = [...card.querySelectorAll<HTMLElement>("[data-preview-slot]")].map((slot) => {
-      const { left, top } = offsetInWindow(slot);
+      // The card's place in the window is Rust's to add (it knows the window).
+      const { left: offsetLeft, top } = offsetInWindow(slot);
+      const left = offsetLeft - shiftRef.current;
       return { handle: Number(slot.dataset.previewSlot), left, top, width: slot.offsetWidth, height: slot.offsetHeight };
     });
     backend
@@ -135,7 +158,42 @@ export function DockPopover() {
         slots,
       )
       .catch((error: unknown) => console.error("Cannot place the dock popover", error));
+
+    // Previews that replaced other previews: the card grows or shrinks from
+    // its old size to the new one, the new contents fading in.
+    const from = morphFromRef.current;
+    morphFromRef.current = null;
+    if (!from || prefersReducedMotion()) return;
+    const width = card.offsetWidth;
+    const height = card.offsetHeight;
+    card.style.overflow = "clip";
+    const growth = card.animate(
+      [
+        { width: `${from.width}px`, height: `${from.height}px` },
+        { width: `${width}px`, height: `${height}px` },
+      ],
+      { duration: MORPH_MS, easing: MORPH_EASING },
+    );
+    const settle = () => {
+      card.style.overflow = "";
+    };
+    growth.onfinish = settle;
+    growth.oncancel = settle;
+    card
+      .querySelector(".previews")
+      ?.animate([{ opacity: 0 }, { opacity: 1 }], { duration: CONTENT_FADE_MS, delay: 40, easing: "ease-out", fill: "backwards" });
   }, [content]);
+
+  // Rust placed the card in the window: it moves there from where it was.
+  useLayoutEffect(() => {
+    const card = cardRef.current;
+    const fromLeft = leftFromRef.current;
+    if (!card || fromLeft === null || !placement) return;
+    leftFromRef.current = null;
+    const distance = fromLeft - card.getBoundingClientRect().left;
+    if (Math.abs(distance) < 0.5 || prefersReducedMotion()) return;
+    card.animate([{ marginLeft: `${distance}px` }, { marginLeft: "0px" }], { duration: MORPH_MS, easing: MORPH_EASING });
+  }, [placement]);
 
   // Mica and Acrylic refract the wallpaper, laid out over the whole screen.
   useLayoutEffect(() => {
@@ -203,10 +261,25 @@ export function DockPopover() {
       ? ({ "--neck-w": `${content.value.maxWidth}px` } as CSSProperties)
       : undefined;
 
+  // The previews' window spans the dock's top edge: the card stands where
+  // Rust says, at the bottom (flush with the dock), whatever its height.
+  const stageStyle: CSSProperties = {
+    padding: `${WINDOW_PADDING}px ${WINDOW_PADDING}px ${bottomPaddingOf(content.value)}px`,
+    ...(content.value.kind === "previews"
+      ? {
+          paddingLeft: WINDOW_PADDING + shiftRef.current,
+          display: "flex",
+          flexDirection: "column",
+          justifyContent: "flex-end",
+          alignItems: "flex-start",
+        }
+      : null),
+  };
+
   return (
     <div
       className="popover-stage"
-      style={{ padding: `${WINDOW_PADDING}px ${WINDOW_PADDING}px ${bottomPaddingOf(content.value)}px` }}
+      style={stageStyle}
     >
       <div
         ref={cardRef}

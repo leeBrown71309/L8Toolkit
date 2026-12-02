@@ -68,8 +68,8 @@ export const BACKEND_EVENTS = {
   dockPopoverContent: "dock-popover:content",
   /** The popover window is on screen (its generation). */
   dockPopoverShown: "dock-popover:shown",
-  /** Previews replaced previews: [generation, CSS px the window moved left]. */
-  dockPopoverSlide: "dock-popover:slide",
+  /** Where the previews' card stands in the window: [generation, CSS px from its left]. */
+  dockPopoverShift: "dock-popover:shift",
   /** The Start panel is closing (its generation): play the exit. */
   dockPopoverClosing: "dock-popover:closing",
   /** The power state changed (PowerStatus | null). */
