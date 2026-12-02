@@ -1,4 +1,4 @@
-import { Fragment, useCallback, useEffect, useLayoutEffect, useRef, useState, type MouseEvent } from "react";
+import { Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type MouseEvent } from "react";
 
 
 import { useI18n } from "../../i18n/i18n-context";
@@ -8,7 +8,9 @@ import { useBackendEvent } from "../../shared/use-backend-event";
 import { DEFAULT_DOCK_ANIMATION, dockAnimationStyle, NO_WAVE_RANGE, WAVE_RANGE } from "./dock-animation";
 import { DesktopsGlyph, SettingsGlyph } from "./dock-glyphs";
 import { DockItem } from "./dock-item";
+import { reorderApps } from "./reorder";
 import { useDock, useWallpaper } from "./use-dock";
+import { useDockReorder } from "./use-dock-reorder";
 import { useMagnification } from "./use-magnification";
 import { usePreviewHandoff } from "./use-preview-handoff";
 import { useWheelVolume } from "./use-wheel-volume";
@@ -27,6 +29,9 @@ function centreOf(element: Element): number {
  * shape shrinks into it, or the shape would be cut at the window's edges.
  */
 const SHRINK_REPORT_DELAY_MS = 480;
+
+/** A moved icon's guessed place is dropped after this long if Rust did not confirm it. */
+const PENDING_MOVE_MS = 1500;
 
 /**
  * L8's Start mark, not Windows' four squares (too close to the Desktops
@@ -113,7 +118,26 @@ export function DockApp() {
   const showDots = dock?.showRunningIndicators ?? true;
   const refracts = appearance?.material === "mica" || appearance?.material === "acrylic";
   const wallpaper = useWallpaper(refracts);
-  const { apps, revealed } = useDock();
+  const { apps: dockApps, revealed } = useDock();
+  // A dropped icon shows in its new place at once; Rust's answer replaces it.
+  const [pendingMove, setPendingMove] = useState<{ id: string; to: number } | null>(null);
+  useEffect(() => {
+    setPendingMove(null);
+  }, [dockApps]);
+  useEffect(() => {
+    if (!pendingMove) return;
+    // Rust may have nothing to change (and so nothing to say): do not keep a guess.
+    const timer = window.setTimeout(() => setPendingMove(null), PENDING_MOVE_MS);
+    return () => window.clearTimeout(timer);
+  }, [pendingMove]);
+  const apps = useMemo(
+    () => (pendingMove ? reorderApps(dockApps, pendingMove.id, pendingMove.to) : dockApps),
+    [dockApps, pendingMove],
+  );
+  const moveApp = useCallback((id: string, to: number) => {
+    setPendingMove({ id, to });
+    backend.dockMoveApp(id, to).catch((error: unknown) => console.error("Cannot move the app", error));
+  }, []);
   // Previews standing on the dock: one piece with it, no rim or shadow between.
   const [previewsShown, setPreviewsShown] = useState(false);
   useBackendEvent<boolean>(BACKEND_EVENTS.dockPreviews, setPreviewsShown);
@@ -124,6 +148,7 @@ export function DockApp() {
   const backdropRef = useRef<HTMLDivElement>(null);
   const resetMagnification = useMagnification(rowRef, indicatorRef, animation.wave ? WAVE_RANGE : NO_WAVE_RANGE);
   useReportedWidth(rowRef, stageRef);
+  useDockReorder(rowRef, moveApp);
   const volume = useWheelVolume(stageRef, dock?.wheelVolume ?? true);
   const backdrop = refracts ? wallpaper : null;
   useAlignedBackdrop(backdropRef, backdrop);

@@ -327,6 +327,12 @@ pub fn dock_close_desktop(app: AppHandle, index: usize) {
     dock::close_desktop(&app, index);
 }
 
+/// An app icon was dragged to position `to` of the dock's row.
+#[tauri::command]
+pub fn dock_move_app(app: AppHandle, id: String, to: usize) {
+    dock::move_app(&app, &id, to);
+}
+
 #[tauri::command]
 pub fn dock_new_desktop(app: AppHandle) {
     dock::new_desktop(&app);

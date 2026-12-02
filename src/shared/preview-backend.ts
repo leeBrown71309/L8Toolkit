@@ -373,6 +373,7 @@ export function createPreviewBackend(): Backend {
     dockDesktops: async () => console.info("[preview] desktops"),
     dockSwitchDesktop: async (index) => console.info("[preview] desktop", index),
     dockNewDesktop: async () => console.info("[preview] new desktop"),
+    dockMoveApp: async (id: string, to: number) => console.info("[preview] move app", id, to),
     dockCloseDesktop: async (index: number) => console.info("[preview] close desktop", index),
     dockTaskView: async () => console.info("[preview] Task View"),
     dockVolume: async (steps) => {

@@ -120,9 +120,77 @@ pub fn dock_entries(pinned: &[PinnedApp], mut running: Vec<DockApp>) -> Vec<Dock
     entries
 }
 
+/// Moves an app to `to`, a position in the dock's whole row (pinned apps
+/// first). A pinned app stays among the pinned ones. An app that was not
+/// pinned becomes pinned when it is dropped among them, at that spot, and
+/// stays as it was when it is dropped among the others. Returns whether the
+/// pins changed.
+pub fn move_pin(pinned: &mut Vec<PinnedApp>, id: &str, to: usize, newcomer: Option<PinnedApp>) -> bool {
+    match pinned.iter().position(|pin| executable_id(&pin.path) == id) {
+        Some(from) => {
+            let to = to.min(pinned.len() - 1);
+            if to == from {
+                return false;
+            }
+            let pin = pinned.remove(from);
+            pinned.insert(to, pin);
+            true
+        }
+        None => match newcomer {
+            Some(pin) if to < pinned.len() => {
+                pinned.insert(to, pin);
+                true
+            }
+            _ => false,
+        },
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn pin(path: &str) -> PinnedApp {
+        PinnedApp { path: path.to_string(), name: path.to_string() }
+    }
+
+    #[test]
+    fn a_pinned_app_moves_among_the_pinned_ones() {
+        let mut pins = vec![pin("a"), pin("b"), pin("c")];
+        assert!(move_pin(&mut pins, "a", 2, None));
+        assert_eq!(pins.iter().map(|pin| pin.path.as_str()).collect::<Vec<_>>(), ["b", "c", "a"]);
+        assert!(move_pin(&mut pins, "a", 0, None));
+        assert_eq!(pins[0].path, "a");
+    }
+
+    #[test]
+    fn a_pinned_app_dropped_past_the_pinned_ones_goes_last_among_them() {
+        let mut pins = vec![pin("a"), pin("b"), pin("c")];
+        assert!(move_pin(&mut pins, "a", 9, None));
+        assert_eq!(pins.iter().map(|pin| pin.path.as_str()).collect::<Vec<_>>(), ["b", "c", "a"]);
+    }
+
+    #[test]
+    fn dropping_a_pinned_app_where_it_is_changes_nothing() {
+        let mut pins = vec![pin("a"), pin("b")];
+        assert!(!move_pin(&mut pins, "b", 1, None));
+        assert!(!move_pin(&mut pins, "b", 5, None));
+    }
+
+    #[test]
+    fn an_unpinned_app_dropped_among_the_pinned_ones_is_pinned_there() {
+        let mut pins = vec![pin("a"), pin("b")];
+        assert!(move_pin(&mut pins, "x", 1, Some(pin("x"))));
+        assert_eq!(pins.iter().map(|pin| pin.path.as_str()).collect::<Vec<_>>(), ["a", "x", "b"]);
+    }
+
+    #[test]
+    fn an_unpinned_app_dropped_among_the_others_stays_unpinned() {
+        let mut pins = vec![pin("a"), pin("b")];
+        assert!(!move_pin(&mut pins, "x", 2, Some(pin("x"))));
+        assert!(!move_pin(&mut pins, "x", 0, None));
+        assert_eq!(pins.len(), 2);
+    }
 
     fn window(handle: isize, executable: Option<&str>, title: &str) -> AppWindow {
         AppWindow {

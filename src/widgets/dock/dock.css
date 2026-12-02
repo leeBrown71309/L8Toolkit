@@ -369,8 +369,33 @@ html[data-theme="light"] .dock-stage {
   transform: translateY(calc(var(--mag, 0) * -1 * var(--lift))) scale(calc(1 + var(--mag, 0) * var(--grow)));
   transition:
     transform 160ms var(--ease-out),
+    translate 220ms var(--ease-out),
+    scale 160ms var(--ease-out),
     color 160ms ease;
   -webkit-tap-highlight-color: transparent;
+}
+
+/* An icon being carried (dock-reorder): it follows the pointer, the wave and
+   the active pill sit out, and the others step aside through `translate`. */
+.dock-row[data-reordering] {
+  cursor: grabbing;
+}
+
+.dock-row[data-reordering] .dock-item {
+  --mag: 0 !important;
+}
+
+.dock-row[data-reordering] .dock-indicator {
+  opacity: 0 !important;
+}
+
+.dock-item[data-dragging="true"] {
+  z-index: 6;
+  scale: 1.12;
+  cursor: grabbing;
+  transition:
+    scale 160ms var(--ease-out),
+    color 160ms ease;
 }
 
 /* The hovered icon rises by --lift: without this, the pointer left where

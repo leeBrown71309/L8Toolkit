@@ -788,6 +788,17 @@ pub fn menu_action(app: &AppHandle, action: MenuAction) {
     }
 }
 
+/// An icon dragged to a new place in the dock: pinned apps are reordered,
+/// and an app dropped among them is pinned there.
+pub fn move_app(app: &AppHandle, id: &str, to: usize) {
+    let newcomer = find_app(app, id).and_then(|entry| {
+        entry.executable.map(|path| PinnedApp { path, name: entry.name })
+    });
+    update_pins(app, |pinned| {
+        apps::move_pin(pinned, id, to, newcomer);
+    });
+}
+
 /// Pinning goes through the settings like any other change (saved, and
 /// Settings shows it at once).
 fn update_pins(app: &AppHandle, change: impl FnOnce(&mut Vec<PinnedApp>)) {
