@@ -3,6 +3,7 @@ import { useRef, type CSSProperties, type MouseEvent } from "react";
 import { useI18n } from "../../i18n/i18n-context";
 import type { RunningIndicator } from "../../shared/types";
 import { useShellIcon } from "../../shared/use-shell-icon";
+import { DockBadge } from "./dock-badge";
 import type { RowItem } from "./row";
 
 /** At most this many window dots under the icon, as for an app. */
@@ -34,6 +35,7 @@ interface DockGroupProps {
   /** A group's item of the row (see row.ts). */
   item: RowItem;
   showDots: boolean;
+  showBadges: boolean;
   indicator: RunningIndicator;
   /** A click: the group's small dock opens above `anchorX`. */
   onOpen: (group: string, anchorX: number) => void;
@@ -52,7 +54,17 @@ interface DockGroupProps {
  * phone: a tile of their icons. A click opens a small dock of them; resting
  * on it, when some of them have windows, shows the previews of all those windows.
  */
-export function DockGroup({ item, showDots, indicator, onOpen, onContextMenu, onPreview, previewsOpen, groupable }: DockGroupProps) {
+export function DockGroup({
+  item,
+  showDots,
+  showBadges,
+  indicator,
+  onOpen,
+  onContextMenu,
+  onPreview,
+  previewsOpen,
+  groupable,
+}: DockGroupProps) {
   const { t } = useI18n();
   const previewTimerRef = useRef<number | undefined>(undefined);
   const group = item.group ?? "";
@@ -100,6 +112,7 @@ export function DockGroup({ item, showDots, indicator, onOpen, onContextMenu, on
           ))}
         </span>
       </span>
+      {showBadges && <DockBadge count={item.badge} attention={item.attention} />}
       {showDots && running && (
         <span className="dock-item__dots" data-style={indicator} aria-hidden="true">
           {indicator === "line" ? (

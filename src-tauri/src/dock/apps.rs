@@ -7,7 +7,7 @@ use std::collections::HashMap;
 use serde::Serialize;
 
 use crate::platform::AppWindow;
-use crate::settings::PinnedApp;
+use crate::settings::{Gap, PinnedApp};
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -34,6 +34,35 @@ pub struct DockApp {
     pub pinned: bool,
     /// The group it belongs to (see `PinnedApp::group`); only pinned apps have one.
     pub group: Option<String>,
+    /// A line or a space the user put right after it (see `PinnedApp::gap`).
+    pub gap: Option<Gap>,
+    /// What its windows' titles count (unread messages), 0 for nothing.
+    pub badge: u32,
+    /// A window of it asks for attention.
+    pub attention: bool,
+}
+
+/// The unread count an app puts at the start of its window's title, as chat
+/// apps and web mails do ("(3) Discord", "[12] Inbox"); 0 when there is none.
+pub fn title_count(title: &str) -> u32 {
+    let title = title.trim_start();
+    let Some(open) = title.chars().next() else { return 0 };
+    let close = match open {
+        '(' => ')',
+        '[' => ']',
+        _ => return 0,
+    };
+    let after_open = &title[open.len_utf8()..];
+    let digits: String = after_open.chars().take_while(char::is_ascii_digit).collect();
+    if digits.is_empty() || digits.len() > 5 {
+        return 0;
+    }
+    let Some(rest) = after_open[digits.len()..].strip_prefix(close) else { return 0 };
+    // "(3) Discord", not "(1).txt".
+    if !rest.is_empty() && !rest.starts_with(char::is_whitespace) {
+        return 0;
+    }
+    digits.parse().unwrap_or(0)
 }
 
 /// The id an executable gets in the dock (paths compare case-insensitively).
@@ -74,11 +103,14 @@ pub fn group_windows(windows: &[AppWindow], active_window: isize, previous_order
     for window in windows {
         let id = app_id(window);
         let entry = DockWindow { handle: window.handle, title: window.title.clone(), minimized: window.minimized };
+        let badge = title_count(&window.title);
         // A minimised window is not the one the user works in, even if it was.
         let active = window.handle == active_window && !window.minimized;
         if let Some(app) = apps.iter_mut().find(|app| app.id == id) {
             app.windows.push(entry);
             app.active |= active;
+            app.badge = app.badge.saturating_add(badge);
+            app.attention |= window.flashing;
             continue;
         }
         // A hosted Store app's window title is its name ("Settings").
@@ -94,6 +126,9 @@ pub fn group_windows(windows: &[AppWindow], active_window: isize, previous_order
             active,
             pinned: false,
             group: None,
+            gap: None,
+            badge,
+            attention: window.flashing,
         });
     }
     let rank = |app: &DockApp| previous_order.iter().position(|id| *id == app.id).unwrap_or(usize::MAX);
@@ -110,7 +145,13 @@ pub fn dock_entries(pinned: &[PinnedApp], mut running: Vec<DockApp>) -> Vec<Dock
         let id = executable_id(&app.path);
         let entry = match running.iter().position(|entry| entry.id == id) {
             Some(index) => {
-                DockApp { name: app.name.clone(), pinned: true, group: app.group.clone(), ..running.remove(index) }
+                DockApp {
+                    name: app.name.clone(),
+                    pinned: true,
+                    group: app.group.clone(),
+                    gap: app.gap,
+                    ..running.remove(index)
+                }
             }
             None => DockApp {
                 id,
@@ -120,6 +161,9 @@ pub fn dock_entries(pinned: &[PinnedApp], mut running: Vec<DockApp>) -> Vec<Dock
                 active: false,
                 pinned: true,
                 group: app.group.clone(),
+                gap: app.gap,
+                badge: 0,
+                attention: false,
             },
         };
         entries.push(entry);
@@ -248,6 +292,31 @@ pub fn leave_group(pinned: &mut [PinnedApp], id: &str) -> bool {
         pin.group = None;
     }
     true
+}
+
+/// Puts a gap after the pinned app `id`, or takes it away with `None`.
+/// Returns whether the pins changed.
+pub fn set_gap(pinned: &mut [PinnedApp], id: &str, gap: Option<Gap>) -> bool {
+    let Some(pin) = pinned.iter_mut().find(|pin| executable_id(&pin.path) == id) else {
+        return false;
+    };
+    let changed = pin.gap != gap;
+    pin.gap = gap;
+    changed
+}
+
+/// The same after a whole group: on its last app, the others carry none.
+pub fn set_group_gap(pinned: &mut [PinnedApp], group: &str, gap: Option<Gap>) -> bool {
+    let Some(last) = pinned.iter().rposition(|pin| pin.group.as_deref() == Some(group)) else {
+        return false;
+    };
+    let mut changed = false;
+    for (index, pin) in pinned.iter_mut().enumerate().filter(|(_, pin)| pin.group.as_deref() == Some(group)) {
+        let wanted = if index == last { gap } else { None };
+        changed |= pin.gap != wanted;
+        pin.gap = wanted;
+    }
+    changed
 }
 
 #[cfg(test)]
@@ -385,7 +454,53 @@ mod tests {
             executable: executable.map(str::to_string),
             hosted_app_id: None,
             minimized: false,
+            flashing: false,
         }
+    }
+
+    #[test]
+    fn a_count_at_the_start_of_the_title_is_the_badge() {
+        assert_eq!(title_count("(3) Discord"), 3);
+        assert_eq!(title_count("  [12] Inbox - Mail"), 12);
+        assert_eq!(title_count("(120)"), 120);
+        assert_eq!(title_count("Inbox (5) - Mail"), 0, "only at the start");
+        assert_eq!(title_count("(1).txt - Notepad"), 0, "a file name is no count");
+        assert_eq!(title_count("(a) Chat"), 0);
+        assert_eq!(title_count("()"), 0);
+        assert_eq!(title_count(""), 0);
+    }
+
+    #[test]
+    fn an_app_adds_up_the_counts_of_its_windows_and_any_attention() {
+        let mut flashing = window(2, Some(r"C:\Apps\Chat.exe"), "(2) Room");
+        flashing.flashing = true;
+        let windows = [
+            window(1, Some(r"C:\Apps\Chat.exe"), "(3) Lobby"),
+            flashing,
+            window(3, Some(r"C:\Apps\Other.exe"), "Other"),
+        ];
+        let apps = group_windows(&windows, 0, &[]);
+        assert_eq!((apps[0].badge, apps[0].attention), (5, true));
+        assert_eq!((apps[1].badge, apps[1].attention), (0, false));
+    }
+
+    #[test]
+    fn a_gap_follows_its_pin_and_a_group_keeps_it_on_its_last_app() {
+        let mut pins = vec![pin("a"), pin("b"), pin("c")];
+        assert!(set_gap(&mut pins, "a", Some(Gap::Line)));
+        assert!(!set_gap(&mut pins, "a", Some(Gap::Line)), "nothing changed");
+        let next = apply_order(&pins, &keys(&["b", "a", "c"]), 3, &newcomers(&[]));
+        assert_eq!(next[1].gap, Some(Gap::Line), "it moved with its app");
+        assert_eq!(dock_entries(&next, Vec::new())[1].gap, Some(Gap::Line));
+
+        for pin in &mut pins[..2] {
+            pin.group = Some("g1".to_string());
+        }
+        assert!(set_group_gap(&mut pins, "g1", Some(Gap::Space)));
+        assert_eq!((pins[0].gap, pins[1].gap), (None, Some(Gap::Space)));
+        assert!(set_group_gap(&mut pins, "g1", None));
+        assert_eq!((pins[0].gap, pins[1].gap), (None, None));
+        assert!(!set_group_gap(&mut pins, "nope", None));
     }
 
     #[test]

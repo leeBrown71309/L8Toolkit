@@ -1,4 +1,4 @@
-import type { DockApp, StackFolder } from "../../shared/types";
+import type { DockApp, Gap, StackFolder } from "../../shared/types";
 
 /** One icon of the dock's row: an app, or a group of apps shown as one icon. */
 export interface RowItem {
@@ -9,6 +9,12 @@ export interface RowItem {
   group: string | null;
   /** The app, or the group's apps in their order. */
   apps: DockApp[];
+  /** The line or space after it: the app's own, or the group's last app's. */
+  gap: Gap | null;
+  /** What its apps' windows count (unread messages), all together. */
+  badge: number;
+  /** One of its apps asks for attention. */
+  attention: boolean;
 }
 
 const GROUP_PREFIX = "group:";
@@ -31,13 +37,21 @@ export function buildRow(apps: DockApp[]): RowItem[] {
   const seenGroups = new Set<string>();
   for (const app of apps) {
     if (!app.group) {
-      items.push({ key: app.id, pinned: app.pinned, group: null, apps: [app] });
+      items.push({ key: app.id, pinned: app.pinned, group: null, apps: [app], gap: app.gap, badge: app.badge, attention: app.attention });
       continue;
     }
     if (seenGroups.has(app.group)) continue;
     seenGroups.add(app.group);
     const members = apps.filter((candidate) => candidate.group === app.group);
-    items.push({ key: groupKey(app.group), pinned: true, group: app.group, apps: members });
+    items.push({
+      key: groupKey(app.group),
+      pinned: true,
+      group: app.group,
+      apps: members,
+      gap: members[members.length - 1]?.gap ?? null,
+      badge: members.reduce((sum, member) => sum + member.badge, 0),
+      attention: members.some((member) => member.attention),
+    });
   }
   return items;
 }

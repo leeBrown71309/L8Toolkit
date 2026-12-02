@@ -288,6 +288,9 @@ pub fn list_app_windows(_own_process: u32, _own_shown: &[isize]) -> Vec<crate::p
     Vec::new()
 }
 
+/// Windows that ask for attention are not watched here.
+pub fn start_flash_watch() {}
+
 pub fn activate_window(_handle: isize) {}
 
 pub fn minimize_window(_handle: isize) {}

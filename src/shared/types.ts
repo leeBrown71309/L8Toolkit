@@ -88,12 +88,20 @@ export interface DockAnimation {
   hideDelayMs: number;
 }
 
+/** What the user puts between two icons of the dock: a thin line, or some room. */
+export type Gap = "line" | "space";
+
+/** How big the dock's icons are; medium is the original size. */
+export type DockIconSize = "small" | "medium" | "large";
+
 /** An app kept in the dock, running or not. */
 export interface PinnedApp {
   path: string;
   name: string;
   /** The group it belongs to: apps sharing an id show as one icon. */
   group?: string;
+  /** A line or a space right after it (for a group, its last app's counts). */
+  gap?: Gap;
 }
 
 /** A folder kept in the dock: its latest files open in a fan. */
@@ -123,6 +131,9 @@ export interface DockSettings {
   stacks: StackFolder[];
   /** How many apps (or folders) a group holds at most, 2 to 10. */
   groupSize: number;
+  iconSize: DockIconSize;
+  /** A number or a dot on the icon of an app with something to tell. */
+  showBadges: boolean;
   showRunningIndicators: boolean;
   /** A button listing the virtual desktops, after Start. */
   showDesktops: boolean;
@@ -346,6 +357,12 @@ export interface DockApp {
   pinned: boolean;
   /** The group it belongs to (pinned apps only): its apps show as one icon. */
   group: string | null;
+  /** A line or a space the user put right after it. */
+  gap: Gap | null;
+  /** What its windows' titles count (unread messages), 0 for nothing. */
+  badge: number;
+  /** A window of it asks for attention. */
+  attention: boolean;
 }
 
 /** Something to pick in an app's jump list (a task, a file, a URL). */
@@ -367,7 +384,18 @@ export interface JumpCategory {
   items: JumpItem[];
 }
 
-export type DockMenuAction = "open" | "newWindow" | "pin" | "unpin" | "removeFromGroup" | "reveal" | "close" | "settings";
+export type DockMenuAction =
+  | "open"
+  | "newWindow"
+  | "pin"
+  | "unpin"
+  | "removeFromGroup"
+  | "addSeparator"
+  | "addSpace"
+  | "removeGap"
+  | "reveal"
+  | "close"
+  | "settings";
 
 export interface DockMenuEntry {
   action: DockMenuAction;
@@ -410,7 +438,7 @@ export interface MemberMenu {
 export type ItemTarget = { kind: "stack"; path: string } | { kind: "group"; id: string } | { kind: "stackGroup"; id: string };
 
 /** What a context menu of the dock offers. */
-export type ItemAction = "openFolder" | "removeStack" | "ungroup";
+export type ItemAction = "openFolder" | "removeStack" | "ungroup" | "addSeparator" | "addSpace" | "removeGap";
 
 /** What the dock's popover shows: a right-click menu, or window previews. */
 export interface DesktopView {

@@ -7,11 +7,26 @@
 //! under it, so the window only takes the pointer over the bar itself.
 
 use crate::platform::ScreenRect;
+use crate::settings::DockIconSize;
 
 /// Logical sizes. Keep in sync with `dock-sizes.ts`.
-pub const WINDOW_HEIGHT: f64 = 96.0;
-/// The bar resting on the bottom edge; in the fixed mode, the strip windows leave free.
-pub const BAR_HEIGHT: f64 = 58.0;
+/// The room above the bar where hovered icons grow and rise.
+const LIFT_BAND_HEIGHT: f64 = 38.0;
+
+/// The bar resting on the bottom edge (in the fixed mode, the strip windows
+/// leave free): the icon size decides how tall it is. Medium is the original.
+pub fn bar_height(size: DockIconSize) -> f64 {
+    match size {
+        DockIconSize::Small => 48.0,
+        DockIconSize::Medium => 58.0,
+        DockIconSize::Large => 68.0,
+    }
+}
+
+/// The dock's window: the bar and the band above it.
+pub fn window_height(size: DockIconSize) -> f64 {
+    bar_height(size) + LIFT_BAND_HEIGHT
+}
 /// Room on each side of the bar: its concave shoulders (16px) and its shadow.
 pub const SIDE_ROOM: f64 = 40.0;
 const SHOULDER: f64 = 16.0;
@@ -39,21 +54,22 @@ fn scaled(logical: f64, scale: f64) -> i32 {
 impl DockGeometry {
     /// `bottom` is where the bar rests (the screen's bottom, or the top of
     /// another app bar below ours); `bar_width` is in logical pixels.
-    pub fn compute(screen: ScreenRect, bottom: i32, bar_width: f64, scale: f64) -> Self {
+    pub fn compute(screen: ScreenRect, bottom: i32, bar_width: f64, size: DockIconSize, scale: f64) -> Self {
         let screen_width = screen.2 - screen.0;
         let window_width = scaled(bar_width + SIDE_ROOM * 2.0, scale).min(screen_width);
-        let window_height = scaled(WINDOW_HEIGHT, scale);
+        let window_height = scaled(window_height(size), scale);
         let left = screen.0 + (screen_width - window_width) / 2;
         let window = (left, bottom - window_height, left + window_width, bottom);
 
         let center = left + window_width / 2;
         let half_bar = scaled(bar_width / 2.0 + SHOULDER, scale);
-        let bar = (center - half_bar, bottom - scaled(BAR_HEIGHT, scale), center + half_bar, bottom);
+        let bar_top = bottom - scaled(bar_height(size), scale);
+        let bar = (center - half_bar, bar_top, center + half_bar, bottom);
         Self {
             screen,
             window,
             bar,
-            lift_band: window_height - scaled(BAR_HEIGHT, scale),
+            lift_band: window_height - scaled(bar_height(size), scale),
             edge_depth: scaled(EDGE_DEPTH, scale).max(1),
         }
     }
@@ -88,24 +104,36 @@ mod tests {
     use super::*;
 
     const SCREEN: ScreenRect = (0, 0, 2560, 1440);
+    const MEDIUM: DockIconSize = DockIconSize::Medium;
 
     #[test]
     fn the_window_is_centred_on_the_bottom_edge() {
-        let geometry = DockGeometry::compute(SCREEN, 1440, 400.0, 1.0);
+        let geometry = DockGeometry::compute(SCREEN, 1440, 400.0, MEDIUM, 1.0);
         assert_eq!(geometry.window, (1040, 1344, 1520, 1440));
         assert_eq!(geometry.bar, (1064, 1382, 1496, 1440));
     }
 
     #[test]
+    fn the_icon_size_decides_the_bar_and_keeps_the_band_above_it() {
+        let height = |size| {
+            let geometry = DockGeometry::compute(SCREEN, 1440, 400.0, size, 1.0);
+            (geometry.bar.3 - geometry.bar.1, geometry.lift_band, geometry.window.3 - geometry.window.1)
+        };
+        assert_eq!(height(DockIconSize::Small), (48, 38, 86));
+        assert_eq!(height(DockIconSize::Medium), (58, 38, 96), "the original dock");
+        assert_eq!(height(DockIconSize::Large), (68, 38, 106));
+    }
+
+    #[test]
     fn sizes_follow_the_display_scale() {
-        let geometry = DockGeometry::compute(SCREEN, 1440, 400.0, 2.0);
+        let geometry = DockGeometry::compute(SCREEN, 1440, 400.0, MEDIUM, 2.0);
         assert_eq!(geometry.window.3 - geometry.window.1, 192);
         assert_eq!(geometry.bar.3 - geometry.bar.1, 116);
     }
 
     #[test]
     fn only_the_bar_takes_the_pointer_until_it_is_hovered() {
-        let geometry = DockGeometry::compute(SCREEN, 1440, 400.0, 1.0);
+        let geometry = DockGeometry::compute(SCREEN, 1440, 400.0, MEDIUM, 1.0);
         assert!(geometry.is_over_dock(1280, 1400, false));
         assert!(!geometry.is_over_dock(1280, 1360, false), "the empty room above the bar");
         assert!(geometry.is_over_dock(1280, 1360, true), "a grown icon, once hovering");
@@ -114,7 +142,7 @@ mod tests {
 
     #[test]
     fn a_dock_holds_the_points_of_its_own_screen() {
-        let geometry = DockGeometry::compute((2560, 0, 4480, 1080), 1080, 400.0, 1.0);
+        let geometry = DockGeometry::compute((2560, 0, 4480, 1080), 1080, 400.0, MEDIUM, 1.0);
         assert!(geometry.holds(3000, 500));
         assert!(geometry.holds(3000, 1080), "the bottom edge, where a popover rests");
         assert!(!geometry.holds(1000, 500), "the primary screen on the left");
@@ -123,7 +151,7 @@ mod tests {
 
     #[test]
     fn the_bottom_edge_spans_the_whole_monitor() {
-        let geometry = DockGeometry::compute(SCREEN, 1440, 400.0, 1.0);
+        let geometry = DockGeometry::compute(SCREEN, 1440, 400.0, MEDIUM, 1.0);
         assert!(geometry.is_at_bottom_edge(10, 1439));
         assert!(geometry.is_at_bottom_edge(2550, 1438));
         assert!(!geometry.is_at_bottom_edge(10, 1430));

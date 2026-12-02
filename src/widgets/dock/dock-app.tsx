@@ -121,6 +121,7 @@ export function DockApp() {
   useApplyAppearance(appearance, settings?.systemAccentColor ?? null);
   const animation = dock?.animation ?? DEFAULT_DOCK_ANIMATION;
   const showDots = dock?.showRunningIndicators ?? true;
+  const showBadges = dock?.showBadges ?? true;
   const refracts = appearance?.material === "mica" || appearance?.material === "acrylic";
   const wallpaper = useWallpaper(refracts);
   const { apps: dockApps, revealed } = useDock();
@@ -225,16 +226,23 @@ export function DockApp() {
     const stage = stageRef.current;
     const indicator = indicatorRef.current;
     if (!row || !stage || !indicator) return;
-    const item = activeId
-      ? [...row.querySelectorAll<HTMLElement>("[data-app-id]")].find((element) => element.dataset.appId === activeId)
-      : undefined;
-    indicator.dataset.visible = String(Boolean(item));
-    stage.dataset.hasActive = String(Boolean(item));
-    if (!item) return;
-    indicator.style.setProperty("--x", `${item.offsetLeft}px`);
-    // The rim light is drawn across the whole stage: from its centre.
-    const center = row.offsetLeft + item.offsetLeft + item.offsetWidth / 2 - stage.clientWidth / 2;
-    stage.style.setProperty("--active-x", `${center}px`);
+    const place = () => {
+      const item = activeId
+        ? [...row.querySelectorAll<HTMLElement>("[data-app-id]")].find((element) => element.dataset.appId === activeId)
+        : undefined;
+      indicator.dataset.visible = String(Boolean(item));
+      stage.dataset.hasActive = String(Boolean(item));
+      if (!item) return;
+      indicator.style.setProperty("--x", `${item.offsetLeft}px`);
+      // The rim light is drawn across the whole stage: from its centre.
+      const center = row.offsetLeft + item.offsetLeft + item.offsetWidth / 2 - stage.clientWidth / 2;
+      stage.style.setProperty("--active-x", `${center}px`);
+    };
+    place();
+    // The icons move when the row's size changes (the icon size, a button, a gap): the pill follows.
+    const observer = new ResizeObserver(place);
+    observer.observe(row);
+    return () => observer.disconnect();
   }, [activeId, apps]);
 
   const openNewWindow = useCallback((id: string) => {
@@ -292,6 +300,7 @@ export function DockApp() {
       ref={stageRef}
       className="dock-stage"
       data-revealed={revealed}
+      data-size={dock?.iconSize ?? "medium"}
       data-bump={Boolean(volume?.visible)}
       data-attached={previewsShown}
       style={dockAnimationStyle(animation)}
@@ -374,13 +383,14 @@ export function DockApp() {
         {row.map((item, index) => (
           <Fragment key={item.key}>
             {/* Pinned apps, then the others: a line between them, as after Start. */}
-            {index > 0 && !item.pinned && row[index - 1]?.pinned && (
+            {index > 0 && !item.pinned && row[index - 1]?.pinned && row[index - 1]?.gap !== "line" && (
               <span className="dock-row__separator" aria-hidden="true" />
             )}
             {item.group ? (
               <DockGroup
                 item={item}
                 showDots={showDots}
+                showBadges={showBadges}
                 indicator={dock?.runningIndicator ?? "dots"}
                 onOpen={openGroup}
                 onContextMenu={(group, anchorX) => openItemMenu("group", group, anchorX)}
@@ -393,6 +403,7 @@ export function DockApp() {
                 <DockItem
                   app={item.apps[0]}
                   showDots={showDots}
+                  showBadges={showBadges}
                   indicator={dock?.runningIndicator ?? "dots"}
                   onActivate={activate}
                   onContextMenu={openMenu}
@@ -402,6 +413,9 @@ export function DockApp() {
                 />
               )
             )}
+            {/* A line or some room the user put after this icon. */}
+            {item.gap === "line" && <span className="dock-row__separator" aria-hidden="true" />}
+            {item.gap === "space" && <span className="dock-row__space" aria-hidden="true" />}
           </Fragment>
         ))}
         {dock && (dock.stacks.length > 0 || folderDrag) && (

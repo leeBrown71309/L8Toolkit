@@ -110,6 +110,7 @@ pub fn list_app_windows(own_process: u32, own_shown: &[isize]) -> Vec<AppWindow>
                 hosted_app_id,
                 // SAFETY: read-only query.
                 minimized: unsafe { IsIconic(hwnd) }.as_bool(),
+                flashing: super::flash_watch::is_flashing(hwnd.0 as isize),
             })
         })
         .collect()

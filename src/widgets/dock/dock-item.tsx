@@ -3,6 +3,7 @@ import { useEffect, useRef, useState, type CSSProperties, type MouseEvent } from
 import { useI18n } from "../../i18n/i18n-context";
 import type { RunningIndicator, DockApp } from "../../shared/types";
 import { useShellIcon } from "../../shared/use-shell-icon";
+import { DockBadge } from "./dock-badge";
 
 /** Dots under an app: one per window, up to this many. */
 const MAX_WINDOW_DOTS = 3;
@@ -22,6 +23,8 @@ function centreOf(element: Element): number {
 interface DockItemProps {
   app: DockApp;
   showDots: boolean;
+  /** A number or a dot on the icon when the app has something to tell. */
+  showBadges: boolean;
   /** How the open windows are marked under the icon. */
   indicator: RunningIndicator;
   onActivate: (id: string) => void;
@@ -35,7 +38,17 @@ interface DockItemProps {
 }
 
 /** One app of the dock: its real icon, and a dot per open window. */
-export function DockItem({ app, showDots, indicator, onActivate, onContextMenu, onPreview, previewsOpen, onNewWindow }: DockItemProps) {
+export function DockItem({
+  app,
+  showDots,
+  showBadges,
+  indicator,
+  onActivate,
+  onContextMenu,
+  onPreview,
+  previewsOpen,
+  onNewWindow,
+}: DockItemProps) {
   const { t } = useI18n();
   const icon = useShellIcon(app.executable);
   const running = app.windows.length > 0;
@@ -119,6 +132,7 @@ export function DockItem({ app, showDots, indicator, onActivate, onContextMenu, 
           </span>
         )}
       </span>
+      {showBadges && <DockBadge count={app.badge} attention={app.attention} />}
       {showDots && running && (
         <span className="dock-item__dots" data-style={indicator} aria-hidden="true">
           {indicator === "line" ? (

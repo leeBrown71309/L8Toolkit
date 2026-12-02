@@ -9,6 +9,7 @@ mod com;
 mod displays;
 mod drop_zone;
 mod file_actions;
+mod flash_watch;
 mod folder_watch;
 mod icons;
 mod input;
@@ -49,6 +50,7 @@ pub use drop_zone::{hide_drop_zone, raise_drop_zone, show_drop_zone, start_drop_
 pub use file_actions::{
     copy_files_to_clipboard, move_to_recycle_bin, open_in_terminal, open_with_dialog, show_properties,
 };
+pub use flash_watch::start_flash_watch;
 pub use folder_watch::watch_folders;
 pub use icons::{extract_file_preview_rgba, extract_icon_rgba, extract_thumbnail_rgba};
 pub use input::{send_paste_shortcut, send_system_shortcut};

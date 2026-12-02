@@ -163,12 +163,37 @@ pub struct PinnedApp {
     /// dock, which opens a small dock of them. A group has at least two apps.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub group: Option<String>,
+    /// A line or an empty space the user put right after it in the dock. It
+    /// follows the app when the icons are reordered; for a group, the one on
+    /// its last app counts.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub gap: Option<Gap>,
 }
 
 impl PinnedApp {
     pub fn new(path: impl Into<String>, name: impl Into<String>) -> Self {
-        Self { path: path.into(), name: name.into(), group: None }
+        Self { path: path.into(), name: name.into(), group: None, gap: None }
     }
+}
+
+/// What the user puts between two icons of the dock.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Gap {
+    /// A thin line, like the one after Start.
+    Line,
+    /// Some empty room.
+    Space,
+}
+
+/// How big the dock's icons (and so its bar) are. Medium is the original size.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum DockIconSize {
+    Small,
+    #[default]
+    Medium,
+    Large,
 }
 
 /// A folder kept in the dock as a stack: its latest files open in a fan.
@@ -245,6 +270,10 @@ pub struct DockSettings {
     pub stacks: Vec<StackFolder>,
     /// How many apps (or folders) a group holds at most.
     pub group_size: u8,
+    pub icon_size: DockIconSize,
+    /// A number or a dot on the icon of an app that has something to tell
+    /// (unread messages in its title, a window asking for attention).
+    pub show_badges: bool,
     /// Marks under apps with open windows.
     pub show_running_indicators: bool,
     pub running_indicator: RunningIndicator,
@@ -274,6 +303,8 @@ impl Default for DockSettings {
             pinned: Vec::new(),
             stacks: Vec::new(),
             group_size: DOCK_DEFAULT_GROUP_SIZE,
+            icon_size: DockIconSize::default(),
+            show_badges: true,
             show_running_indicators: true,
             running_indicator: RunningIndicator::default(),
             show_desktops: false,

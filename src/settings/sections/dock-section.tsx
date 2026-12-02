@@ -3,7 +3,7 @@ import { open } from "@tauri-apps/plugin-dialog";
 
 import { useI18n } from "../../i18n/i18n-context";
 import { describeError, isTauriRuntime } from "../../shared/backend";
-import type { DockMode, DockSettings, PinnedApp, SettingsSnapshot } from "../../shared/types";
+import type { DockIconSize, DockMode, DockSettings, PinnedApp, SettingsSnapshot } from "../../shared/types";
 import { useShellIcon } from "../../shared/use-shell-icon";
 import { SectionHeader, Segmented, SettingRow, SettingsGroup, Stepper, Toggle } from "../components/controls";
 import type { SettingsController } from "../use-settings-controller";
@@ -68,6 +68,12 @@ export function DockSection({ snapshot, controller }: DockSectionProps) {
   const modes: { value: DockMode; label: string }[] = [
     { value: "reserved", label: t("dockSettings.mode.reserved") },
     { value: "autoHide", label: t("dockSettings.mode.autoHide") },
+  ];
+
+  const iconSizes: { value: DockIconSize; label: string }[] = [
+    { value: "small", label: t("dockSettings.iconSize.small") },
+    { value: "medium", label: t("dockSettings.iconSize.medium") },
+    { value: "large", label: t("dockSettings.iconSize.large") },
   ];
 
   const movePinned = (index: number, step: -1 | 1) => {
@@ -236,6 +242,25 @@ export function DockSection({ snapshot, controller }: DockSectionProps) {
       </SettingsGroup>
 
       <SettingsGroup title={t("dockSettings.apps")}>
+        <SettingRow
+          label={t("dockSettings.iconSize")}
+          description={t("dockSettings.iconSize.description")}
+          control={
+            <Segmented
+              label={t("dockSettings.iconSize")}
+              value={dock.iconSize}
+              options={iconSizes}
+              onChange={(iconSize) => update({ iconSize })}
+            />
+          }
+        />
+        <SettingRow
+          label={t("dockSettings.badges")}
+          description={t("dockSettings.badges.description")}
+          control={
+            <Toggle label={t("dockSettings.badges")} checked={dock.showBadges} onChange={(showBadges) => update({ showBadges })} />
+          }
+        />
         <SettingRow
           label={t("dockSettings.running")}
           description={t("dockSettings.running.description")}

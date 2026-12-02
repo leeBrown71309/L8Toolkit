@@ -121,6 +121,9 @@ pub struct AppWindow {
     /// the hosted app's id, since the executable names only the host.
     pub hosted_app_id: Option<String>,
     pub minimized: bool,
+    /// The window asked for attention (its taskbar button flashes) and the
+    /// user has not gone to it yet.
+    pub flashing: bool,
 }
 
 /// A shell link (or item) from an app's jump list, as Windows decodes it.

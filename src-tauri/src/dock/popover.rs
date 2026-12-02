@@ -150,6 +150,10 @@ pub enum ItemAction {
     OpenFolder,
     RemoveStack,
     Ungroup,
+    /// A line or some room right after a group in the dock.
+    AddSeparator,
+    AddSpace,
+    RemoveGap,
 }
 
 /// A virtual desktop as the desktops menu lists it.

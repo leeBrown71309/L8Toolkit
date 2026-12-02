@@ -1,4 +1,16 @@
-import { FolderOpen, GearSix, Globe, type Icon, PushPin, PushPinSlash, SignOut, X } from "@phosphor-icons/react";
+import {
+  ArrowsOutLineHorizontal,
+  Eraser,
+  FolderOpen,
+  GearSix,
+  Globe,
+  type Icon,
+  LineVertical,
+  PushPin,
+  PushPinSlash,
+  SignOut,
+  X,
+} from "@phosphor-icons/react";
 import { useEffect, useRef, type CSSProperties, type KeyboardEvent, type ReactNode } from "react";
 
 
@@ -21,6 +33,9 @@ const ACTION_ICONS: Partial<Record<DockMenuAction, Icon>> = {
   pin: PushPin,
   unpin: PushPinSlash,
   removeFromGroup: SignOut,
+  addSeparator: LineVertical,
+  addSpace: ArrowsOutLineHorizontal,
+  removeGap: Eraser,
   reveal: FolderOpen,
   close: X,
   settings: GearSix,
@@ -32,6 +47,9 @@ const ACTION_LABELS: Record<Exclude<DockMenuAction, "close">, MessageKey> = {
   pin: "dockMenu.pin",
   unpin: "dockMenu.unpin",
   removeFromGroup: "dockMenu.removeFromGroup",
+  addSeparator: "dockMenu.addSeparator",
+  addSpace: "dockMenu.addSpace",
+  removeGap: "dockMenu.removeGap",
   reveal: "dockMenu.reveal",
   settings: "dockMenu.settings",
 };

@@ -4,7 +4,7 @@ import type { DockApp } from "../../shared/types";
 import { buildRow, buildStackRow, groupKey, isGroupKey, moveRowItem, moveStackItem } from "./row";
 
 function app(id: string, pinned: boolean, group: string | null = null): DockApp {
-  return { id, executable: id, name: id, windows: [], active: false, pinned, group };
+  return { id, executable: id, name: id, windows: [], active: false, pinned, group, gap: null, badge: 0, attention: false };
 }
 
 const keys = (items: { key: string }[]) => items.map((item) => item.key);
@@ -16,6 +16,21 @@ describe("buildRow", () => {
     expect(row[1]?.apps.map((member) => member.id)).toEqual(["b", "d"]);
     expect(row[1]?.pinned).toBe(true);
     expect(row[1]?.group).toBe("g1");
+  });
+
+  test("a group's gap is its last app's, and its badge adds its apps' up", () => {
+    const withGap = { ...app("b", true, "g1"), gap: "space" as const, badge: 2 };
+    const first = { ...app("a", true, "g1"), gap: "line" as const, badge: 3, attention: true };
+    const row = buildRow([first, withGap]);
+    expect(row).toHaveLength(1);
+    expect(row[0]?.gap).toBe("space");
+    expect(row[0]?.badge).toBe(5);
+    expect(row[0]?.attention).toBe(true);
+  });
+
+  test("a single app carries its own gap and badge", () => {
+    const row = buildRow([{ ...app("a", true), gap: "line", badge: 4 }]);
+    expect([row[0]?.gap, row[0]?.badge, row[0]?.attention]).toEqual(["line", 4, false]);
   });
 
   test("apps without a group stay single", () => {

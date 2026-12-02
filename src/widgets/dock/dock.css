@@ -87,6 +87,20 @@
     --bump-w calc(240ms * var(--speed)) var(--ease-out);
 }
 
+/* The icon sizes: the bar, an icon's slot and the icon itself (keep in sync with
+   dock-sizes.ts and dock/geometry.rs). Medium is the default above. */
+.dock-stage[data-size="small"] {
+  --bar-h: 48px;
+  --item: 38px;
+  --icon: 26px;
+}
+
+.dock-stage[data-size="large"] {
+  --bar-h: 68px;
+  --item: 56px;
+  --icon: 40px;
+}
+
 /* The volume shows: the small dock pours up out of the dock's top edge. */
 .dock-stage[data-bump="true"] {
   --bump-w: var(--bump-full-w);
@@ -545,6 +559,13 @@ html[data-theme="light"] .dock-stage {
   overflow: visible;
 }
 
+/* The glyphs of Start, Desktops and Settings follow the icon size (21px at medium). */
+.dock-item--start svg,
+.dock-glyph {
+  width: calc(var(--icon) * 0.65);
+  height: calc(var(--icon) * 0.65);
+}
+
 /* Start, Desktops and Settings stay out of the dock's wave (no rise, no
    growth): each answers the pointer with its own motion, drawn from its glyph. */
 .dock-item--start,
@@ -704,9 +725,52 @@ html[data-theme="light"] .dock-stage {
 .dock-row__separator {
   flex: none;
   width: 1px;
-  height: 26px;
+  height: calc(var(--item) * 0.56);
   margin: 0 4px;
   background: var(--line-2);
+}
+
+/* Some room the user put between two icons. */
+.dock-row__space {
+  flex: none;
+  width: 14px;
+}
+
+/* What an icon has to tell: a number, or a dot when a window asks for attention.
+   It sits on the icon's corner and rides its growth under the pointer. */
+.dock-badge {
+  position: absolute;
+  top: 1px;
+  right: -1px;
+  z-index: 2;
+  display: grid;
+  place-items: center;
+  min-width: 16px;
+  height: 16px;
+  padding: 0 4px;
+  border-radius: 8px;
+  background: #ff453a;
+  color: #fff;
+  font-size: 10px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+  box-shadow:
+    0 0 0 2px rgb(0 0 0 / 0.28),
+    0 2px 5px rgb(0 0 0 / 0.35);
+  pointer-events: none;
+  animation: dock-dot-in 260ms var(--ease-liquid);
+}
+
+.dock-badge--dot {
+  top: 4px;
+  right: 3px;
+  min-width: 0;
+  width: 10px;
+  height: 10px;
+  padding: 0;
+  border-radius: 50%;
+  background: #ff9f0a;
 }
 
 @keyframes dock-item-in {

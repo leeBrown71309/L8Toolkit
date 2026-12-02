@@ -4,6 +4,7 @@
 use serde::{Deserialize, Serialize};
 
 use super::apps::DockApp;
+use crate::settings::Gap;
 
 /// What a menu entry does to the app it was opened on.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -17,6 +18,10 @@ pub enum MenuAction {
     Unpin,
     /// Takes the app out of its group.
     RemoveFromGroup,
+    /// A thin line, or some room, right after the app in the dock.
+    AddSeparator,
+    AddSpace,
+    RemoveGap,
     Reveal,
     /// Closes its windows (the count tells the label).
     Close,
@@ -44,6 +49,12 @@ pub fn app_entries(app: &DockApp) -> Vec<MenuEntry> {
         entries.push(entry(if app.pinned { MenuAction::Unpin } else { MenuAction::Pin }));
         if app.group.is_some() {
             entries.push(entry(MenuAction::RemoveFromGroup));
+        } else if app.pinned {
+            // A group's own menu places its gap; a lone pinned app has it here.
+            match app.gap {
+                None => entries.extend([entry(MenuAction::AddSeparator), entry(MenuAction::AddSpace)]),
+                Some(Gap::Line | Gap::Space) => entries.push(entry(MenuAction::RemoveGap)),
+            }
         }
         entries.push(entry(MenuAction::Reveal));
     }
@@ -74,6 +85,9 @@ mod tests {
             active: false,
             pinned,
             group: None,
+            gap: None,
+            badge: 0,
+            attention: false,
         }
     }
 
@@ -90,7 +104,17 @@ mod tests {
     #[test]
     fn pinned_apps_without_windows_open_and_unpin() {
         let actions: Vec<_> = app_entries(&app(0, true)).into_iter().map(|entry| entry.action).collect();
-        assert_eq!(actions, [MenuAction::Open, MenuAction::Unpin, MenuAction::Reveal]);
+        assert_eq!(
+            actions,
+            [MenuAction::Open, MenuAction::Unpin, MenuAction::AddSeparator, MenuAction::AddSpace, MenuAction::Reveal]
+        );
+    }
+
+    #[test]
+    fn a_pinned_app_with_a_gap_offers_to_take_it_away() {
+        let spaced = DockApp { gap: Some(Gap::Space), ..app(0, true) };
+        let actions: Vec<_> = app_entries(&spaced).into_iter().map(|entry| entry.action).collect();
+        assert_eq!(actions, [MenuAction::Open, MenuAction::Unpin, MenuAction::RemoveGap, MenuAction::Reveal]);
     }
 
     #[test]

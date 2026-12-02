@@ -1,4 +1,4 @@
-import { FolderOpen, type Icon, SquaresFour, X } from "@phosphor-icons/react";
+import { ArrowsOutLineHorizontal, Eraser, FolderOpen, type Icon, LineVertical, SquaresFour, X } from "@phosphor-icons/react";
 
 import { useI18n } from "../../../i18n/i18n-context";
 import type { MessageKey } from "../../../i18n/messages/en";
@@ -12,6 +12,9 @@ const ENTRIES: Record<ItemAction, { icon: Icon; labelKey: MessageKey; danger?: b
   openFolder: { icon: FolderOpen, labelKey: "dockItem.openFolder" },
   removeStack: { icon: X, labelKey: "dockItem.removeStack", danger: true },
   ungroup: { icon: SquaresFour, labelKey: "dockItem.ungroup" },
+  addSeparator: { icon: LineVertical, labelKey: "dockMenu.addSeparator" },
+  addSpace: { icon: ArrowsOutLineHorizontal, labelKey: "dockMenu.addSpace" },
+  removeGap: { icon: Eraser, labelKey: "dockMenu.removeGap" },
 };
 
 interface ItemMenuProps {

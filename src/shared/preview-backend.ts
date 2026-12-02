@@ -115,6 +115,8 @@ const DEFAULT_SETTINGS: AppSettings = {
     appearance: { theme: "dark", material: "solid", accent: "ember", customAccent: null, surfaceColor: null, compactFollowsTheme: false },
     pinned: [{ path: "C:\\Apps\\Mail.exe", name: "Mail" }],
     stacks: [{ path: "C:\\Users\\you\\Downloads", name: "Downloads" }],
+    iconSize: "medium",
+    showBadges: true,
     groupSize: 5,
     showRunningIndicators: true,
     showDesktops: true,

@@ -32,7 +32,7 @@ use tauri::{
 };
 
 pub use apps::DockApp;
-use geometry::{DockGeometry, BAR_HEIGHT, WINDOW_HEIGHT};
+use geometry::{bar_height, window_height, DockGeometry};
 pub use menu::MenuAction;
 pub use popover::{ItemAction, PreviewSlot, POPOVER_WINDOW_LABEL};
 pub use stacks::StackEntry;
@@ -42,7 +42,7 @@ use takeover::Takeover;
 pub use takeover::run_guard_if_requested as run_taskbar_guard_if_requested;
 
 use crate::platform::{self, ScreenRect, ShellVerb, SystemShortcut, VolumeState};
-use crate::settings::{DockMode, DockSettings, Material, PinnedApp, SettingsStore, StartMenuKind};
+use crate::settings::{DockMode, DockSettings, Gap, Material, PinnedApp, SettingsStore, StartMenuKind};
 use crate::settings_sync;
 use crate::settings_window::{self, SettingsSection};
 
@@ -301,7 +301,7 @@ fn create_window(app: &AppHandle, label: String) {
     tauri::async_runtime::spawn(async move {
         let created = WebviewWindowBuilder::new(&app, &label, WebviewUrl::App("index.html".into()))
             .title("L8 Dock")
-            .inner_size(DEFAULT_BAR_WIDTH, WINDOW_HEIGHT)
+            .inner_size(DEFAULT_BAR_WIDTH, window_height(settings(&app).icon_size))
             .decorations(false)
             .transparent(true)
             .shadow(false)
@@ -347,7 +347,8 @@ fn place(app: &AppHandle, label: &str) {
     };
     let scale = monitor.scale_factor();
     let screen = monitor_rect(&monitor);
-    let mode = settings(app).mode;
+    let dock_settings = settings(app);
+    let (mode, icon_size) = (dock_settings.mode, dock_settings.icon_size);
     let handle = window_handle(&window);
     let controller = app.state::<DockController>();
     let (bar_width, interactive, shown, was_reserved) = {
@@ -362,8 +363,8 @@ fn place(app: &AppHandle, label: &str) {
     let mut bottom = screen.3;
     let mut reserved_with = None;
     if mode == DockMode::Reserved {
-        let bar_height = (BAR_HEIGHT * scale).round() as i32;
-        match platform::reserve_bottom_edge(handle, screen, bar_height) {
+        let strip_height = (bar_height(icon_size) * scale).round() as i32;
+        match platform::reserve_bottom_edge(handle, screen, strip_height) {
             Ok(strip) => {
                 bottom = strip.3;
                 reserved_with = Some(platform::primary_taskbar_handle());
@@ -374,7 +375,7 @@ fn place(app: &AppHandle, label: &str) {
         platform::release_edge(handle);
     }
 
-    let geometry = DockGeometry::compute(screen, bottom, bar_width, scale);
+    let geometry = DockGeometry::compute(screen, bottom, bar_width, icon_size, scale);
     {
         let mut docks = controller.docks();
         let Some(state) = docks.get_mut(label) else {
@@ -801,6 +802,9 @@ fn group_of_key(apps: &[DockApp], key: &str) -> Option<(DockApp, Vec<DockApp>)> 
         active: members.iter().any(|member| member.active),
         pinned: true,
         group: Some(group.to_string()),
+        gap: None,
+        badge: members.iter().fold(0, |sum, member| sum.saturating_add(member.badge)),
+        attention: members.iter().any(|member| member.attention),
     };
     Some((stand_in, members))
 }
@@ -1010,11 +1014,16 @@ pub fn show_item_menu(app: &AppHandle, label: &str, kind: &str, id: &str, anchor
         }
         "group" => {
             let apps = app.state::<DockController>().shared().apps.clone();
-            let names: Vec<&str> = apps.iter().filter(|entry| entry.group.as_deref() == Some(id)).map(|entry| entry.name.as_str()).collect();
-            if names.is_empty() {
-                return;
+            let members: Vec<&DockApp> = apps.iter().filter(|entry| entry.group.as_deref() == Some(id)).collect();
+            let Some(last) = members.last() else { return };
+            let names: Vec<&str> = members.iter().map(|entry| entry.name.as_str()).collect();
+            // The gap after a group is the one its last app carries.
+            let mut entries = vec![ItemAction::Ungroup];
+            match last.gap {
+                None => entries.extend([ItemAction::AddSeparator, ItemAction::AddSpace]),
+                Some(_) => entries.push(ItemAction::RemoveGap),
             }
-            (ItemTarget::Group { id: id.to_string() }, names.join(", "), vec![ItemAction::Ungroup])
+            (ItemTarget::Group { id: id.to_string() }, names.join(", "), entries)
         }
         _ => return,
     };
@@ -1054,6 +1063,15 @@ pub fn item_action(app: &AppHandle, action: popover::ItemAction) {
         }),
         (ItemAction::Ungroup, Some(ItemTarget::StackGroup { id })) => update_stacks(app, |stacks| {
             stacks::ungroup_stacks(stacks, &id);
+        }),
+        (ItemAction::AddSeparator, Some(ItemTarget::Group { id })) => update_pins(app, |pinned| {
+            apps::set_group_gap(pinned, &id, Some(Gap::Line));
+        }),
+        (ItemAction::AddSpace, Some(ItemTarget::Group { id })) => update_pins(app, |pinned| {
+            apps::set_group_gap(pinned, &id, Some(Gap::Space));
+        }),
+        (ItemAction::RemoveGap, Some(ItemTarget::Group { id })) => update_pins(app, |pinned| {
+            apps::set_group_gap(pinned, &id, None);
         }),
         _ => {}
     }
@@ -1123,6 +1141,15 @@ pub fn menu_action(app: &AppHandle, action: MenuAction) {
         MenuAction::RemoveFromGroup => update_pins(app, |pinned| {
             apps::leave_group(pinned, &entry.id);
         }),
+        MenuAction::AddSeparator => update_pins(app, |pinned| {
+            apps::set_gap(pinned, &entry.id, Some(Gap::Line));
+        }),
+        MenuAction::AddSpace => update_pins(app, |pinned| {
+            apps::set_gap(pinned, &entry.id, Some(Gap::Space));
+        }),
+        MenuAction::RemoveGap => update_pins(app, |pinned| {
+            apps::set_gap(pinned, &entry.id, None);
+        }),
         MenuAction::Reveal => {
             if let Some(path) = &entry.executable {
                 if let Err(error) = platform::reveal_in_file_manager(path) {
@@ -1178,7 +1205,11 @@ fn update_pins(app: &AppHandle, change: impl FnOnce(&mut Vec<PinnedApp>)) {
 /// docks again; anything else just redraws the dock.
 pub fn settings_changed(app: &AppHandle, previous: &DockSettings) {
     let current = settings(app);
-    if current.enabled != previous.enabled || current.mode != previous.mode || current.all_screens != previous.all_screens {
+    if current.enabled != previous.enabled
+        || current.mode != previous.mode
+        || current.all_screens != previous.all_screens
+        || current.icon_size != previous.icon_size
+    {
         sync(app);
     } else if current.pinned != previous.pinned {
         refresh_apps(app);
@@ -1372,6 +1403,8 @@ fn screens_signature(app: &AppHandle) -> Vec<ScreenRect> {
 /// Polls the pointer, Explorer's taskbar, the screens and the open windows.
 /// Cheap: a few system calls per tick, and nothing at all while the dock is off.
 fn start_watcher(app: AppHandle) {
+    // Windows asking for attention put a dot on their app's icon.
+    platform::start_flash_watch();
     let spawned = thread::Builder::new().name("dock-watch".into()).spawn(move || {
         let mut tick = 0u32;
         let mut dwells: HashMap<String, PointerDwells> = HashMap::new();
