@@ -28,6 +28,10 @@ import "./popover.css";
 const WINDOW_PADDING = 16;
 /** The timer's default focus period, until the settings arrive. */
 const DEFAULT_FOCUS_MINUTES = 25;
+/** A blur this soon after the popover shows is the focus settling, not a click elsewhere. */
+const OPENING_GRACE_MS = 350;
+/** A blur counts only if the focus has not come back after this long. */
+const BLUR_RECHECK_MS = 120;
 
 /** The previews stand on the dock's top edge: no room under them (Rust places them flush). */
 function bottomPaddingOf(content: PopoverContent): number {
@@ -69,7 +73,11 @@ export function DockPopover() {
     setShown(null);
     setContent(value ? { generation, value } : null);
   });
-  useBackendEvent<number>(BACKEND_EVENTS.dockPopoverShown, setShown);
+  const shownAtRef = useRef(0);
+  useBackendEvent<number>(BACKEND_EVENTS.dockPopoverShown, (generation) => {
+    shownAtRef.current = performance.now();
+    setShown(generation);
+  });
   const [closing, setClosing] = useState<number | null>(null);
   useBackendEvent<number>(BACKEND_EVENTS.dockPopoverClosing, setClosing);
 
@@ -124,9 +132,27 @@ export function DockPopover() {
   // A menu closes when the user goes elsewhere, as every menu does.
   useEffect(() => {
     if (!content || content.value.kind === "previews") return;
-    const handleBlur = () => close(false);
+    let recheck: number | undefined;
+    // Windows hands the focus around while a panel opens (the dock is raised,
+    // the previous app lets go): a blur right then, or one that heals at once,
+    // is not the user going elsewhere. Closing on it made the panel flash and
+    // vanish.
+    const handleBlur = () => {
+      window.clearTimeout(recheck);
+      const sinceShown = performance.now() - shownAtRef.current;
+      const delay = sinceShown < OPENING_GRACE_MS ? OPENING_GRACE_MS - sinceShown + BLUR_RECHECK_MS : BLUR_RECHECK_MS;
+      recheck = window.setTimeout(() => {
+        if (!document.hasFocus()) close(false);
+      }, delay);
+    };
+    const handleFocus = () => window.clearTimeout(recheck);
     window.addEventListener("blur", handleBlur);
-    return () => window.removeEventListener("blur", handleBlur);
+    window.addEventListener("focus", handleFocus);
+    return () => {
+      window.clearTimeout(recheck);
+      window.removeEventListener("blur", handleBlur);
+      window.removeEventListener("focus", handleFocus);
+    };
   }, [content, close]);
 
   if (!content) return null;
