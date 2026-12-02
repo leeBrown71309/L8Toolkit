@@ -575,6 +575,12 @@ pub fn status_area_tray_click(app: AppHandle, id: String, click: platform::TrayC
     tray::click(&app, &id, click, x, y)
 }
 
+/// The items of the pill, dragged into a new order.
+#[tauri::command]
+pub fn status_area_set_items(app: AppHandle, items: Vec<crate::settings::StatusItem>) {
+    status_area::set_items(&app, &items);
+}
+
 /// Switches the Bluetooth radio.
 #[tauri::command]
 pub async fn status_area_set_bluetooth(on: bool) -> Result<(), String> {

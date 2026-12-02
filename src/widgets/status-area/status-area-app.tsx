@@ -8,6 +8,8 @@ import { useBackendEvent } from "../../shared/use-backend-event";
 import { useWallpaper } from "../dock/use-dock";
 import { useStatusItems } from "./items/status-items";
 import { levelForWheel } from "./level";
+import { reorderShown } from "./status-order";
+import { useStatusReorder } from "./use-status-reorder";
 import {
   bodyBox,
   computeShape,
@@ -35,6 +37,9 @@ const FALLBACK_SETTINGS: StatusAreaSettings = {
 
 /** Leaving the pill and its tongue for this long folds the tongue (crossing a gap does not). */
 const FOLD_DELAY_MS = 160;
+
+/** A dropped item shows in its new place at once; this long after, a guess Rust did not confirm is dropped. */
+const PENDING_ORDER_MS = 1500;
 
 interface Size {
   width: number;
@@ -134,13 +139,29 @@ export function StatusAreaApp() {
   const now = useMinuteClock();
   const [mode, setMode] = useState<StatusMode>("idle");
   const closePanel = useCallback(() => setMode("idle"), []);
-  const items = useStatusItems({ settings, power, sound, network, tray, bluetooth, now, closePanel });
+  // An item dropped in a new place shows there at once; the saved order replaces the guess.
+  const [pendingOrder, setPendingOrder] = useState<StatusItem[] | null>(null);
+  useEffect(() => {
+    setPendingOrder(null);
+  }, [settings.items]);
+  useEffect(() => {
+    if (!pendingOrder) return;
+    const timer = window.setTimeout(() => setPendingOrder(null), PENDING_ORDER_MS);
+    return () => window.clearTimeout(timer);
+  }, [pendingOrder]);
+  const shownSettings = useMemo(
+    () => (pendingOrder ? { ...settings, items: pendingOrder } : settings),
+    [settings, pendingOrder],
+  );
+  const items = useStatusItems({ settings: shownSettings, power, sound, network, tray, bluetooth, now, closePanel });
 
   const [hovered, setHovered] = useState<StatusItem | null>(null);
   const [panelItem, setPanelItem] = useState<StatusItem | null>(null);
   const [anchorX, setAnchorX] = useState(0);
   const entered = useEntrance();
-  const present = entered && settings.enabled && (visibleAtRest || mode !== "idle");
+  // An item being carried keeps the pill out, even when it folds at rest: it folds after the drop.
+  const [carrying, setCarrying] = useState(false);
+  const present = entered && settings.enabled && (visibleAtRest || mode !== "idle" || carrying);
 
   const rowRef = useRef<HTMLDivElement>(null);
   const summaryRef = useRef<HTMLDivElement>(null);
@@ -211,6 +232,22 @@ export function StatusAreaApp() {
     foldTimer.current = window.setTimeout(fold, FOLD_DELAY_MS);
   }, [fold]);
 
+  // Dragging an item along the pill puts it elsewhere; the order is saved with the settings.
+  useStatusReorder(rowRef, {
+    onStart: () => {
+      cancelFold();
+      setCarrying(true);
+      if (modeRef.current === "hover") setMode("idle");
+    },
+    onEnd: () => setCarrying(false),
+    onMove: (key, to) => {
+      const next = reorderShown(settings.items, items.map((view) => view.key), key, to);
+      if (!next) return;
+      setPendingOrder(next);
+      runAction(backend.statusAreaSetItems(next), "move the status item");
+    },
+  });
+
   const hoverItem = useCallback(
     (item: StatusItem) => {
       cancelFold();
@@ -257,6 +294,8 @@ export function StatusAreaApp() {
   });
 
   const onPointerMove = (event: React.PointerEvent) => {
+    // An item being carried opens no tongue.
+    if (rowRef.current?.dataset.reordering) return;
     const item = itemAt(event.target);
     if (item) {
       hoverItem(item);

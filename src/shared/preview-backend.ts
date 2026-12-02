@@ -421,6 +421,10 @@ export function createPreviewBackend(): Backend {
     statusAreaSetAppMute: (id, muted) => status.setAppMute(id, muted),
     statusAreaTrayClick: (id, click) => status.trayClick(id, click),
     statusAreaSetBluetooth: (on) => status.setBluetooth(on),
+    statusAreaSetItems: async (items) => {
+      snapshot = { ...snapshot, settings: { ...snapshot.settings, statusArea: { ...snapshot.settings.statusArea, items } } };
+      emit("settings:changed", snapshot);
+    },
     statusAreaWatchNetworks: (watched) => status.watchNetworks(watched),
     statusAreaConnectWifi: (_adapter, ssid) => status.connectWifi(ssid),
     statusAreaDisconnectWifi: () => status.disconnectWifi(),

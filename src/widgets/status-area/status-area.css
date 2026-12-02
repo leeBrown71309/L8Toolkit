@@ -213,11 +213,32 @@
     background-color 140ms var(--ease-out),
     color 200ms var(--ease-out),
     transform 140ms var(--ease-out),
+    translate 220ms var(--ease-out),
     filter 200ms var(--ease-out);
 }
 
 .status-item:hover {
   background: var(--status-hover);
+}
+
+/* An item being carried along the pill (use-status-reorder): it follows the
+   pointer, the others step aside through `translate`. */
+.status-row[data-reordering] {
+  cursor: grabbing;
+}
+
+.status-row[data-reordering] .status-item:not([data-dragging]) {
+  background: transparent;
+}
+
+.status-item[data-dragging] {
+  z-index: 2;
+  scale: 1.1;
+  background: var(--status-current);
+  cursor: grabbing;
+  transition:
+    scale 140ms var(--ease-out),
+    background-color 140ms var(--ease-out);
 }
 
 .status-item[data-current] {

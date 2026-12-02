@@ -27,7 +27,7 @@ use geometry::{WindowFrame, WINDOW_HEIGHT, WINDOW_WIDTH};
 
 use crate::notch;
 use crate::platform::{self, PowerMode, PowerStatus, ShellVerb};
-use crate::settings::{SettingsStore, StatusAreaSettings};
+use crate::settings::{SettingsStore, StatusAreaSettings, StatusItem};
 
 pub const WINDOW_LABEL: &str = "status-area";
 
@@ -202,6 +202,28 @@ pub fn settings_changed(app: &AppHandle, previous: &StatusAreaSettings) {
     }
     // The background apps item may have been switched on or off.
     tray::sync(app);
+}
+
+/// The shown items in the order the user dragged them into on the pill. Only
+/// a reordering of the items already shown counts: a stale page cannot show or
+/// hide one.
+pub fn set_items(app: &AppHandle, wanted: &[StatusItem]) {
+    let mut next = app.state::<SettingsStore>().get();
+    let Some(items) = reordered(&next.status_area.items, wanted) else {
+        return;
+    };
+    next.status_area.items = items;
+    if let Err(error) = crate::settings_sync::apply(app, next) {
+        log::warn!("Cannot save the status area's order: {error}");
+    }
+}
+
+/// `wanted` when it holds exactly the items of `current`, in another order.
+fn reordered(current: &[StatusItem], wanted: &[StatusItem]) -> Option<Vec<StatusItem>> {
+    let same_items = current.len() == wanted.len()
+        && wanted.iter().all(|item| current.contains(item))
+        && current.iter().all(|item| wanted.contains(item));
+    (same_items && current != wanted).then(|| wanted.to_vec())
 }
 
 /// A point of the page (CSS px) on the screen (physical px).
@@ -466,5 +488,29 @@ fn start_watcher(app: AppHandle) {
     });
     if let Err(error) = spawned {
         log::error!("Cannot start the status area watcher: {error}");
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use StatusItem::{Battery, Clock, Network, Sound};
+
+    #[test]
+    fn a_new_order_of_the_same_items_is_accepted() {
+        assert_eq!(reordered(&[Network, Sound, Clock], &[Clock, Network, Sound]), Some(vec![Clock, Network, Sound]));
+    }
+
+    #[test]
+    fn the_same_order_changes_nothing() {
+        assert_eq!(reordered(&[Network, Sound], &[Network, Sound]), None);
+    }
+
+    #[test]
+    fn an_order_that_adds_drops_or_repeats_an_item_is_refused() {
+        assert_eq!(reordered(&[Network, Sound], &[Network, Sound, Battery]), None, "an item more");
+        assert_eq!(reordered(&[Network, Sound], &[Network]), None, "an item less");
+        assert_eq!(reordered(&[Network, Sound], &[Sound, Sound]), None, "a repeated item");
+        assert_eq!(reordered(&[Network, Sound], &[Sound, Battery]), None, "another item");
     }
 }
