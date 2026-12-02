@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
 import { backend, BACKEND_EVENTS } from "../../shared/backend";
 import type { UpdateState } from "../../shared/types";
@@ -70,5 +70,16 @@ export function useUpdateNotice(): UpdateNotice {
     backend.updateInstall().catch((error: unknown) => console.error("Cannot install the update", error));
   }, []);
 
-  return { notice: stage !== null && stage.version !== dismissed ? stage : null, dismiss, install };
+  const notice = stage !== null && stage.version !== dismissed ? stage : null;
+
+  // A short sound, once per version, as its notice first appears (not again
+  // for a retried install or a periodic check that finds the same update).
+  const chimedVersionRef = useRef<string | null>(null);
+  useEffect(() => {
+    if (notice?.stage !== "available" || chimedVersionRef.current === notice.version) return;
+    chimedVersionRef.current = notice.version;
+    backend.notchPlayNoticeSound().catch((error: unknown) => console.error("Cannot play the notice sound", error));
+  }, [notice]);
+
+  return { notice, dismiss, install };
 }

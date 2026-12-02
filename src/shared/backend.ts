@@ -123,6 +123,8 @@ export interface Backend {
   notchSetLayout(bubble: boolean, idleWidth: number): Promise<void>;
   /** A notice stays on the folded notch: its window stays visible and takes clicks over it. */
   notchSetNotice(active: boolean): Promise<void>;
+  /** A short system sound, as the update notice appears. */
+  notchPlayNoticeSound(): Promise<void>;
   /** Opens Settings on the Updates section. */
   openUpdatesSettings(): Promise<void>;
   dockState(): Promise<DockSnapshot>;
@@ -248,6 +250,7 @@ const tauriBackend: Backend = {
   timerCommand: (request) => invoke("timer_command", { request }),
   notchSetLayout: (bubble, idleWidth) => invoke("notch_set_layout", { bubble, idleWidth }),
   notchSetNotice: (active) => invoke("notch_set_notice", { active }),
+  notchPlayNoticeSound: () => invoke("notch_play_notice_sound"),
   openUpdatesSettings: () => invoke("open_updates_settings"),
   dockState: () => invoke("dock_state"),
   dockActivate: (id) => invoke("dock_activate", { id }),

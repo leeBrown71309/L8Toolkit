@@ -132,6 +132,7 @@ pub fn run() {
             commands::timer_command,
             commands::notch_set_layout,
             commands::notch_set_notice,
+            commands::notch_play_notice_sound,
             commands::open_updates_settings,
             commands::dock_state,
             commands::dock_activate,

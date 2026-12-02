@@ -197,6 +197,12 @@ pub fn notch_set_notice(app: AppHandle, active: bool) {
     notch::set_notice(&app, active);
 }
 
+/// The update notice just appeared: a short sound draws the eye to it.
+#[tauri::command]
+pub fn notch_play_notice_sound() {
+    platform::play_notification_sound();
+}
+
 /// The update notice was clicked: Settings opens on its Updates section.
 #[tauri::command]
 pub fn open_updates_settings(app: AppHandle) {

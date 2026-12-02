@@ -348,6 +348,9 @@ pub fn window_frame_size(_handle: isize) -> Option<(i32, i32)> {
     None
 }
 
+/// No notification sound on this platform yet.
+pub fn play_notification_sound() {}
+
 pub fn send_system_shortcut(_shortcut: crate::platform::SystemShortcut) -> Result<(), String> {
     unsupported()
 }

@@ -1,5 +1,6 @@
 //! Windows implementation of the platform layer.
 
+mod alert_sound;
 mod app_windows;
 mod apps;
 mod bluetooth;
@@ -32,6 +33,7 @@ mod virtual_desktops;
 mod volume;
 mod window;
 
+pub use alert_sound::play_notification_sound;
 pub use app_windows::{activate_window, close_window, list_app_windows, minimize_window, window_process};
 pub use apps::enumerate_installed_apps;
 pub use bluetooth::{bluetooth_snapshot, set_bluetooth, watch_bluetooth};

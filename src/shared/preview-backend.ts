@@ -351,6 +351,7 @@ export function createPreviewBackend(): Backend {
     timerCommand: async (request) => timer.apply(request),
     notchSetLayout: async () => undefined,
     notchSetNotice: async () => undefined,
+    notchPlayNoticeSound: async () => console.info("[preview] notice sound"),
     openUpdatesSettings: async () => console.info("[preview] open the Updates settings"),
     dockState: async () => dock.snapshot(),
     dockActivate: async (id) => dock.activate(id),
