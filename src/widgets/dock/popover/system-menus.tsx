@@ -24,6 +24,7 @@ import {
   Terminal,
   TreeStructure,
   WifiHigh,
+  X,
 } from "@phosphor-icons/react";
 
 import { useI18n } from "../../../i18n/i18n-context";
@@ -112,6 +113,7 @@ export function DesktopsMenu({ desktops, shown, onClose }: SystemMenuProps & { d
   const { t } = useI18n();
   const failed = (error: unknown) => console.error("Cannot reach the desktops", error);
   const tileStyle = (position: number) => ({ "--desk-i": position }) as CSSProperties;
+  const canClose = desktops.length > 1;
   return (
     <MenuShell label={t("dockDesktops.label")} shown={shown} onClose={onClose} className="menu--desktops" grid>
       <div className="desk-head">
@@ -130,40 +132,58 @@ export function DesktopsMenu({ desktops, shown, onClose }: SystemMenuProps & { d
       <div className="desk-grid">
         {desktops.map((desktop, index) => {
           const name = desktop.name ?? t("dockDesktops.default", { number: String(index + 1) });
+          const close = () => backend.dockCloseDesktop(index).catch(failed);
           return (
-            <button
-              key={index}
-              type="button"
-              className="desk-tile"
-              role="menuitemradio"
-              aria-checked={desktop.current}
-              data-menu-item=""
-              data-checked={desktop.current}
-              style={tileStyle(index)}
-              title={name}
-              onClick={() => backend.dockSwitchDesktop(index).catch(failed)}
-            >
-              <span className="desk-tile__screen" aria-hidden="true">
-                <span className="desk-tile__number">{index + 1}</span>
-                <span className="desk-tile__base" />
-              </span>
-              <span className="desk-tile__name">{name}</span>
-            </button>
+            <div key={index} className="desk-cell" style={tileStyle(index)}>
+              <button
+                type="button"
+                className="desk-tile"
+                role="menuitemradio"
+                aria-checked={desktop.current}
+                data-menu-item=""
+                data-checked={desktop.current}
+                title={name}
+                onClick={() => backend.dockSwitchDesktop(index).catch(failed)}
+                onKeyDown={(event) => {
+                  if (event.key === "Delete" && canClose) close();
+                }}
+              >
+                <span className="desk-tile__screen" aria-hidden="true">
+                  <span className="desk-tile__number">{index + 1}</span>
+                  <span className="desk-tile__base" />
+                </span>
+                <span className="desk-tile__name">{name}</span>
+              </button>
+              {/* With a single desktop there is nothing to close. Keyboard: Delete on the tile. */}
+              {canClose && (
+                <button
+                  type="button"
+                  className="desk-cell__close"
+                  tabIndex={-1}
+                  aria-label={t("dockDesktops.close", { name })}
+                  title={t("dockDesktops.close", { name })}
+                  onClick={close}
+                >
+                  <X size={10} weight="bold" aria-hidden="true" />
+                </button>
+              )}
+            </div>
           );
         })}
-        <button
-          type="button"
-          className="desk-tile desk-tile--new"
-          role="menuitem"
-          data-menu-item=""
-          style={tileStyle(desktops.length)}
-          onClick={() => backend.dockNewDesktop().catch(failed)}
-        >
-          <span className="desk-tile__screen" aria-hidden="true">
-            <Plus size={18} />
-          </span>
-          <span className="desk-tile__name">{t("dockDesktops.new")}</span>
-        </button>
+        <div className="desk-cell" style={tileStyle(desktops.length)}>
+          <button
+            type="button"
+            className="desk-tile desk-tile--new"
+            role="menuitem"
+            data-menu-item=""
+            onClick={() => backend.dockNewDesktop().catch(failed)}
+          >
+            <span className="desk-tile__screen" aria-hidden="true">
+              <Plus size={18} />
+            </span>
+            <span className="desk-tile__name">{t("dockDesktops.new")}</span>
+          </button>
+        </div>
       </div>
     </MenuShell>
   );

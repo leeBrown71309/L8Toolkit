@@ -317,6 +317,11 @@ pub fn dock_switch_desktop(app: AppHandle, index: usize) {
 }
 
 #[tauri::command]
+pub fn dock_close_desktop(app: AppHandle, index: usize) {
+    dock::close_desktop(&app, index);
+}
+
+#[tauri::command]
 pub fn dock_new_desktop(app: AppHandle) {
     dock::new_desktop(&app);
 }

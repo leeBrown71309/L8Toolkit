@@ -156,6 +156,8 @@ export interface Backend {
   dockDesktops(anchorX: number): Promise<void>;
   dockSwitchDesktop(index: number): Promise<void>;
   dockNewDesktop(): Promise<void>;
+  /** Closes the desktop at this position (never the last one). */
+  dockCloseDesktop(index: number): Promise<void>;
   /** Windows' Task View. */
   dockTaskView(): Promise<void>;
   /** The wheel over the dock: `steps` volume steps, up when positive; null when the setting is off. */
@@ -266,6 +268,7 @@ const tauriBackend: Backend = {
   dockDesktops: (anchorX) => invoke("dock_desktops", { anchorX }),
   dockSwitchDesktop: (index) => invoke("dock_switch_desktop", { index }),
   dockNewDesktop: () => invoke("dock_new_desktop"),
+  dockCloseDesktop: (index) => invoke("dock_close_desktop", { index }),
   dockTaskView: () => invoke("dock_task_view"),
   dockVolume: (steps) => invoke("dock_volume", { steps }),
   dockSetWidth: (width) => invoke("dock_set_width", { width }),

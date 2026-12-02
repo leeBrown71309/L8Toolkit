@@ -290,6 +290,7 @@ export const en = {
   "dockDesktops.label": "Virtual desktops",
   "dockDesktops.default": "Desktop {number}",
   "dockDesktops.new": "New desktop",
+  "dockDesktops.close": "Close {name}",
   "dockDesktops.taskView": "Task View",
   "dockSettings.buttons": "Buttons",
   "dockSettings.desktops": "Desktops",

@@ -592,17 +592,41 @@ pub fn show_desktops(app: &AppHandle, label: &str, anchor_x: f64) {
 /// Windows animates each step from one desktop to the next.
 const DESKTOP_STEP_DELAY: Duration = Duration::from_millis(140);
 
-/// Goes to a desktop by its position, one of Windows' own steps at a time.
-pub fn switch_desktop(app: &AppHandle, index: usize) {
-    popover::close(app, false);
+/// Goes to the desktop at `index`, one of Windows' own steps at a time.
+/// Blocks while Windows animates: call it off the main thread.
+fn step_to_desktop(index: usize) -> Result<(), String> {
     let current = platform::virtual_desktops().current;
     let shortcut = if index > current { SystemShortcut::NextDesktop } else { SystemShortcut::PreviousDesktop };
+    for _ in 0..index.abs_diff(current) {
+        platform::send_system_shortcut(shortcut)?;
+        thread::sleep(DESKTOP_STEP_DELAY);
+    }
+    Ok(())
+}
+
+/// Goes to a desktop by its position.
+pub fn switch_desktop(app: &AppHandle, index: usize) {
+    popover::close(app, false);
     thread::spawn(move || {
-        for _ in 0..index.abs_diff(current) {
-            if let Err(error) = platform::send_system_shortcut(shortcut) {
-                return log::warn!("{error}");
-            }
-            thread::sleep(DESKTOP_STEP_DELAY);
+        if let Err(error) = step_to_desktop(index) {
+            log::warn!("{error}");
+        }
+    });
+}
+
+/// Closes the desktop at `index`: Windows only closes the current one, so it
+/// is visited first. Its windows move to the desktop before it. The last
+/// desktop is never closed.
+pub fn close_desktop(app: &AppHandle, index: usize) {
+    popover::close(app, false);
+    thread::spawn(move || {
+        if platform::virtual_desktops().names.len() < 2 {
+            return;
+        }
+        let outcome = step_to_desktop(index)
+            .and_then(|()| platform::send_system_shortcut(SystemShortcut::CloseDesktop));
+        if let Err(error) = outcome {
+            log::warn!("{error}");
         }
     });
 }

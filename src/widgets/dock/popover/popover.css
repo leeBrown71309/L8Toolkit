@@ -241,14 +241,10 @@ html[data-theme="light"] .menu-item[data-tone="danger"]:focus-visible {
   gap: 8px;
 }
 
-.desk-tile {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
+/* A tile and its close button, which sits over the tile's corner. */
+.desk-cell {
+  position: relative;
   width: 104px;
-  padding: 0;
-  text-align: left;
-  outline: none;
   /* The tiles rise in, one after the other, as the menu shows. */
   opacity: 0;
   transform: translateY(6px) scale(0.97);
@@ -258,9 +254,55 @@ html[data-theme="light"] .menu-item[data-tone="danger"]:focus-visible {
   transition-delay: calc(var(--desk-i, 0) * 28ms);
 }
 
-.menu--desktops[data-shown="true"] .desk-tile {
+.menu--desktops[data-shown="true"] .desk-cell {
   opacity: 1;
   transform: none;
+}
+
+.desk-tile {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  width: 100%;
+  padding: 0;
+  text-align: left;
+  outline: none;
+}
+
+.desk-cell__close {
+  position: absolute;
+  top: 5px;
+  right: 5px;
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 6px;
+  color: var(--text-2);
+  background: color-mix(in srgb, var(--ink-1) 70%, transparent);
+  box-shadow: inset 0 0 0 1px var(--line-2);
+  opacity: 0;
+  transform: scale(0.85);
+  transition:
+    opacity 120ms ease,
+    transform 140ms var(--ease-out),
+    background-color 120ms ease,
+    color 120ms ease;
+}
+
+.desk-cell:hover .desk-cell__close,
+.desk-cell:focus-within .desk-cell__close {
+  opacity: 1;
+  transform: none;
+}
+
+.desk-cell__close:hover {
+  background: color-mix(in srgb, #e5484d 85%, transparent);
+  color: #fff;
+}
+
+.desk-cell__close:active {
+  transform: scale(0.92);
 }
 
 .desk-tile__screen {
@@ -346,7 +388,7 @@ html[data-theme="light"] .menu-item[data-tone="danger"]:focus-visible {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .desk-tile {
+  .desk-cell {
     transform: none;
     transition-delay: 0ms;
   }

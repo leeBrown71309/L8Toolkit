@@ -151,6 +151,7 @@ pub fn run() {
             commands::dock_desktops,
             commands::dock_switch_desktop,
             commands::dock_new_desktop,
+            commands::dock_close_desktop,
             commands::dock_task_view,
             commands::dock_volume,
             commands::dock_hide_previews,

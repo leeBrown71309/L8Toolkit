@@ -289,6 +289,7 @@ export const fr: Record<MessageKey, string> = {
   "dockDesktops.label": "Bureaux virtuels",
   "dockDesktops.default": "Bureau {number}",
   "dockDesktops.new": "Nouveau bureau",
+  "dockDesktops.close": "Fermer {name}",
   "dockDesktops.taskView": "Vue des tâches",
   "dockSettings.buttons": "Boutons",
   "dockSettings.desktops": "Bureaux",

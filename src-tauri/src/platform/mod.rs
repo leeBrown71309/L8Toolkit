@@ -413,6 +413,8 @@ pub enum SystemShortcut {
     TaskView,
     /// Ctrl+Win+D
     NewDesktop,
+    /// Ctrl+Win+F4: closes the current desktop, its windows go to the one before.
+    CloseDesktop,
     /// Ctrl+Win+Left
     PreviousDesktop,
     /// Ctrl+Win+Right
