@@ -197,7 +197,7 @@ pub struct DockSettings {
     pub running_indicator: RunningIndicator,
     /// A button listing the virtual desktops (switch, add), after Start.
     pub show_desktops: bool,
-    /// A button opening L8 Toolkit's settings, at the end of the dock.
+    /// A button opening L8 Toolkit's settings, next to Start.
     pub show_settings_button: bool,
     pub start_menu: StartMenuKind,
     /// The Start panel's phone card (Phone Link), for those who use it.
@@ -222,7 +222,7 @@ impl Default for DockSettings {
             show_running_indicators: true,
             running_indicator: RunningIndicator::default(),
             show_desktops: false,
-            show_settings_button: false,
+            show_settings_button: true,
             start_menu: StartMenuKind::L8,
             start_show_phone: false,
             start_backdrop: true,

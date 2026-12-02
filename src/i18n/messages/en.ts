@@ -295,7 +295,7 @@ export const en = {
   "dockSettings.desktops": "Desktops",
   "dockSettings.desktops.description": "A button after Start that lists your virtual desktops, switches between them and adds one.",
   "dockSettings.settingsButton": "Settings shortcut",
-  "dockSettings.settingsButton.description": "A button at the end of the dock that opens L8 Toolkit's settings.",
+  "dockSettings.settingsButton.description": "A button next to Start that opens L8 Toolkit's settings.",
   "dockSettings.wheelVolume": "Volume with the wheel",
   "dockSettings.wheelVolume.description": "Turn the mouse wheel over the dock to raise or lower the volume.",
   "dockSettings.volumePercent": "Volume percentage",

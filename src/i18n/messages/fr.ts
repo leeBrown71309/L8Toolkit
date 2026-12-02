@@ -295,7 +295,7 @@ export const fr: Record<MessageKey, string> = {
   "dockSettings.desktops.description":
     "Un bouton après Démarrer qui liste vos bureaux virtuels, passe de l'un à l'autre et en ajoute un.",
   "dockSettings.settingsButton": "Raccourci vers les paramètres",
-  "dockSettings.settingsButton.description": "Un bouton au bout du dock qui ouvre les paramètres de L8 Toolkit.",
+  "dockSettings.settingsButton.description": "Un bouton à côté de Démarrer qui ouvre les paramètres de L8 Toolkit.",
   "dockSettings.wheelVolume": "Volume à la molette",
   "dockSettings.wheelVolume.description": "Tournez la molette de la souris sur le dock pour monter ou baisser le volume.",
   "dockSettings.volumePercent": "Pourcentage du volume",

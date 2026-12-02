@@ -272,6 +272,20 @@ export function DockApp() {
             </span>
           </button>
         )}
+        {dock?.showSettingsButton && (
+          <button
+            type="button"
+            className="dock-item dock-item--system"
+            data-dock-item=""
+            aria-label={t("dock.settings")}
+            title={t("dock.settings")}
+            onClick={openSettings}
+          >
+            <span className="dock-item__icon">
+              <GearSix size={21} />
+            </span>
+          </button>
+        )}
         {apps.length > 0 && <span className="dock-row__separator" aria-hidden="true" />}
         {apps.map((app, index) => (
           <Fragment key={app.id}>
@@ -290,23 +304,6 @@ export function DockApp() {
             />
           </Fragment>
         ))}
-        {dock?.showSettingsButton && (
-          <>
-            <span className="dock-row__separator" aria-hidden="true" />
-            <button
-              type="button"
-              className="dock-item dock-item--system"
-              data-dock-item=""
-              aria-label={t("dock.settings")}
-              title={t("dock.settings")}
-              onClick={openSettings}
-            >
-              <span className="dock-item__icon">
-                <GearSix size={21} />
-              </span>
-            </button>
-          </>
-        )}
       </div>
     </div>
   );
