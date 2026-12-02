@@ -457,14 +457,16 @@ html[data-theme="light"] .dock-stage {
   overflow: visible;
 }
 
-/* Start stays out of the dock's wave (no rise, no growth): it answers the
-   pointer with its own motion, drawn from its glyph. */
-.dock-item--start {
+/* Start, Desktops and Settings stay out of the dock's wave (no rise, no
+   growth): each answers the pointer with its own motion, drawn from its glyph. */
+.dock-item--start,
+.dock-item--system {
   transform: none;
 }
 
-/* Nothing rises, so no tail is needed below it. */
-.dock-item--start::after {
+/* Nothing rises, so no tail is needed below them. */
+.dock-item--start::after,
+.dock-item--system::after {
   height: 8px;
 }
 
