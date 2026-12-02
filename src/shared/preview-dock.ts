@@ -7,25 +7,32 @@ type Emit = (event: string, payload: unknown) => void;
  * Sample apps for the browser preview. Their icons come from
  * `preview-icons.local/` when this PC has it (see preview-icons.ts).
  */
-const PREVIEW_DOCK_APPS: DockApp[] = [
-  { id: "explorer", executable: previewIconTarget("File Explorer"), name: "File Explorer", windows: [], active: false, pinned: true },
-  { id: "outlook", executable: previewIconTarget("Outlook"), name: "Outlook", windows: [], active: false, pinned: true },
-  {
-    id: "chrome",
-    executable: previewIconTarget("Google Chrome"),
-    name: "Google Chrome",
-    windows: [
-      { handle: 2, title: "Inbox", minimized: false },
-      { handle: 3, title: "Docs", minimized: false },
-    ],
-    active: true,
+/** A sample app: no badge, no gap, not in a group, unless the sample says so. */
+function sample(app: Pick<DockApp, "id" | "name"> & Partial<DockApp>): DockApp {
+  return {
+    executable: previewIconTarget(app.name),
+    windows: [],
+    active: false,
     pinned: false,
-  },
-  { id: "code", executable: previewIconTarget("Visual Studio Code"), name: "Visual Studio Code", windows: [{ handle: 4, title: "main.rs", minimized: false }], active: false, pinned: false },
-  { id: "discord", executable: previewIconTarget("Discord"), name: "Discord", windows: [{ handle: 6, title: "Friends", minimized: false }], active: false, pinned: false },
-  { id: "figma", executable: previewIconTarget("Figma"), name: "Figma", windows: [{ handle: 7, title: "Dock redesign", minimized: false }], active: false, pinned: false },
-  { id: "terminal", executable: previewIconTarget("Windows Terminal"), name: "Windows Terminal", windows: [{ handle: 5, title: "bun run dev", minimized: true }], active: false, pinned: false },
-  { id: "steam", executable: previewIconTarget("Steam"), name: "Steam", windows: [{ handle: 8, title: "Library", minimized: false }], active: false, pinned: false },
+    group: null,
+    gap: null,
+    badge: 0,
+    attention: false,
+    ...app,
+  };
+}
+
+const win = (handle: number, title: string, minimized = false) => ({ handle, title, minimized });
+
+const PREVIEW_DOCK_APPS: DockApp[] = [
+  sample({ id: "explorer", name: "File Explorer", pinned: true, group: "g1" }),
+  sample({ id: "outlook", name: "Outlook", pinned: true, group: "g1", gap: "line", badge: 3 }),
+  sample({ id: "code", name: "Visual Studio Code", pinned: true, gap: "space", windows: [win(4, "main.rs")] }),
+  sample({ id: "discord", name: "Discord", pinned: true, badge: 12, windows: [win(6, "(12) Friends")] }),
+  sample({ id: "chrome", name: "Google Chrome", active: true, windows: [win(2, "Inbox"), win(3, "Docs")] }),
+  sample({ id: "figma", name: "Figma", windows: [win(7, "Dock redesign")] }),
+  sample({ id: "terminal", name: "Windows Terminal", windows: [win(5, "bun run dev", true)] }),
+  sample({ id: "steam", name: "Steam", attention: true, windows: [win(8, "Library")] }),
 ];
 
 /**

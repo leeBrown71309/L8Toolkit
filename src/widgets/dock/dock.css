@@ -64,8 +64,9 @@
   --dock-h: var(--bar-h);
   --dock-r: 20px;
   --dock-shoulder: 16px;
-  /* The small dock: folded into the dock until the volume shows. */
-  --bump-full-w: 212px;
+  /* The small dock: folded into the dock until the volume shows. Never wider
+     than the dock's flat top edge: it rises out of the dock, it never hangs over it. */
+  --bump-full-w: min(212px, calc(var(--dock-w) - 2 * (var(--dock-r) + var(--dock-shoulder)) - 8px));
   --bump-full-h: 34px;
   --bump-w: calc(var(--bump-full-w) * 0.6);
   --bump-h: 0px;
@@ -84,6 +85,20 @@
     --dock-shoulder calc(380ms * var(--speed)) var(--ease-drawer),
     --bump-h calc(200ms * var(--speed)) var(--ease-out),
     --bump-w calc(240ms * var(--speed)) var(--ease-out);
+}
+
+/* The icon sizes: the bar, an icon's slot and the icon itself (keep in sync with
+   dock-sizes.ts and dock/geometry.rs). Medium is the default above. */
+.dock-stage[data-size="small"] {
+  --bar-h: 48px;
+  --item: 38px;
+  --icon: 26px;
+}
+
+.dock-stage[data-size="large"] {
+  --bar-h: 68px;
+  --item: 56px;
+  --icon: 40px;
 }
 
 /* The volume shows: the small dock pours up out of the dock's top edge. */
@@ -369,8 +384,95 @@ html[data-theme="light"] .dock-stage {
   transform: translateY(calc(var(--mag, 0) * -1 * var(--lift))) scale(calc(1 + var(--mag, 0) * var(--grow)));
   transition:
     transform 160ms var(--ease-out),
+    translate 220ms var(--ease-out),
+    scale 160ms var(--ease-out),
     color 160ms ease;
   -webkit-tap-highlight-color: transparent;
+}
+
+/* A group of apps: a tile of their icons, like a folder on a phone. */
+.dock-group__tile {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 2px;
+  place-items: center;
+  width: calc(var(--item) - 12px);
+  height: calc(var(--item) - 12px);
+  padding: 4px;
+  border-radius: 12px;
+  background: var(--fill-3);
+  box-shadow: inset 0 0 0 1px var(--line-2);
+}
+
+.dock-group__icon {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.dock-group__icon--fallback {
+  display: grid;
+  place-items: center;
+  font-size: 10px;
+  font-weight: 600;
+  color: var(--text-2);
+}
+
+/* The icon an app dragged over it would join: lit, as a folder about to take a file. */
+.dock-item[data-group-target="true"] {
+  scale: 1.14;
+  z-index: 5;
+}
+
+.dock-item[data-group-target="true"] .dock-group__tile,
+.dock-item[data-group-target="true"] .dock-item__icon {
+  box-shadow:
+    0 0 0 2px var(--accent),
+    0 0 14px -2px var(--accent-glow);
+}
+
+.dock-row[data-grouping] .dock-item[data-dragging="true"] {
+  scale: 0.8;
+  opacity: 0.85;
+}
+
+/* Where a folder dragged over the dock would become a stack. */
+.dock-item--ghost {
+  color: var(--accent);
+  pointer-events: none;
+  transform: none;
+  animation: dock-item-in 260ms var(--ease-liquid);
+}
+
+.dock-item--ghost .dock-item__icon {
+  width: calc(var(--item) - 8px);
+  height: calc(var(--item) - 8px);
+  border-radius: 12px;
+  border: 1.5px dashed var(--accent-line);
+  background: var(--accent-soft);
+}
+
+/* An icon being carried (dock-reorder): it follows the pointer, the wave and
+   the active pill sit out, and the others step aside through `translate`. */
+.dock-row[data-reordering] {
+  cursor: grabbing;
+}
+
+.dock-row[data-reordering] .dock-item {
+  --mag: 0 !important;
+}
+
+.dock-row[data-reordering] .dock-indicator {
+  opacity: 0 !important;
+}
+
+.dock-item[data-dragging="true"] {
+  z-index: 6;
+  scale: 1.12;
+  cursor: grabbing;
+  transition:
+    scale 160ms var(--ease-out),
+    color 160ms ease;
 }
 
 /* The hovered icon rises by --lift: without this, the pointer left where
@@ -455,6 +557,13 @@ html[data-theme="light"] .dock-stage {
 .dock-item--start svg {
   fill: currentColor;
   overflow: visible;
+}
+
+/* The glyphs of Start, Desktops and Settings follow the icon size (21px at medium). */
+.dock-item--start svg,
+.dock-glyph {
+  width: calc(var(--icon) * 0.65);
+  height: calc(var(--icon) * 0.65);
 }
 
 /* Start, Desktops and Settings stay out of the dock's wave (no rise, no
@@ -616,9 +725,52 @@ html[data-theme="light"] .dock-stage {
 .dock-row__separator {
   flex: none;
   width: 1px;
-  height: 26px;
+  height: calc(var(--item) * 0.56);
   margin: 0 4px;
   background: var(--line-2);
+}
+
+/* Some room the user put between two icons. */
+.dock-row__space {
+  flex: none;
+  width: 14px;
+}
+
+/* What an icon has to tell: a number, or a dot when a window asks for attention.
+   It sits on the icon's corner and rides its growth under the pointer. */
+.dock-badge {
+  position: absolute;
+  top: 1px;
+  right: -1px;
+  z-index: 2;
+  display: grid;
+  place-items: center;
+  min-width: 16px;
+  height: 16px;
+  padding: 0 4px;
+  border-radius: 8px;
+  background: #ff453a;
+  color: #fff;
+  font-size: 10px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+  box-shadow:
+    0 0 0 2px rgb(0 0 0 / 0.28),
+    0 2px 5px rgb(0 0 0 / 0.35);
+  pointer-events: none;
+  animation: dock-dot-in 260ms var(--ease-liquid);
+}
+
+.dock-badge--dot {
+  top: 4px;
+  right: 3px;
+  min-width: 0;
+  width: 10px;
+  height: 10px;
+  padding: 0;
+  border-radius: 50%;
+  background: #ff9f0a;
 }
 
 @keyframes dock-item-in {

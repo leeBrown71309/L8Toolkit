@@ -1,8 +1,8 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 
 import { useApplyAppearance, useSettingsSnapshot } from "../../../shared/appearance";
 import { backend, BACKEND_EVENTS } from "../../../shared/backend";
-import type { LauncherBackdrop, PopoverContent, PreviewSlot } from "../../../shared/types";
+import type { LauncherBackdrop, MemberMenu, PopoverContent, PreviewSlot } from "../../../shared/types";
 
 /** Decodes the Start panel's images before it shows: they appear with it, not a frame later. */
 async function decodeBackdrop(backdrop: LauncherBackdrop): Promise<void> {
@@ -19,7 +19,11 @@ import { useBackendEvent } from "../../../shared/use-backend-event";
 import { useWallpaper } from "../use-dock";
 import { DockMenu } from "./dock-menu";
 import { DockPreviews, fitPreviews } from "./dock-previews";
+import { GroupDock } from "./group-dock";
+import { ItemMenu } from "./item-menu";
+import { StackGroupDock, StackGroupFloat, useStackPanel } from "./stack-group-dock";
 import { Launcher } from "./launcher/launcher";
+import { StackFan } from "./stack-fan";
 import { DesktopsMenu, StartMenu } from "./system-menus";
 
 import "./popover.css";
@@ -44,8 +48,22 @@ const BLUR_RECHECK_MS = 120;
 
 /** The previews stand on the dock's top edge: no room under them (Rust places them flush). */
 function bottomPaddingOf(content: PopoverContent): number {
-  return content.kind === "previews" ? 0 : WINDOW_PADDING;
+  // A floating name has no shadow to make room for: it sits right above the icon.
+  return standsOnDock(content.kind) || content.kind === "label" ? 0 : WINDOW_PADDING;
 }
+
+/** Window previews and a group's small dock stand on the dock's top edge, flush with it. */
+function standsOnDock(kind: PopoverContent["kind"]): boolean {
+  return kind === "previews" || kind === "group" || kind === "stackGroup";
+}
+
+/** The small docks of a group (apps or folders): drawn as the previews' small dock is. */
+function isGroupKind(kind: PopoverContent["kind"]): kind is "group" | "stackGroup" {
+  return kind === "group" || kind === "stackGroup";
+}
+
+/** The concave shoulders of a small dock, each side (popover.css `--pv-shoulder`). */
+const SMALL_DOCK_SHOULDER = 11;
 
 /** Position of an element in the window, untouched by transforms (the entrance animation). */
 function offsetInWindow(element: HTMLElement): { left: number; top: number } {
@@ -74,9 +92,19 @@ export function DockPopover() {
   const wallpaper = useWallpaper(refracts);
 
   const [content, setContent] = useState<{ generation: number; value: PopoverContent } | null>(null);
+  /** The app of a group's small dock whose previews show above it. */
+  const [hoveredMember, setHoveredMember] = useState<string | null>(null);
+  /** The menu of an app of the group, floating above its small dock. */
+  const [memberMenu, setMemberMenu] = useState<MemberMenu | null>(null);
+  /** A group's small dock wider than the dock: it stands on it through a neck. */
+  const [wide, setWide] = useState(false);
   const [shown, setShown] = useState<number | null>(null);
   const cardRef = useRef<HTMLDivElement>(null);
+  /** The card with what floats above it (a menu, a fan): what the window is sized to. */
+  const columnRef = useRef<HTMLDivElement>(null);
   const backdropRef = useRef<HTMLDivElement>(null);
+  /** A folder's fan or menu, floating above a group of stacks' small dock. */
+  const stackPanel = useStackPanel(content?.generation ?? null);
 
   const contentRef = useRef(content);
   contentRef.current = content;
@@ -87,8 +115,10 @@ export function DockPopover() {
     const current = contentRef.current;
     const card = cardRef.current;
     const swaps =
-      value?.kind === "previews" &&
-      current?.value.kind === "previews" &&
+      value !== null &&
+      standsOnDock(value.kind) &&
+      current !== null &&
+      standsOnDock(current.value.kind) &&
       closingRef.current !== current.generation &&
       card !== null;
     if (swaps) {
@@ -103,6 +133,9 @@ export function DockPopover() {
       setPlacement(null);
     }
     setShown(swaps ? generation : null);
+    // A group's small dock opens on its icons; its previews follow the pointer.
+    if (!swaps) setHoveredMember(null);
+    setMemberMenu(null);
     setContent(value ? { generation, value } : null);
   });
   const [placement, setPlacement] = useState<{ generation: number; shift: number } | null>(null);
@@ -110,6 +143,35 @@ export function DockPopover() {
   shiftRef.current = placement?.shift ?? 0;
   const morphFromRef = useRef<DOMRect | null>(null);
   const leftFromRef = useRef<number | null>(null);
+  /**
+   * The card is about to change size inside the same popover (another app's
+   * previews in a group's small dock): remember where it is now, so the layout
+   * effect and Rust's shift glide it to its new size.
+   */
+  const captureCard = useCallback(() => {
+    const card = cardRef.current;
+    if (!card) return;
+    const box = card.getBoundingClientRect();
+    morphFromRef.current = box;
+    leftFromRef.current = box.left;
+    card.getAnimations().filter((animation) => !(animation instanceof CSSTransition)).forEach((animation) => animation.cancel());
+  }, []);
+  const hoveredMemberRef = useRef(hoveredMember);
+  hoveredMemberRef.current = hoveredMember;
+  const hoverMember = useCallback(
+    (id: string | null) => {
+      if (hoveredMemberRef.current === id) return;
+      captureCard();
+      setHoveredMember(id);
+    },
+    [captureCard],
+  );
+  // An app's menu floats above the group's small dock, which stays as it is.
+  useBackendEvent<MemberMenu | null>(BACKEND_EVENTS.dockPopoverMemberMenu, setMemberMenu);
+  const closeMemberMenu = useCallback(() => {
+    setMemberMenu(null);
+    backend.dockMemberMenuClosed().catch((error: unknown) => console.error("Cannot put the menu away", error));
+  }, []);
   useBackendEvent<[number, number]>(BACKEND_EVENTS.dockPopoverShift, ([generation, shift]) => {
     setPlacement({ generation, shift });
   });
@@ -143,22 +205,40 @@ export function DockPopover() {
       return;
     }
     const card = cardRef.current;
-    if (!card || !content) return;
-    const cardPlace = offsetInWindow(card);
+    const column = columnRef.current;
+    if (!card || !column || !content) return;
+    // Wider than the dock's flat top, a group's small dock stands on it through
+    // a neck (its contents' width decides, not the padding that changes with it).
+    const laidOut = content.value;
+    if (laidOut.kind === "group" || laidOut.kind === "stackGroup") {
+      const inner = card.querySelector<HTMLElement>(".group-dock");
+      const maxWidth = laidOut.maxWidth;
+      const needed = inner !== null && maxWidth !== null && inner.offsetWidth + SMALL_DOCK_SHOULDER * 2 > maxWidth;
+      if (needed !== wide) {
+        setWide(needed);
+        return;
+      }
+    }
+    // What floats above the card (a menu, a fan) makes the window taller, never
+    // wider: it is centred on the card and may reach past it, over the dock's
+    // top edge that the window spans anyway.
+    const columnPlace = offsetInWindow(column);
     const slots: PreviewSlot[] = [...card.querySelectorAll<HTMLElement>("[data-preview-slot]")].map((slot) => {
-      // Relative to the card (plus the window's room around it): where the card
-      // stands in the window is Rust's to add, whatever size the window has now.
+      // Relative to the card and what floats above it (plus the window's room
+      // around them): where they stand in the window is Rust's to add.
       const place = offsetInWindow(slot);
-      const left = place.left - cardPlace.left + WINDOW_PADDING;
-      const top = place.top - cardPlace.top + WINDOW_PADDING;
+      const left = place.left - columnPlace.left + WINDOW_PADDING;
+      const top = place.top - columnPlace.top + WINDOW_PADDING;
       return { handle: Number(slot.dataset.previewSlot), left, top, width: slot.offsetWidth, height: slot.offsetHeight };
     });
+    const floating = column.querySelector<HTMLElement>(".popover-float > *");
     backend
       .dockPopoverLayout(
         content.generation,
         card.offsetWidth + WINDOW_PADDING * 2,
-        card.offsetHeight + WINDOW_PADDING + bottomPaddingOf(content.value),
+        column.offsetHeight + WINDOW_PADDING + bottomPaddingOf(content.value),
         slots,
+        floating ? floating.offsetWidth + WINDOW_PADDING * 2 : null,
       )
       .catch((error: unknown) => console.error("Cannot place the dock popover", error));
 
@@ -185,7 +265,7 @@ export function DockPopover() {
     card
       .querySelector(".previews")
       ?.animate([{ opacity: 0 }, { opacity: 1 }], { duration: CONTENT_FADE_MS, delay: 40, easing: "ease-out", fill: "backwards" });
-  }, [content]);
+  }, [content, hoveredMember, memberMenu, stackPanel.panel, wide]);
 
   // Rust placed the card in the window: it moves there from where it was.
   useLayoutEffect(() => {
@@ -204,7 +284,7 @@ export function DockPopover() {
     if (!layer || !wallpaper || shown === null) return;
     // The layer is the screen, seen from the card: where the card stands in the
     // window (previews sit at the bottom, away from the window's left).
-    const stands = content?.value.kind === "previews" ? WINDOW_PADDING + shiftRef.current : WINDOW_PADDING;
+    const stands = content && standsOnDock(content.value.kind) ? WINDOW_PADDING + shiftRef.current : WINDOW_PADDING;
     layer.style.left = `${-(window.screenX + stands)}px`;
     layer.style.top = `${-(window.screenY + (cardRef.current?.offsetTop ?? WINDOW_PADDING))}px`;
     layer.style.width = `${window.screen.width}px`;
@@ -262,16 +342,15 @@ export function DockPopover() {
   // Previews wider than the dock stand on it through a neck as wide as its flat top.
   const previewsFit =
     content.value.kind === "previews" ? fitPreviews(content.value.windows, content.value.maxWidth) : null;
-  const neckStyle =
-    previewsFit?.overhang && content.value.kind === "previews" && content.value.maxWidth !== null
-      ? ({ "--neck-w": `${content.value.maxWidth}px` } as CSSProperties)
-      : undefined;
+  const overhang = Boolean(previewsFit?.overhang) || (isGroupKind(content.value.kind) && wide);
+  const neckWidth = standsOnDock(content.value.kind) && "maxWidth" in content.value ? content.value.maxWidth : null;
+  const neckStyle = overhang && neckWidth !== null ? ({ "--neck-w": `${neckWidth}px` } as CSSProperties) : undefined;
 
   // The previews' window spans the dock's top edge: the card stands where
   // Rust says, at the bottom (flush with the dock), whatever its height.
   const stageStyle: CSSProperties = {
     padding: `${WINDOW_PADDING}px ${WINDOW_PADDING}px ${bottomPaddingOf(content.value)}px`,
-    ...(content.value.kind === "previews"
+    ...(standsOnDock(content.value.kind)
       ? {
           paddingLeft: WINDOW_PADDING + shiftRef.current,
           display: "flex",
@@ -282,16 +361,34 @@ export function DockPopover() {
       : null),
   };
 
+  // What floats above a group's small dock, which itself never changes for it.
+  let floating: ReactNode = null;
+  if (content.value.kind === "group" && memberMenu) {
+    floating = (
+      <div className="float-card">
+        <DockMenu
+          content={{ kind: "menu", app: memberMenu.app, categories: memberMenu.categories, entries: memberMenu.entries }}
+          shown={isShown}
+          onClose={closeMemberMenu}
+        />
+      </div>
+    );
+  } else if (content.value.kind === "stackGroup") {
+    floating = <StackGroupFloat content={content.value} shown={isShown} stackPanel={stackPanel} />;
+  }
+
   return (
     <div
       className="popover-stage"
       style={stageStyle}
     >
+      <div ref={columnRef} className="popover-column">
+      {floating && <div className="popover-float">{floating}</div>}
       <div
         ref={cardRef}
         className="popover"
-        data-kind={content.value.kind}
-        data-overhang={previewsFit?.overhang || undefined}
+        data-kind={isGroupKind(content.value.kind) ? "previews" : content.value.kind}
+        data-overhang={overhang || undefined}
         style={neckStyle}
         data-shown={isShown && closing !== content.generation}
         data-leaving={closing === content.generation}
@@ -304,9 +401,27 @@ export function DockPopover() {
         {content.value.kind === "menu" && <DockMenu content={content.value} shown={isShown} onClose={close} />}
         {content.value.kind === "previews" && <DockPreviews content={content.value} />}
         {content.value.kind === "start" && <StartMenu shown={isShown} onClose={close} />}
+        {content.value.kind === "group" && (
+          <GroupDock
+            content={content.value}
+            shown={isShown}
+            hovered={hoveredMember}
+            onHover={hoverMember}
+            memberMenu={memberMenu}
+            onCloseMemberMenu={closeMemberMenu}
+            onClose={close}
+          />
+        )}
+        {content.value.kind === "label" && <span className="dock-label">{content.value.text}</span>}
+        {content.value.kind === "stackGroup" && (
+          <StackGroupDock content={content.value} shown={isShown} stackPanel={stackPanel} onClose={close} />
+        )}
+        {content.value.kind === "itemMenu" && <ItemMenu content={content.value} shown={isShown} onClose={close} />}
+        {content.value.kind === "stack" && <StackFan content={content.value} shown={isShown} leaving={closing === content.generation} onClose={close} />}
         {content.value.kind === "desktops" && (
           <DesktopsMenu desktops={content.value.desktops} shown={isShown} onClose={close} />
         )}
+      </div>
       </div>
     </div>
   );

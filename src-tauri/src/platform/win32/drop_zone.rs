@@ -14,6 +14,7 @@ use std::cell::Cell;
 use std::ffi::OsString;
 use std::os::windows::ffi::OsStringExt;
 use std::sync::atomic::{AtomicIsize, Ordering};
+use std::sync::{Arc, OnceLock};
 use std::thread;
 
 use windows::core::w;
@@ -38,98 +39,140 @@ use crate::platform::{DropZoneEvent, DropZoneHandler};
 /// Lowest opacity that still takes the mouse: invisible to the eye.
 const NEARLY_TRANSPARENT: u8 = 1;
 
-static WINDOW: AtomicIsize = AtomicIsize::new(0);
-
-fn window() -> Option<HWND> {
-    let handle = WINDOW.load(Ordering::SeqCst);
-    (handle != 0).then_some(HWND(handle as *mut _))
+/// A native drop window of ours: hidden until a drag comes in, then laid
+/// over the place that takes it. The notch has one, the docks share another.
+#[derive(Clone)]
+pub struct DropZone {
+    window: Arc<AtomicIsize>,
 }
 
-/// Creates the (hidden) drop window; `handler` is called on its thread for
-/// every drag that brings files over it.
-pub fn start_drop_zone(handler: DropZoneHandler) -> Result<(), String> {
-    thread::Builder::new()
-        .name("notch-drop-zone".into())
-        .spawn(move || {
-            // SAFETY: the window, its drop target and the OLE apartment all
-            // live on this thread, which pumps their messages until the app ends.
-            unsafe {
-                if let Err(error) = OleInitialize(None) {
-                    log::warn!("Files cannot be dropped on the notch: OLE is unavailable ({error})");
-                    return;
-                }
-                let instance = GetModuleHandleW(None).unwrap_or_default();
-                let class = WNDCLASSW {
-                    lpfnWndProc: Some(window_procedure),
-                    hInstance: instance.into(),
-                    lpszClassName: w!("L8NotchDropZone"),
-                    ..Default::default()
-                };
-                RegisterClassW(&class);
-                let created = CreateWindowExW(
-                    WS_EX_LAYERED | WS_EX_TOOLWINDOW | WS_EX_TOPMOST | WS_EX_NOACTIVATE,
-                    w!("L8NotchDropZone"),
-                    None,
-                    WS_POPUP,
-                    0,
-                    0,
-                    1,
-                    1,
-                    None,
-                    None,
-                    Some(instance.into()),
-                    None,
-                );
-                let hwnd = match created {
-                    Ok(hwnd) => hwnd,
-                    Err(error) => {
-                        log::warn!("Files cannot be dropped on the notch: no drop window ({error})");
+impl DropZone {
+    /// Creates the (hidden) drop window on a thread of its own; `handler` is
+    /// called there for every drag that brings files over it.
+    pub fn start(thread_name: &str, handler: DropZoneHandler) -> Result<Self, String> {
+        let window = Arc::new(AtomicIsize::new(0));
+        let published = Arc::clone(&window);
+        thread::Builder::new()
+            .name(thread_name.to_string())
+            .spawn(move || {
+                // SAFETY: the window, its drop target and the OLE apartment all
+                // live on this thread, which pumps their messages until the app ends.
+                unsafe {
+                    if let Err(error) = OleInitialize(None) {
+                        log::warn!("Files cannot be dropped: OLE is unavailable ({error})");
                         return;
                     }
-                };
-                if let Err(error) = SetLayeredWindowAttributes(hwnd, COLORREF(0), NEARLY_TRANSPARENT, LWA_ALPHA) {
-                    log::warn!("Notch drop window: cannot set its transparency ({error})");
-                }
-                let target: IDropTarget = DropZoneTarget { handler, has_files: Cell::new(false) }.into();
-                if let Err(error) = RegisterDragDrop(hwnd, &target) {
-                    log::warn!("Files cannot be dropped on the notch: {error}");
-                    return;
-                }
-                WINDOW.store(hwnd.0 as isize, Ordering::SeqCst);
+                    let instance = GetModuleHandleW(None).unwrap_or_default();
+                    let class = WNDCLASSW {
+                        lpfnWndProc: Some(window_procedure),
+                        hInstance: instance.into(),
+                        lpszClassName: w!("L8DropZone"),
+                        ..Default::default()
+                    };
+                    // Registered once: a second drop window reuses the class.
+                    RegisterClassW(&class);
+                    let created = CreateWindowExW(
+                        WS_EX_LAYERED | WS_EX_TOOLWINDOW | WS_EX_TOPMOST | WS_EX_NOACTIVATE,
+                        w!("L8DropZone"),
+                        None,
+                        WS_POPUP,
+                        0,
+                        0,
+                        1,
+                        1,
+                        None,
+                        None,
+                        Some(instance.into()),
+                        None,
+                    );
+                    let hwnd = match created {
+                        Ok(hwnd) => hwnd,
+                        Err(error) => {
+                            log::warn!("Files cannot be dropped: no drop window ({error})");
+                            return;
+                        }
+                    };
+                    if let Err(error) = SetLayeredWindowAttributes(hwnd, COLORREF(0), NEARLY_TRANSPARENT, LWA_ALPHA) {
+                        log::warn!("Drop window: cannot set its transparency ({error})");
+                    }
+                    let target: IDropTarget = DropZoneTarget { handler, has_files: Cell::new(false) }.into();
+                    if let Err(error) = RegisterDragDrop(hwnd, &target) {
+                        log::warn!("Files cannot be dropped: {error}");
+                        return;
+                    }
+                    published.store(hwnd.0 as isize, Ordering::SeqCst);
 
-                let mut message = MSG::default();
-                while GetMessageW(&mut message, None, 0, 0).as_bool() {
-                    DispatchMessageW(&message);
+                    let mut message = MSG::default();
+                    while GetMessageW(&mut message, None, 0, 0).as_bool() {
+                        DispatchMessageW(&message);
+                    }
                 }
+            })
+            .map(|_| Self { window })
+            .map_err(|error| format!("Cannot start a drop zone: {error}"))
+    }
+
+    fn hwnd(&self) -> Option<HWND> {
+        let handle = self.window.load(Ordering::SeqCst);
+        (handle != 0).then_some(HWND(handle as *mut _))
+    }
+
+    /// Lays the drop window over `(x, y, width, height)`, above every other window.
+    pub fn show(&self, x: i32, y: i32, width: i32, height: i32) {
+        if let Some(hwnd) = self.hwnd() {
+            // SAFETY: our own window; showing it never takes the focus.
+            let result =
+                unsafe { SetWindowPos(hwnd, Some(HWND_TOPMOST), x, y, width, height, SWP_NOACTIVATE | SWP_SHOWWINDOW) };
+            if let Err(error) = result {
+                log::debug!("Drop window: cannot show it ({error})");
             }
-        })
-        .map(|_| ())
-        .map_err(|error| format!("Cannot start the notch drop zone: {error}"))
-}
+        }
+    }
 
-/// Lays the drop window over `(x, y, width, height)`, above every other window.
-pub fn show_drop_zone(x: i32, y: i32, width: i32, height: i32) {
-    if let Some(hwnd) = window() {
-        // SAFETY: our own window; showing it never takes the focus.
-        let result = unsafe { SetWindowPos(hwnd, Some(HWND_TOPMOST), x, y, width, height, SWP_NOACTIVATE | SWP_SHOWWINDOW) };
-        if let Err(error) = result {
-            log::debug!("Notch drop window: cannot show it ({error})");
+    /// Puts the drop window back on top (the window under it may rise).
+    pub fn raise(&self) {
+        if let Some(hwnd) = self.hwnd() {
+            // SAFETY: our own window; only its z-order changes.
+            let _ =
+                unsafe { SetWindowPos(hwnd, Some(HWND_TOPMOST), 0, 0, 0, 0, SWP_NOACTIVATE | SWP_NOMOVE | SWP_NOSIZE) };
+        }
+    }
+
+    pub fn hide(&self) {
+        if let Some(hwnd) = self.hwnd() {
+            // SAFETY: our own window; the return value is its previous visibility.
+            let _ = unsafe { ShowWindow(hwnd, SW_HIDE) };
         }
     }
 }
 
-/// Puts the drop window back on top (the notch window rises when it opens).
+/// The notch's own drop window.
+static NOTCH_ZONE: OnceLock<DropZone> = OnceLock::new();
+
+/// Creates the notch's (hidden) drop window.
+pub fn start_drop_zone(handler: DropZoneHandler) -> Result<(), String> {
+    let zone = DropZone::start("notch-drop-zone", handler)?;
+    let _ = NOTCH_ZONE.set(zone);
+    Ok(())
+}
+
+/// Lays the notch's drop window over `(x, y, width, height)`.
+pub fn show_drop_zone(x: i32, y: i32, width: i32, height: i32) {
+    if let Some(zone) = NOTCH_ZONE.get() {
+        zone.show(x, y, width, height);
+    }
+}
+
+/// Puts the notch's drop window back on top (the notch window rises when it opens).
 pub fn raise_drop_zone() {
-    if let Some(hwnd) = window() {
-        // SAFETY: our own window; only its z-order changes.
-        let _ = unsafe { SetWindowPos(hwnd, Some(HWND_TOPMOST), 0, 0, 0, 0, SWP_NOACTIVATE | SWP_NOMOVE | SWP_NOSIZE) };
+    if let Some(zone) = NOTCH_ZONE.get() {
+        zone.raise();
     }
 }
 
 pub fn hide_drop_zone() {
-    if let Some(hwnd) = window() {
-        // SAFETY: our own window; the return value is its previous visibility.
-        let _ = unsafe { ShowWindow(hwnd, SW_HIDE) };
+    if let Some(zone) = NOTCH_ZONE.get() {
+        zone.hide();
     }
 }
 
@@ -158,7 +201,7 @@ impl IDropTarget_Impl for DropZoneTarget_Impl {
         // SAFETY: OLE passes a valid pointer for the effect.
         unsafe { *effect = if paths.is_empty() { DROPEFFECT_NONE } else { DROPEFFECT_COPY } };
         if !paths.is_empty() {
-            (self.handler)(DropZoneEvent::Enter);
+            (self.handler)(DropZoneEvent::Enter(paths));
         }
         Ok(())
     }

@@ -273,8 +273,15 @@ pub fn dock_popover_ready(app: AppHandle) {
 
 /// The popover's page laid its content out (CSS px of its window).
 #[tauri::command]
-pub fn dock_popover_layout(app: AppHandle, generation: u64, width: f64, height: f64, slots: Vec<dock::PreviewSlot>) {
-    dock::popover_layout(&app, generation, width, height, slots);
+pub fn dock_popover_layout(
+    app: AppHandle,
+    generation: u64,
+    width: f64,
+    height: f64,
+    slots: Vec<dock::PreviewSlot>,
+    float_width: Option<f64>,
+) {
+    dock::popover_layout(&app, generation, width, height, slots, float_width);
 }
 
 /// Escape, a click elsewhere, or the popover's work is done.
@@ -325,6 +332,136 @@ pub fn dock_switch_desktop(app: AppHandle, index: usize) {
 #[tauri::command]
 pub fn dock_close_desktop(app: AppHandle, index: usize) {
     dock::close_desktop(&app, index);
+}
+
+/// Middle click on an app of the dock: a new window of it.
+#[tauri::command]
+pub fn dock_new_window(app: AppHandle, id: String) {
+    dock::new_window(&app, &id);
+}
+
+/// A group's icon was clicked: a small dock of its apps stands on the dock.
+#[tauri::command]
+pub fn dock_open_group(app: AppHandle, window: tauri::WebviewWindow, group: String, anchor_x: f64) {
+    dock::show_group(&app, window.label(), &group, anchor_x);
+}
+
+/// A group of stacks' icon was clicked: a small dock of its folders.
+#[tauri::command]
+pub fn dock_open_stack_group(app: AppHandle, window: tauri::WebviewWindow, group: String, anchor_x: f64) {
+    dock::show_stack_group(&app, window.label(), &group, anchor_x);
+}
+
+/// The stacks were put in a new order by dragging one.
+#[tauri::command]
+pub fn dock_set_stack_order(app: AppHandle, keys: Vec<String>) {
+    dock::set_stack_order(&app, &keys);
+}
+
+/// A stack was dropped on another one, or on a group of stacks.
+#[tauri::command]
+pub fn dock_group_stacks(app: AppHandle, source: String, target: String) {
+    dock::group_stacks(&app, &source, &target);
+}
+
+/// The latest files of one of the dock's stacks (a folder of a group's small dock).
+#[tauri::command]
+pub async fn dock_stack_entries(app: AppHandle, path: String) -> Result<Vec<dock::StackEntry>, String> {
+    // The folder is read from disk: off the main thread.
+    tauri::async_runtime::spawn_blocking(move || dock::stack_entries(&app, &path))
+        .await
+        .map_err(|error| format!("Stack task failed: {error}"))
+}
+
+/// An entry of the right-click menu of a folder in a group of stacks.
+#[tauri::command]
+pub fn dock_stack_action(app: AppHandle, path: String, action: dock::StackAction) {
+    dock::stack_action(&app, &path, action);
+}
+
+/// The volume bar needs the room: a group's small dock steps aside.
+#[tauri::command]
+pub fn dock_suspend_group(app: AppHandle) {
+    dock::suspend_group(&app);
+}
+
+/// The volume bar is gone: the group's small dock comes back.
+#[tauri::command]
+pub fn dock_resume_group(app: AppHandle) {
+    dock::resume_group(&app);
+}
+
+/// An app of a group's small dock was right-clicked: its own menu opens.
+#[tauri::command]
+pub async fn dock_member_menu(app: AppHandle, id: String) -> Result<(), String> {
+    // The app's jump list is read from disk: off the main thread.
+    tauri::async_runtime::spawn_blocking(move || dock::show_member_menu(&app, &id))
+        .await
+        .map_err(|error| format!("Menu task failed: {error}"))
+}
+
+/// The menu inside a group's small dock was put away (Escape, a click beside it).
+#[tauri::command]
+pub fn dock_member_menu_closed(app: AppHandle) {
+    dock::hide_member_menu(&app);
+}
+
+/// The pointer rests on an icon with no previews: its name floats above it.
+#[tauri::command]
+pub fn dock_show_label(app: AppHandle, window: tauri::WebviewWindow, text: String, anchor_x: f64) {
+    dock::show_label(&app, window.label(), text, anchor_x);
+}
+
+/// The pointer left that icon.
+#[tauri::command]
+pub fn dock_hide_label(app: AppHandle) {
+    dock::hide_label(&app);
+}
+
+/// Right-click on a stack or a group (`kind`: "stack" or "group"; `id`: its
+/// folder or its id).
+#[tauri::command]
+pub fn dock_item_menu(app: AppHandle, window: tauri::WebviewWindow, kind: String, id: String, anchor_x: f64) {
+    dock::show_item_menu(&app, window.label(), &kind, &id, anchor_x);
+}
+
+/// An entry of such a menu.
+#[tauri::command]
+pub fn dock_item_action(app: AppHandle, action: dock::ItemAction) {
+    dock::item_action(&app, action);
+}
+
+/// A stack of the dock (`index` in its settings) was clicked.
+#[tauri::command]
+pub async fn dock_open_stack(
+    app: AppHandle,
+    window: tauri::WebviewWindow,
+    index: usize,
+    anchor_x: f64,
+) -> Result<(), String> {
+    let label = window.label().to_string();
+    // The folder is read from disk: off the main thread.
+    tauri::async_runtime::spawn_blocking(move || dock::show_stack(&app, &label, index, anchor_x))
+        .await
+        .map_err(|error| format!("Stack task failed: {error}"))
+}
+
+/// A file or folder picked in a stack's fan.
+#[tauri::command]
+pub fn dock_stack_open(app: AppHandle, path: String) {
+    dock::open_stack_item(&app, &path);
+}
+
+/// The dock's row was put in a new order by dragging an icon.
+#[tauri::command]
+pub fn dock_set_order(app: AppHandle, keys: Vec<String>, pinned_count: usize) {
+    dock::set_order(&app, &keys, pinned_count);
+}
+
+/// An icon was dropped on another one, or on a group.
+#[tauri::command]
+pub fn dock_group_apps(app: AppHandle, source: String, target: String) {
+    dock::group_apps(&app, &source, &target);
 }
 
 #[tauri::command]
@@ -436,6 +573,12 @@ pub async fn status_area_watch_networks(
 #[tauri::command]
 pub fn status_area_tray_click(app: AppHandle, id: String, click: platform::TrayClick, x: f64, y: f64) -> Result<(), String> {
     tray::click(&app, &id, click, x, y)
+}
+
+/// The items of the pill, dragged into a new order.
+#[tauri::command]
+pub fn status_area_set_items(app: AppHandle, items: Vec<crate::settings::StatusItem>) {
+    status_area::set_items(&app, &items);
 }
 
 /// Switches the Bluetooth radio.

@@ -80,13 +80,19 @@ export function usePreviewHandoff(rowRef: RefObject<HTMLElement | null>, volumeV
     const wasVisible = wasVisibleRef.current;
     wasVisibleRef.current = volumeVisible;
     if (volumeVisible) {
-      if (!wasVisible) backend.dockHidePreviews().catch(failed("hide the previews"));
+      if (!wasVisible) {
+        backend.dockHidePreviews().catch(failed("hide the previews"));
+        // A group's small dock steps aside too, and comes back after the bar.
+        backend.dockSuspendGroup().catch(failed("make room for the volume"));
+      }
       return;
     }
     if (!wasVisible) return;
     const timer = window.setTimeout(() => {
+      if (volumeVisibleRef.current) return;
+      backend.dockResumeGroup().catch(failed("bring the group back"));
       const hovered = hoveredRef.current;
-      if (!hovered || volumeVisibleRef.current) return;
+      if (!hovered) return;
       backend.dockShowPreviews(hovered.id, hovered.anchorX).catch(failed("show the previews"));
     }, RETURN_AFTER_VOLUME_MS);
     return () => window.clearTimeout(timer);

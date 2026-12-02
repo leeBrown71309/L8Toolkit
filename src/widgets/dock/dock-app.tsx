@@ -1,4 +1,5 @@
-import { Fragment, useCallback, useEffect, useLayoutEffect, useRef, useState, type MouseEvent } from "react";
+import { FolderPlus } from "@phosphor-icons/react";
+import { Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type MouseEvent } from "react";
 
 
 import { useI18n } from "../../i18n/i18n-context";
@@ -7,8 +8,14 @@ import { backend, BACKEND_EVENTS } from "../../shared/backend";
 import { useBackendEvent } from "../../shared/use-backend-event";
 import { DEFAULT_DOCK_ANIMATION, dockAnimationStyle, NO_WAVE_RANGE, WAVE_RANGE } from "./dock-animation";
 import { DesktopsGlyph, SettingsGlyph } from "./dock-glyphs";
+import { DockGroup } from "./dock-group";
 import { DockItem } from "./dock-item";
+import { DockStack } from "./dock-stack";
+import { DockStackGroup } from "./dock-stack-group";
+import { buildRow, buildStackRow, groupKey, moveRowItem, moveStackItem } from "./row";
 import { useDock, useWallpaper } from "./use-dock";
+import { useDockLabel } from "./use-dock-label";
+import { useDockReorder } from "./use-dock-reorder";
 import { useMagnification } from "./use-magnification";
 import { usePreviewHandoff } from "./use-preview-handoff";
 import { useWheelVolume } from "./use-wheel-volume";
@@ -27,6 +34,9 @@ function centreOf(element: Element): number {
  * shape shrinks into it, or the shape would be cut at the window's edges.
  */
 const SHRINK_REPORT_DELAY_MS = 480;
+
+/** A moved icon's guessed place is dropped after this long if Rust did not confirm it. */
+const PENDING_MOVE_MS = 1500;
 
 /**
  * L8's Start mark, not Windows' four squares (too close to the Desktops
@@ -111,12 +121,67 @@ export function DockApp() {
   useApplyAppearance(appearance, settings?.systemAccentColor ?? null);
   const animation = dock?.animation ?? DEFAULT_DOCK_ANIMATION;
   const showDots = dock?.showRunningIndicators ?? true;
+  const showBadges = dock?.showBadges ?? true;
   const refracts = appearance?.material === "mica" || appearance?.material === "acrylic";
   const wallpaper = useWallpaper(refracts);
-  const { apps, revealed } = useDock();
+  const { apps: dockApps, revealed } = useDock();
+  // The row's icons: an app, or a group of apps as one icon.
+  const baseRow = useMemo(() => buildRow(dockApps), [dockApps]);
+  const baseRowRef = useRef(baseRow);
+  baseRowRef.current = baseRow;
+  // A dropped icon shows in its new place at once; Rust's answer replaces it.
+  const [pendingMove, setPendingMove] = useState<{ key: string; to: number } | null>(null);
+  useEffect(() => {
+    setPendingMove(null);
+  }, [dockApps]);
+  useEffect(() => {
+    if (!pendingMove) return;
+    // Rust may have nothing to change (and so nothing to say): do not keep a guess.
+    const timer = window.setTimeout(() => setPendingMove(null), PENDING_MOVE_MS);
+    return () => window.clearTimeout(timer);
+  }, [pendingMove]);
+  const row = useMemo(
+    () => (pendingMove ? (moveRowItem(baseRow, pendingMove.key, pendingMove.to)?.items ?? baseRow) : baseRow),
+    [baseRow, pendingMove],
+  );
+  const apps = useMemo(() => row.flatMap((item) => item.apps), [row]);
+  const moveItem = useCallback((key: string, to: number) => {
+    const move = moveRowItem(baseRowRef.current, key, to);
+    if (!move) return;
+    setPendingMove({ key, to });
+    backend
+      .dockSetOrder(
+        move.items.map((item) => item.key),
+        move.pinnedCount,
+      )
+      .catch((error: unknown) => console.error("Cannot move the app", error));
+  }, []);
+  // The stacks, a group of folders as one icon, after the apps.
+  const stackRow = useMemo(() => buildStackRow(dock?.stacks ?? []), [dock?.stacks]);
+  const stackRowRef = useRef(stackRow);
+  stackRowRef.current = stackRow;
+  const groupSize = dock?.groupSize ?? 5;
+  const moveAny = useCallback(
+    (key: string, to: number) => {
+      if (!key.startsWith("stack:") && !key.startsWith("stackgroup:")) return moveItem(key, to);
+      const keys = moveStackItem(stackRowRef.current, key, to);
+      if (keys) backend.dockSetStackOrder(keys).catch((error: unknown) => console.error("Cannot move the stack", error));
+    },
+    [moveItem],
+  );
+  const groupApps = useCallback((source: string, target: string) => {
+    const done = source.startsWith("stack:") ? backend.dockGroupStacks(source, target) : backend.dockGroupApps(source, target);
+    done.catch((error: unknown) => console.error("Cannot make the group", error));
+  }, []);
+  const openStackGroup = useCallback((group: string, anchorX: number) => {
+    backend.dockOpenStackGroup(group, anchorX).catch((error: unknown) => console.error("Cannot open the group", error));
+  }, []);
   // Previews standing on the dock: one piece with it, no rim or shadow between.
   const [previewsShown, setPreviewsShown] = useState(false);
   useBackendEvent<boolean>(BACKEND_EVENTS.dockPreviews, setPreviewsShown);
+  // Folders dragged over the dock: a ghost stack shows where they would go.
+  const [folderDrag, setFolderDrag] = useState(false);
+  useBackendEvent<boolean>(BACKEND_EVENTS.dockFolderDrag, setFolderDrag);
 
   const stageRef = useRef<HTMLDivElement>(null);
   const rowRef = useRef<HTMLDivElement>(null);
@@ -124,6 +189,8 @@ export function DockApp() {
   const backdropRef = useRef<HTMLDivElement>(null);
   const resetMagnification = useMagnification(rowRef, indicatorRef, animation.wave ? WAVE_RANGE : NO_WAVE_RANGE);
   useReportedWidth(rowRef, stageRef);
+  useDockReorder(rowRef, { onMove: moveAny, onGroup: groupApps });
+  useDockLabel(rowRef);
   const volume = useWheelVolume(stageRef, dock?.wheelVolume ?? true);
   const backdrop = refracts ? wallpaper : null;
   useAlignedBackdrop(backdropRef, backdrop);
@@ -151,23 +218,48 @@ export function DockApp() {
   });
 
   // The pill and the rim light glide to the active app.
-  const activeId = apps.find((app) => app.active)?.id ?? null;
+  // An active app inside a group lights the group's icon.
+  const activeApp = apps.find((app) => app.active);
+  const activeId = activeApp ? (activeApp.group ? groupKey(activeApp.group) : activeApp.id) : null;
   useLayoutEffect(() => {
     const row = rowRef.current;
     const stage = stageRef.current;
     const indicator = indicatorRef.current;
     if (!row || !stage || !indicator) return;
-    const item = activeId
-      ? [...row.querySelectorAll<HTMLElement>("[data-app-id]")].find((element) => element.dataset.appId === activeId)
-      : undefined;
-    indicator.dataset.visible = String(Boolean(item));
-    stage.dataset.hasActive = String(Boolean(item));
-    if (!item) return;
-    indicator.style.setProperty("--x", `${item.offsetLeft}px`);
-    // The rim light is drawn across the whole stage: from its centre.
-    const center = row.offsetLeft + item.offsetLeft + item.offsetWidth / 2 - stage.clientWidth / 2;
-    stage.style.setProperty("--active-x", `${center}px`);
+    const place = () => {
+      const item = activeId
+        ? [...row.querySelectorAll<HTMLElement>("[data-app-id]")].find((element) => element.dataset.appId === activeId)
+        : undefined;
+      indicator.dataset.visible = String(Boolean(item));
+      stage.dataset.hasActive = String(Boolean(item));
+      if (!item) return;
+      indicator.style.setProperty("--x", `${item.offsetLeft}px`);
+      // The rim light is drawn across the whole stage: from its centre.
+      const center = row.offsetLeft + item.offsetLeft + item.offsetWidth / 2 - stage.clientWidth / 2;
+      stage.style.setProperty("--active-x", `${center}px`);
+    };
+    place();
+    // The icons move when the row's size changes (the icon size, a button, a gap): the pill follows.
+    const observer = new ResizeObserver(place);
+    observer.observe(row);
+    return () => observer.disconnect();
   }, [activeId, apps]);
+
+  const openNewWindow = useCallback((id: string) => {
+    backend.dockNewWindow(id).catch((error: unknown) => console.error("Cannot open a new window", error));
+  }, []);
+
+  const openGroup = useCallback((group: string, anchorX: number) => {
+    backend.dockOpenGroup(group, anchorX).catch((error: unknown) => console.error("Cannot open the group", error));
+  }, []);
+
+  const openItemMenu = useCallback((kind: "stack" | "group" | "stackgroup", id: string, anchorX: number) => {
+    backend.dockItemMenu(kind, id, anchorX).catch((error: unknown) => console.error("Cannot open the menu", error));
+  }, []);
+
+  const openStack = useCallback((index: number, anchorX: number) => {
+    backend.dockOpenStack(index, anchorX).catch((error: unknown) => console.error("Cannot open the stack", error));
+  }, []);
 
   const activate = useCallback((id: string) => {
     backend.dockActivate(id).catch((error: unknown) => console.error("Cannot switch to the app", error));
@@ -208,6 +300,7 @@ export function DockApp() {
       ref={stageRef}
       className="dock-stage"
       data-revealed={revealed}
+      data-size={dock?.iconSize ?? "medium"}
       data-bump={Boolean(volume?.visible)}
       data-attached={previewsShown}
       style={dockAnimationStyle(animation)}
@@ -244,7 +337,7 @@ export function DockApp() {
           className="dock-item dock-item--start"
           data-dock-item=""
           aria-label={t("dock.start")}
-          title={t("dock.start")}
+          data-dock-label={t("dock.start")}
           onClick={openStart}
           // Start toggles its own panel: the dock's "press closes the popover" must not run first.
           onPointerDown={(event) => event.stopPropagation()}
@@ -260,7 +353,7 @@ export function DockApp() {
             className="dock-item dock-item--system"
             data-dock-item=""
             aria-label={t("dock.desktops")}
-            title={t("dock.desktops")}
+            data-dock-label={t("dock.desktops")}
             onClick={openDesktops}
             onContextMenu={(event) => {
               event.preventDefault();
@@ -278,7 +371,7 @@ export function DockApp() {
             className="dock-item dock-item--system"
             data-dock-item=""
             aria-label={t("dock.settings")}
-            title={t("dock.settings")}
+            data-dock-label={t("dock.settings")}
             onClick={openSettings}
           >
             <span className="dock-item__icon">
@@ -286,24 +379,83 @@ export function DockApp() {
             </span>
           </button>
         )}
-        {apps.length > 0 && <span className="dock-row__separator" aria-hidden="true" />}
-        {apps.map((app, index) => (
-          <Fragment key={app.id}>
+        {row.length > 0 && <span className="dock-row__separator" aria-hidden="true" />}
+        {row.map((item, index) => (
+          <Fragment key={item.key}>
             {/* Pinned apps, then the others: a line between them, as after Start. */}
-            {index > 0 && !app.pinned && apps[index - 1]?.pinned && (
+            {index > 0 && !item.pinned && row[index - 1]?.pinned && row[index - 1]?.gap !== "line" && (
               <span className="dock-row__separator" aria-hidden="true" />
             )}
-            <DockItem
-              app={app}
-              showDots={showDots}
-              indicator={dock?.runningIndicator ?? "dots"}
-              onActivate={activate}
-              onContextMenu={openMenu}
-              onPreview={showPreviews}
-              previewsOpen={previewsShown}
-            />
+            {item.group ? (
+              <DockGroup
+                item={item}
+                showDots={showDots}
+                showBadges={showBadges}
+                indicator={dock?.runningIndicator ?? "dots"}
+                onOpen={openGroup}
+                onContextMenu={(group, anchorX) => openItemMenu("group", group, anchorX)}
+                onPreview={showPreviews}
+                previewsOpen={previewsShown}
+                groupable={item.apps.length < groupSize}
+              />
+            ) : (
+              item.apps[0] && (
+                <DockItem
+                  app={item.apps[0]}
+                  showDots={showDots}
+                  showBadges={showBadges}
+                  indicator={dock?.runningIndicator ?? "dots"}
+                  onActivate={activate}
+                  onContextMenu={openMenu}
+                  onPreview={showPreviews}
+                  previewsOpen={previewsShown}
+                  onNewWindow={openNewWindow}
+                />
+              )
+            )}
+            {/* A line or some room the user put after this icon. */}
+            {item.gap === "line" && <span className="dock-row__separator" aria-hidden="true" />}
+            {item.gap === "space" && <span className="dock-row__space" aria-hidden="true" />}
           </Fragment>
         ))}
+        {dock && (dock.stacks.length > 0 || folderDrag) && (
+          <>
+            <span className="dock-row__separator" aria-hidden="true" />
+            {stackRow.map((item) =>
+              item.group ? (
+                <DockStackGroup
+                  key={item.key}
+                  group={item.group}
+                  stacks={item.stacks}
+                  groupable={item.stacks.length < groupSize}
+                  onOpen={openStackGroup}
+                  onContextMenu={(group, anchorX) => openItemMenu("stackgroup", group, anchorX)}
+                />
+              ) : (
+                item.stacks[0] && (
+                  <DockStack
+                    key={item.key}
+                    stack={item.stacks[0]}
+                    onOpen={(anchorX) =>
+                      openStack(
+                        dock.stacks.findIndex((stack) => stack.path === item.stacks[0]?.path),
+                        anchorX,
+                      )
+                    }
+                    onContextMenu={(anchorX) => openItemMenu("stack", item.stacks[0]?.path ?? "", anchorX)}
+                  />
+                )
+              ),
+            )}
+            {folderDrag && (
+              <span className="dock-item dock-item--ghost" aria-hidden="true">
+                <span className="dock-item__icon">
+                  <FolderPlus size={24} />
+                </span>
+              </span>
+            )}
+          </>
+        )}
       </div>
     </div>
   );

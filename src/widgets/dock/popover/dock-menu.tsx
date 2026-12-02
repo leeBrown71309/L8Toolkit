@@ -1,5 +1,17 @@
-import { FolderOpen, GearSix, Globe, type Icon, PushPin, PushPinSlash, X } from "@phosphor-icons/react";
-import { useEffect, useRef, type KeyboardEvent, type ReactNode } from "react";
+import {
+  ArrowsOutLineHorizontal,
+  Eraser,
+  FolderOpen,
+  GearSix,
+  Globe,
+  type Icon,
+  LineVertical,
+  PushPin,
+  PushPinSlash,
+  SignOut,
+  X,
+} from "@phosphor-icons/react";
+import { useEffect, useRef, type CSSProperties, type KeyboardEvent, type ReactNode } from "react";
 
 
 import { useI18n } from "../../../i18n/i18n-context";
@@ -20,6 +32,10 @@ const CATEGORY_LABELS: Record<Exclude<JumpCategoryKind, "custom">, MessageKey> =
 const ACTION_ICONS: Partial<Record<DockMenuAction, Icon>> = {
   pin: PushPin,
   unpin: PushPinSlash,
+  removeFromGroup: SignOut,
+  addSeparator: LineVertical,
+  addSpace: ArrowsOutLineHorizontal,
+  removeGap: Eraser,
   reveal: FolderOpen,
   close: X,
   settings: GearSix,
@@ -30,6 +46,10 @@ const ACTION_LABELS: Record<Exclude<DockMenuAction, "close">, MessageKey> = {
   newWindow: "dockMenu.newWindow",
   pin: "dockMenu.pin",
   unpin: "dockMenu.unpin",
+  removeFromGroup: "dockMenu.removeFromGroup",
+  addSeparator: "dockMenu.addSeparator",
+  addSpace: "dockMenu.addSpace",
+  removeGap: "dockMenu.removeGap",
   reveal: "dockMenu.reveal",
   settings: "dockMenu.settings",
 };
@@ -94,6 +114,9 @@ interface MenuShellProps {
   shown: boolean;
   /** Extra class for the menu's own layout. */
   className?: string;
+  /** The menu is closing: it plays its exit before the window hides. */
+  leaving?: boolean;
+  style?: CSSProperties;
   /** Entries laid out in a grid: all four arrows move between them. */
   grid?: boolean;
   onClose: (restoreFocus: boolean) => void;
@@ -101,7 +124,7 @@ interface MenuShellProps {
 }
 
 /** A menu's frame: the first entry takes the keyboard once on screen; arrows move, Escape closes. */
-export function MenuShell({ label, shown, className, grid, onClose, children }: MenuShellProps) {
+export function MenuShell({ label, shown, className, leaving, style, grid, onClose, children }: MenuShellProps) {
   const menuRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -117,6 +140,7 @@ export function MenuShell({ label, shown, className, grid, onClose, children }: 
   const handleKeyDown = (event: KeyboardEvent) => {
     if (event.key === "Escape") {
       event.preventDefault();
+      event.stopPropagation();
       onClose(true);
       return;
     }
@@ -124,6 +148,7 @@ export function MenuShell({ label, shown, className, grid, onClose, children }: 
     const backward = event.key === "ArrowUp" || (grid && event.key === "ArrowLeft");
     if (!forward && !backward) return;
     event.preventDefault();
+    event.stopPropagation();
     const items = [...(menuRef.current?.querySelectorAll<HTMLElement>("[data-menu-item]") ?? [])];
     const current = items.indexOf(document.activeElement as HTMLElement);
     const step = forward ? 1 : -1;
@@ -135,6 +160,8 @@ export function MenuShell({ label, shown, className, grid, onClose, children }: 
       ref={menuRef}
       className={className ? `menu ${className}` : "menu"}
       data-shown={shown}
+      data-leaving={leaving}
+      style={style}
       role="menu"
       aria-label={label}
       onKeyDown={handleKeyDown}

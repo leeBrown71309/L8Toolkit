@@ -1,13 +1,13 @@
-L8 Toolkit 0.2.3 brings the dock to every screen, and smooths the dock's previews, Start panel and desktops menu.
+L8 Toolkit 0.2.4 makes the dock yours: reorder, group, resize and mark its icons, and reorder the status area by dragging.
 
-- **Dock on every screen**: a new option in Settings › Dock puts a dock on each connected screen. Each one hides and shows on its own, and the Start panel, previews and menus open on the screen you used. Plugging or unplugging a screen adds or removes its dock. The notch and the status area stay on the main screen. Off by default.
-- **Smoother previews**: going from one app to the next keeps the previews' small dock in place and grows or shrinks it to fit, instead of closing and reopening it. The live images follow their windows more reliably.
-- **Start panel**: it no longer flashes and closes by itself while it opens.
-- **Desktops menu**: one small screen per virtual desktop, the current one in the accent color, a tile to add a desktop and a button for Task View. Hover a desktop to close it (the Delete key works too); the last desktop cannot be closed.
-- **New icons**: the Desktops and Settings buttons have new icons, and like Start they stay out of the dock's wave and answer the pointer with their own motion.
-- **Settings shortcut**: the dock's settings button is on by default and now sits next to Start.
-- **Update notice sound**: a short Windows notification sound plays when the update notice first appears in the notch.
-- **Status area at rest**: it now has its own "At rest" option in Settings › Status area, apart from the notch's. A hidden notch no longer hides the status area.
-- **Settings**: the sidebar and the page scroll on their own, without scrollbars. The notch has its own section, with its modules (Search, Music, Timer...) listed below it, and its Appearance page keeps only theme, material and accent.
+- **Reorder by dragging**: drag the dock's icons like on the Windows taskbar. Drop an app among the pinned ones to pin it there. The status area's items can be dragged along its pill too; the pill stays out while you carry one.
+- **Groups**: drop an app (or a folder) on another and hold a moment to make a group, shown as one icon. A click opens a small dock of its icons; hovering one shows its previews or its name, hovering the group shows all its previews. Menus and folder fans open above the small dock without changing it. A group holds 5 apps by default (2 to 10 in Settings › Dock).
+- **Stacks**: keep folders in the dock; a click fans out their latest files above them. Drop a folder on the dock to add it, right-click to remove it.
+- **Middle click** on an app opens a new window of it.
+- **Icon size**: small, medium (the usual size) or large, in Settings › Dock.
+- **Notification badges**: a number on an app's icon when its window title counts unread messages, like "(3) Discord", and a dot while one of its windows asks for attention. Can be turned off. Windows' own toast notifications are not read.
+- **Separators and spaces**: right-click a pinned app or a group to add a line or some room after it.
+- **Labels and menus**: icons show a floating name instead of a tooltip, and a second right-click closes a menu.
+- **Colors**: a body color per surface (notch, status area, dock) with 12 matching palettes, and a custom accent by code or picker.
 
 Installed copies update from Settings › Updates, from "Install update" in the tray menu, or from the notice in the notch.

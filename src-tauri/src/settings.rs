@@ -3,7 +3,7 @@
 use std::path::PathBuf;
 use std::sync::RwLock;
 
-use serde::{Deserialize, Serialize};
+use serde::{Deserialize, Deserializer, Serialize, Serializer};
 
 use crate::i18n::{Language, LanguagePreference};
 use crate::json_file;
@@ -119,6 +119,12 @@ pub const DOCK_MIN_HIDE_DELAY_MS: u32 = 100;
 pub const DOCK_MAX_HIDE_DELAY_MS: u32 = 3000;
 /// More would not fit on a screen's width.
 pub const DOCK_MAX_PINNED: usize = 30;
+/// Folders kept as stacks.
+pub const DOCK_MAX_STACKS: usize = 6;
+/// How many apps a group holds: at least two, at most ten, five unless the user says.
+pub const DOCK_MIN_GROUP_SIZE: u8 = 2;
+pub const DOCK_MAX_GROUP_SIZE: u8 = 10;
+pub const DOCK_DEFAULT_GROUP_SIZE: u8 = 5;
 
 /// The dock's motion, all of it adjustable.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -153,6 +159,74 @@ pub struct PinnedApp {
     /// The executable it launches; also how its windows are recognised.
     pub path: String,
     pub name: String,
+    /// The group it belongs to: apps with the same id show as one icon in the
+    /// dock, which opens a small dock of them. A group has at least two apps.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub group: Option<String>,
+    /// A line or an empty space the user put right after it in the dock. It
+    /// follows the app when the icons are reordered; for a group, the one on
+    /// its last app counts.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub gap: Option<Gap>,
+}
+
+impl PinnedApp {
+    pub fn new(path: impl Into<String>, name: impl Into<String>) -> Self {
+        Self { path: path.into(), name: name.into(), group: None, gap: None }
+    }
+}
+
+/// What the user puts between two icons of the dock.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Gap {
+    /// A thin line, like the one after Start.
+    Line,
+    /// Some empty room.
+    Space,
+}
+
+/// How big the dock's icons (and so its bar) are. Medium is the original size.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum DockIconSize {
+    Small,
+    #[default]
+    Medium,
+    Large,
+}
+
+/// A folder kept in the dock as a stack: its latest files open in a fan.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct StackFolder {
+    pub path: String,
+    pub name: String,
+    /// The group it belongs to: stacks sharing an id show as one icon.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub group: Option<String>,
+}
+
+impl StackFolder {
+    pub fn new(path: impl Into<String>, name: impl Into<String>) -> Self {
+        Self { path: path.into(), name: name.into(), group: None }
+    }
+}
+
+/// Takes the group off the items left alone in theirs: a group of one is no group.
+fn dissolve_lonely_groups<T>(items: &mut [T], group: impl Fn(&mut T) -> &mut Option<String>) {
+    let mut members: std::collections::HashMap<String, usize> = std::collections::HashMap::new();
+    for item in items.iter_mut() {
+        if let Some(id) = group(item).clone() {
+            *members.entry(id).or_default() += 1;
+        }
+    }
+    for item in items.iter_mut() {
+        let slot = group(item);
+        if slot.as_ref().is_some_and(|id| members.get(id).copied().unwrap_or(0) < 2) {
+            *slot = None;
+        }
+    }
 }
 
 /// How the dock marks the apps with open windows.
@@ -192,6 +266,14 @@ pub struct DockSettings {
     pub appearance: AppearanceSettings,
     /// In the order the user sees them.
     pub pinned: Vec<PinnedApp>,
+    /// Folders kept as stacks, after the apps.
+    pub stacks: Vec<StackFolder>,
+    /// How many apps (or folders) a group holds at most.
+    pub group_size: u8,
+    pub icon_size: DockIconSize,
+    /// A number or a dot on the icon of an app that has something to tell
+    /// (unread messages in its title, a window asking for attention).
+    pub show_badges: bool,
     /// Marks under apps with open windows.
     pub show_running_indicators: bool,
     pub running_indicator: RunningIndicator,
@@ -219,6 +301,10 @@ impl Default for DockSettings {
             mode: DockMode::Reserved,
             appearance: AppearanceSettings::default(),
             pinned: Vec::new(),
+            stacks: Vec::new(),
+            group_size: DOCK_DEFAULT_GROUP_SIZE,
+            icon_size: DockIconSize::default(),
+            show_badges: true,
             show_running_indicators: true,
             running_indicator: RunningIndicator::default(),
             show_desktops: false,
@@ -237,9 +323,15 @@ impl DockSettings {
     pub fn sanitized(mut self) -> Self {
         self.animation.hide_delay_ms =
             self.animation.hide_delay_ms.clamp(DOCK_MIN_HIDE_DELAY_MS, DOCK_MAX_HIDE_DELAY_MS);
+        self.group_size = self.group_size.clamp(DOCK_MIN_GROUP_SIZE, DOCK_MAX_GROUP_SIZE);
         let mut seen = std::collections::HashSet::new();
         self.pinned.retain(|app| !app.path.trim().is_empty() && seen.insert(app.path.to_lowercase()));
         self.pinned.truncate(DOCK_MAX_PINNED);
+        dissolve_lonely_groups(&mut self.pinned, |app| &mut app.group);
+        let mut seen_stacks = std::collections::HashSet::new();
+        self.stacks.retain(|stack| !stack.path.trim().is_empty() && seen_stacks.insert(stack.path.to_lowercase()));
+        self.stacks.truncate(DOCK_MAX_STACKS);
+        dissolve_lonely_groups(&mut self.stacks, |stack| &mut stack.group);
         self
     }
 }
@@ -379,6 +471,40 @@ pub enum AccentColor {
     Graphite,
     /// Follows the Windows accent color.
     System,
+    /// The color the user typed or picked (`custom_accent`).
+    Custom,
+}
+
+/// A color of the user's choice, written as `#rrggbb` in the settings file.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct HexColor([u8; 3]);
+
+impl HexColor {
+    /// Reads `#rrggbb` or `rrggbb` (any case); anything else is not a color.
+    pub fn parse(text: &str) -> Option<Self> {
+        let digits = text.trim().trim_start_matches('#');
+        if digits.len() != 6 || !digits.is_ascii() {
+            return None;
+        }
+        let channel = |at: usize| u8::from_str_radix(&digits[at..at + 2], 16).ok();
+        Some(Self([channel(0)?, channel(2)?, channel(4)?]))
+    }
+
+    pub fn to_hex(self) -> String {
+        format!("#{:02x}{:02x}{:02x}", self.0[0], self.0[1], self.0[2])
+    }
+}
+
+impl Serialize for HexColor {
+    fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        serializer.serialize_str(&self.to_hex())
+    }
+}
+
+/// A color that cannot be read (a hand-edited file) is no color, instead of
+/// making the whole settings file unreadable.
+fn lenient_color<'de, D: Deserializer<'de>>(deserializer: D) -> Result<Option<HexColor>, D::Error> {
+    Ok(Option::<String>::deserialize(deserializer)?.and_then(|text| HexColor::parse(&text)))
 }
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Serialize, Deserialize)]
@@ -387,6 +513,13 @@ pub struct AppearanceSettings {
     pub theme: ThemeMode,
     pub material: Material,
     pub accent: AccentColor,
+    /// The accent when `accent` is `Custom`.
+    #[serde(deserialize_with = "lenient_color")]
+    pub custom_accent: Option<HexColor>,
+    /// The body color of the surface (notch, status area or dock), instead of
+    /// the theme's black or white. The theme then follows its brightness.
+    #[serde(deserialize_with = "lenient_color")]
+    pub surface_color: Option<HexColor>,
     /// The folded shape (idle notch, status pill) takes the light theme too,
     /// instead of staying black like a camera housing.
     pub compact_follows_theme: bool,
@@ -697,6 +830,51 @@ impl SettingsStore {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn a_group_of_one_app_is_no_group_and_a_group_of_two_stays() {
+        let grouped = |path: &str, group: &str| PinnedApp { group: Some(group.to_string()), ..PinnedApp::new(path, "App") };
+        let dock = DockSettings {
+            pinned: vec![grouped("a", "g1"), grouped("b", "g1"), grouped("c", "g2"), PinnedApp::new("d", "App")],
+            ..DockSettings::default()
+        }
+        .sanitized();
+        assert_eq!(dock.pinned[0].group.as_deref(), Some("g1"));
+        assert_eq!(dock.pinned[1].group.as_deref(), Some("g1"));
+        assert!(dock.pinned[2].group.is_none(), "alone in its group");
+        assert!(dock.pinned[3].group.is_none());
+    }
+
+    #[test]
+    fn hex_colors_read_with_or_without_the_hash_in_any_case() {
+        assert_eq!(HexColor::parse("#7A1F3D").map(HexColor::to_hex).as_deref(), Some("#7a1f3d"));
+        assert_eq!(HexColor::parse(" 7a1f3d ").map(HexColor::to_hex).as_deref(), Some("#7a1f3d"));
+    }
+
+    #[test]
+    fn things_that_are_not_colors_are_refused() {
+        for text in ["", "#fff", "#12345", "#1234567", "#gggggg", "red", "#12345é"] {
+            assert!(HexColor::parse(text).is_none(), "{text:?}");
+        }
+    }
+
+    #[test]
+    fn a_bad_color_in_the_file_is_dropped_without_losing_the_rest() {
+        let json = r##"{"theme":"light","surfaceColor":"banana","customAccent":"#3366ff","accent":"custom"}"##;
+        let appearance: AppearanceSettings = serde_json::from_str(json).expect("the rest still reads");
+        assert_eq!(appearance.theme, ThemeMode::Light);
+        assert_eq!(appearance.accent, AccentColor::Custom);
+        assert!(appearance.surface_color.is_none());
+        assert_eq!(appearance.custom_accent.map(HexColor::to_hex).as_deref(), Some("#3366ff"));
+    }
+
+    #[test]
+    fn colors_are_written_as_hex_text() {
+        let appearance = AppearanceSettings { surface_color: HexColor::parse("#4a1424"), ..Default::default() };
+        let written = serde_json::to_value(appearance).expect("serializes");
+        assert_eq!(written["surfaceColor"], "#4a1424");
+        assert!(written["customAccent"].is_null());
+    }
+
     use super::*;
 
     #[test]
@@ -763,7 +941,7 @@ mod tests {
 
     #[test]
     fn dock_settings_are_kept_within_bounds() {
-        let pinned = |path: &str| PinnedApp { path: path.to_string(), name: "App".to_string() };
+        let pinned = |path: &str| PinnedApp::new(path, "App");
         let mut dock = DockSettings {
             pinned: vec![pinned("C:\\A.exe"), pinned("c:\\a.exe"), pinned("  ")],
             ..DockSettings::default()

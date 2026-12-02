@@ -193,6 +193,22 @@ pub fn watch_folders(_folders: Vec<std::path::PathBuf>, _handler: FolderChangeHa
     Err(UNSUPPORTED.to_string())
 }
 
+/// No native drop windows on this platform yet.
+#[derive(Clone)]
+pub struct DropZone;
+
+impl DropZone {
+    pub fn start(_thread_name: &str, _handler: DropZoneHandler) -> Result<Self, String> {
+        unsupported()
+    }
+
+    pub fn show(&self, _x: i32, _y: i32, _width: i32, _height: i32) {}
+
+    pub fn raise(&self) {}
+
+    pub fn hide(&self) {}
+}
+
 pub fn start_drop_zone(_handler: DropZoneHandler) -> Result<(), String> {
     Err(UNSUPPORTED.to_string())
 }
@@ -271,6 +287,9 @@ pub fn fullscreen_foreground_rect(_own_window: isize) -> Option<ScreenRect> {
 pub fn list_app_windows(_own_process: u32, _own_shown: &[isize]) -> Vec<crate::platform::AppWindow> {
     Vec::new()
 }
+
+/// Windows that ask for attention are not watched here.
+pub fn start_flash_watch() {}
 
 pub fn activate_window(_handle: isize) {}
 

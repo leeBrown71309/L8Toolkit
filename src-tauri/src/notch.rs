@@ -681,7 +681,7 @@ fn start_drop_zone(app: &AppHandle) {
 
 fn on_drop_zone(app: &AppHandle, event: DropZoneEvent) {
     let state = match event {
-        DropZoneEvent::Enter => {
+        DropZoneEvent::Enter(_) => {
             if !app.state::<NotchController>().is_open.load(Ordering::SeqCst) {
                 open(app, OpenSource::Drop);
             }

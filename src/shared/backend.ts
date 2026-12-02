@@ -3,6 +3,8 @@ import { getCurrentWebviewWindow } from "@tauri-apps/api/webviewWindow";
 
 import { createPreviewBackend } from "./preview-backend";
 import type {
+  ItemAction,
+  StackEntry,
   AppAudio,
   AudioFlow,
   AccentLanguage,
@@ -26,6 +28,7 @@ import type {
   SettingsSnapshot,
   StartAction,
   StatusAreaSnapshot,
+  StatusItem,
   SystemPage,
   TimerRequest,
   TimerSnapshot,
@@ -70,8 +73,12 @@ export const BACKEND_EVENTS = {
   dockPopoverShown: "dock-popover:shown",
   /** Where the previews' card stands in the window: [generation, CSS px from its left]. */
   dockPopoverShift: "dock-popover:shift",
+  /** Folders are dragged over this dock (boolean): it makes room for a stack. */
+  dockFolderDrag: "dock:folder-drag",
   /** The Start panel is closing (its generation): play the exit. */
   dockPopoverClosing: "dock-popover:closing",
+  /** The menu of an app of the open group, shown inside its small dock (MemberMenu | null). */
+  dockPopoverMemberMenu: "dock-popover:member-menu",
   /** The power state changed (PowerStatus | null). */
   statusPower: "status-area:power",
   /** The pointer came onto the status pill ([x, y] in CSS px) or left it (null). */
@@ -144,7 +151,8 @@ export interface Backend {
   dockHidePreviews(): Promise<void>;
   dockPopoverReady(): Promise<void>;
   /** The popover's laid-out size, and where its live previews go (CSS px). */
-  dockPopoverLayout(generation: number, width: number, height: number, slots: PreviewSlot[]): Promise<void>;
+  /** `floatWidth`: what floats above a group's small dock (a menu, a fan), centred on it; the window widens for it. */
+  dockPopoverLayout(generation: number, width: number, height: number, slots: PreviewSlot[], floatWidth?: number | null): Promise<void>;
   dockPopoverClose(restoreFocus: boolean): Promise<void>;
   dockPopoverAction(action: DockMenuAction): Promise<void>;
   /** A jump list item, by category and position. */
@@ -158,6 +166,44 @@ export interface Backend {
   dockDesktops(anchorX: number): Promise<void>;
   dockSwitchDesktop(index: number): Promise<void>;
   dockNewDesktop(): Promise<void>;
+  /**
+   * The dock's row was put in a new order: its items (an app's id, or
+   * `group:<id>`), the first `pinnedCount` of them pinned.
+   */
+  dockSetOrder(keys: string[], pinnedCount: number): Promise<void>;
+  /** An icon dropped on another one (or on a group): they become one group. */
+  dockGroupApps(source: string, target: string): Promise<void>;
+  /** A group's icon was clicked: a small dock of its apps stands on the dock. */
+  dockOpenGroup(group: string, anchorX: number): Promise<void>;
+  /** The volume bar needs the room: a group's small dock steps aside, and comes back. */
+  dockSuspendGroup(): Promise<void>;
+  dockResumeGroup(): Promise<void>;
+  /** Right-click on a stack (by its folder) or a group (by id). */
+  dockItemMenu(kind: "stack" | "group" | "stackgroup", id: string, anchorX: number): Promise<void>;
+  /** A group of stacks' icon was clicked: a small dock of its folders. */
+  dockOpenStackGroup(group: string, anchorX: number): Promise<void>;
+  /** The stacks were put in a new order (`stack:<folder>` or `stackgroup:<id>` keys). */
+  dockSetStackOrder(keys: string[]): Promise<void>;
+  /** A stack dropped on another one, or on a group of stacks. */
+  dockGroupStacks(source: string, target: string): Promise<void>;
+  /** The latest files of one of the dock's stacks. */
+  dockStackEntries(path: string): Promise<StackEntry[]>;
+  /** An entry of the right-click menu of a folder in a group of stacks. */
+  dockStackAction(path: string, action: "openFolder" | "removeFromGroup" | "removeStack"): Promise<void>;
+  /** Right-click on an app of a group's small dock: its own menu, as when pinned alone. */
+  dockMemberMenu(id: string): Promise<void>;
+  /** That menu was put away; the group's small dock stays. */
+  dockMemberMenuClosed(): Promise<void>;
+  /** The pointer rests on an icon with no previews: its name floats above it. */
+  dockShowLabel(text: string, anchorX: number): Promise<void>;
+  dockHideLabel(): Promise<void>;
+  dockItemAction(action: ItemAction): Promise<void>;
+  /** Middle click on an app: a new window of it. */
+  dockNewWindow(id: string): Promise<void>;
+  /** A stack of the dock (its index in the settings) was clicked: its files open in a fan. */
+  dockOpenStack(index: number, anchorX: number): Promise<void>;
+  /** A file or folder picked in a stack's fan. */
+  dockStackOpen(path: string): Promise<void>;
   /** Closes the desktop at this position (never the last one). */
   dockCloseDesktop(index: number): Promise<void>;
   /** Windows' Task View. */
@@ -186,6 +232,8 @@ export interface Backend {
   statusAreaSetAppVolume(id: string, volume: number): Promise<void>;
   statusAreaSetAppMute(id: string, muted: boolean): Promise<void>;
   statusAreaSetBluetooth(on: boolean): Promise<void>;
+  /** The shown items in the order the user dragged them into on the pill. */
+  statusAreaSetItems(items: StatusItem[]): Promise<void>;
   /** A click on a background app's icon, at a point of the status area (CSS px). */
   statusAreaTrayClick(id: string, click: TrayClick, x: number, y: number): Promise<void>;
   /** The network panel opened (true, a fresh scan starts) or closed; resolves to the networks in range. */
@@ -261,7 +309,8 @@ const tauriBackend: Backend = {
   dockShowPreviews: (id, anchorX) => invoke("dock_show_previews", { id, anchorX }),
   dockHidePreviews: () => invoke("dock_hide_previews"),
   dockPopoverReady: () => invoke("dock_popover_ready"),
-  dockPopoverLayout: (generation, width, height, slots) => invoke("dock_popover_layout", { generation, width, height, slots }),
+  dockPopoverLayout: (generation, width, height, slots, floatWidth = null) =>
+    invoke("dock_popover_layout", { generation, width, height, slots, floatWidth }),
   dockPopoverClose: (restoreFocus) => invoke("dock_popover_close", { restoreFocus }),
   dockPopoverAction: (action) => invoke("dock_popover_action", { action }),
   dockPopoverJump: (category, item) => invoke("dock_popover_jump", { category, item }),
@@ -271,6 +320,25 @@ const tauriBackend: Backend = {
   dockDesktops: (anchorX) => invoke("dock_desktops", { anchorX }),
   dockSwitchDesktop: (index) => invoke("dock_switch_desktop", { index }),
   dockNewDesktop: () => invoke("dock_new_desktop"),
+  dockSetOrder: (keys, pinnedCount) => invoke("dock_set_order", { keys, pinnedCount }),
+  dockGroupApps: (source, target) => invoke("dock_group_apps", { source, target }),
+  dockOpenGroup: (group, anchorX) => invoke("dock_open_group", { group, anchorX }),
+  dockSuspendGroup: () => invoke("dock_suspend_group"),
+  dockResumeGroup: () => invoke("dock_resume_group"),
+  dockItemMenu: (kind, id, anchorX) => invoke("dock_item_menu", { kind, id, anchorX }),
+  dockOpenStackGroup: (group, anchorX) => invoke("dock_open_stack_group", { group, anchorX }),
+  dockSetStackOrder: (keys) => invoke("dock_set_stack_order", { keys }),
+  dockGroupStacks: (source, target) => invoke("dock_group_stacks", { source, target }),
+  dockStackEntries: (path) => invoke("dock_stack_entries", { path }),
+  dockStackAction: (path, action) => invoke("dock_stack_action", { path, action }),
+  dockMemberMenu: (id) => invoke("dock_member_menu", { id }),
+  dockMemberMenuClosed: () => invoke("dock_member_menu_closed"),
+  dockShowLabel: (text, anchorX) => invoke("dock_show_label", { text, anchorX }),
+  dockHideLabel: () => invoke("dock_hide_label"),
+  dockItemAction: (action) => invoke("dock_item_action", { action }),
+  dockNewWindow: (id) => invoke("dock_new_window", { id }),
+  dockOpenStack: (index, anchorX) => invoke("dock_open_stack", { index, anchorX }),
+  dockStackOpen: (path) => invoke("dock_stack_open", { path }),
   dockCloseDesktop: (index) => invoke("dock_close_desktop", { index }),
   dockTaskView: () => invoke("dock_task_view"),
   dockVolume: (steps) => invoke("dock_volume", { steps }),
@@ -287,6 +355,7 @@ const tauriBackend: Backend = {
   statusAreaSetAppVolume: (id, volume) => invoke("status_area_set_app_volume", { id, volume }),
   statusAreaSetAppMute: (id, muted) => invoke("status_area_set_app_mute", { id, muted }),
   statusAreaSetBluetooth: (on) => invoke("status_area_set_bluetooth", { on }),
+  statusAreaSetItems: (items) => invoke("status_area_set_items", { items }),
   statusAreaTrayClick: (id, click, x, y) => invoke("status_area_tray_click", { id, click, x, y }),
   statusAreaWatchNetworks: (watched, adapter) => invoke("status_area_watch_networks", { watched, adapter }),
   statusAreaConnectWifi: (adapter, ssid) => invoke("status_area_connect_wifi", { adapter, ssid }),

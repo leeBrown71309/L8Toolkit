@@ -42,12 +42,16 @@ export type ActionOutcome = { type: "dismissed" } | { type: "done"; message: str
 
 export type ThemeMode = "system" | "dark" | "light";
 export type Material = "solid" | "translucent" | "mica" | "acrylic";
-export type AccentColor = "ember" | "ocean" | "jade" | "rose" | "iris" | "graphite" | "system";
+export type AccentColor = "ember" | "ocean" | "jade" | "rose" | "iris" | "graphite" | "system" | "custom";
 
 export interface AppearanceSettings {
   theme: ThemeMode;
   material: Material;
   accent: AccentColor;
+  /** The accent when `accent` is "custom": #rrggbb. */
+  customAccent: string | null;
+  /** The surface's own body color (#rrggbb) instead of the theme's black or white; the theme then follows its brightness. */
+  surfaceColor: string | null;
   /** The folded shape (idle notch, status pill) takes the light theme too, instead of staying black. */
   compactFollowsTheme: boolean;
 }
@@ -84,10 +88,35 @@ export interface DockAnimation {
   hideDelayMs: number;
 }
 
+/** What the user puts between two icons of the dock: a thin line, or some room. */
+export type Gap = "line" | "space";
+
+/** How big the dock's icons are; medium is the original size. */
+export type DockIconSize = "small" | "medium" | "large";
+
 /** An app kept in the dock, running or not. */
 export interface PinnedApp {
   path: string;
   name: string;
+  /** The group it belongs to: apps sharing an id show as one icon. */
+  group?: string;
+  /** A line or a space right after it (for a group, its last app's counts). */
+  gap?: Gap;
+}
+
+/** A folder kept in the dock: its latest files open in a fan. */
+export interface StackFolder {
+  path: string;
+  name: string;
+  /** The group it belongs to: stacks sharing an id show as one icon. */
+  group?: string;
+}
+
+/** A file or folder inside a stack. */
+export interface StackEntry {
+  name: string;
+  path: string;
+  isDir: boolean;
 }
 
 export interface DockSettings {
@@ -98,6 +127,13 @@ export interface DockSettings {
   /** The dock's own theme, material and accent (the notch has its own). */
   appearance: AppearanceSettings;
   pinned: PinnedApp[];
+  /** Folders kept as stacks, after the apps. */
+  stacks: StackFolder[];
+  /** How many apps (or folders) a group holds at most, 2 to 10. */
+  groupSize: number;
+  iconSize: DockIconSize;
+  /** A number or a dot on the icon of an app with something to tell. */
+  showBadges: boolean;
   showRunningIndicators: boolean;
   /** A button listing the virtual desktops, after Start. */
   showDesktops: boolean;
@@ -319,6 +355,14 @@ export interface DockApp {
   active: boolean;
   /** Kept in the dock when it has no window. */
   pinned: boolean;
+  /** The group it belongs to (pinned apps only): its apps show as one icon. */
+  group: string | null;
+  /** A line or a space the user put right after it. */
+  gap: Gap | null;
+  /** What its windows' titles count (unread messages), 0 for nothing. */
+  badge: number;
+  /** A window of it asks for attention. */
+  attention: boolean;
 }
 
 /** Something to pick in an app's jump list (a task, a file, a URL). */
@@ -340,7 +384,18 @@ export interface JumpCategory {
   items: JumpItem[];
 }
 
-export type DockMenuAction = "open" | "newWindow" | "pin" | "unpin" | "reveal" | "close" | "settings";
+export type DockMenuAction =
+  | "open"
+  | "newWindow"
+  | "pin"
+  | "unpin"
+  | "removeFromGroup"
+  | "addSeparator"
+  | "addSpace"
+  | "removeGap"
+  | "reveal"
+  | "close"
+  | "settings";
 
 export interface DockMenuEntry {
   action: DockMenuAction;
@@ -361,7 +416,29 @@ export interface PreviewWindow {
   aspect: number;
   minimized: boolean;
   active: boolean;
+  /** The app it belongs to (its icon): previews of a group mix several apps. */
+  executable: string | null;
 }
+
+/** An app of a group's small dock, with its windows. */
+export interface GroupMember {
+  app: PopoverApp;
+  windows: PreviewWindow[];
+  active: boolean;
+}
+
+/** An app's own menu, shown inside its group's small dock. */
+export interface MemberMenu {
+  app: PopoverApp;
+  categories: JumpCategory[];
+  entries: DockMenuEntry[];
+}
+
+/** What a context menu of the dock is about. */
+export type ItemTarget = { kind: "stack"; path: string } | { kind: "group"; id: string } | { kind: "stackGroup"; id: string };
+
+/** What a context menu of the dock offers. */
+export type ItemAction = "openFolder" | "removeStack" | "ungroup" | "addSeparator" | "addSpace" | "removeGap";
 
 /** What the dock's popover shows: a right-click menu, or window previews. */
 export interface DesktopView {
@@ -447,6 +524,11 @@ export type PopoverContent =
     }
   | { kind: "start" }
   | { kind: "desktops"; desktops: DesktopView[] }
+  | { kind: "stack"; name: string; path: string; entries: StackEntry[] }
+  | { kind: "group"; id: string; members: GroupMember[]; maxWidth: number | null }
+  | { kind: "stackGroup"; id: string; stacks: StackFolder[]; maxWidth: number | null }
+  | { kind: "itemMenu"; target: ItemTarget; title: string; entries: ItemAction[] }
+  | { kind: "label"; text: string }
   | {
       kind: "launcher";
       overview: StartOverview;
