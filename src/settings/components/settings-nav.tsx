@@ -1,5 +1,5 @@
 import { CaretDown } from "@phosphor-icons/react";
-import { useEffect, useState } from "react";
+import { Fragment, useEffect, useState } from "react";
 
 import { useI18n } from "../../i18n/i18n-context";
 import {
@@ -71,20 +71,22 @@ export function SettingsNav({ section, updatePending, onSelect }: SettingsNavPro
     });
   };
 
-  const renderItem = ({ key, labelKey, icon: Glyph }: NavigationItem) => (
-    <button
-      key={key}
-      type="button"
-      className="settings-nav__item"
-      aria-current={section === key ? "page" : undefined}
-      onClick={() => onSelect(key)}
-    >
-      <Glyph size={17} />
-      {t(labelKey)}
-      {key === "updates" && updatePending && (
-        <span className="settings-nav__dot" role="status" aria-label={t("updates.badge")} />
-      )}
-    </button>
+  const renderItem = ({ key, labelKey, icon: Glyph, captionKey }: NavigationItem) => (
+    <Fragment key={key}>
+      {captionKey && <div className="settings-nav__caption">{t(captionKey)}</div>}
+      <button
+        type="button"
+        className="settings-nav__item"
+        aria-current={section === key ? "page" : undefined}
+        onClick={() => onSelect(key)}
+      >
+        <Glyph size={17} />
+        {t(labelKey)}
+        {key === "updates" && updatePending && (
+          <span className="settings-nav__dot" role="status" aria-label={t("updates.badge")} />
+        )}
+      </button>
+    </Fragment>
   );
 
   return (

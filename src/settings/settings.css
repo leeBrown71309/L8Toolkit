@@ -173,6 +173,15 @@
   border-left: 1px solid var(--line-1);
 }
 
+/* A small caption opening a sub-list inside a group. */
+.settings-nav__caption {
+  padding: 10px 10px 4px;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  color: var(--text-3);
+}
+
 .settings-nav__footer {
   display: flex;
   flex-direction: column;
