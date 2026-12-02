@@ -732,9 +732,9 @@ export const fr: Record<MessageKey, string> = {
   "nav.statusArea": "Zone d'état",
   "nav.statusAppearance": "Apparence",
   "statusSettings.idle": "Au repos",
-  "statusSettings.idle.visible.description": "La pastille reste en haut de l'écran. Réglage partagé avec l'encoche.",
+  "statusSettings.idle.visible.description": "La pastille reste en haut de l'écran.",
   "statusSettings.idle.hidden.description":
-    "La pastille se replie ; poussez le pointeur contre le bord supérieur, au-dessus d'elle, pour la faire revenir. Réglage partagé avec l'encoche.",
+    "La pastille se replie ; poussez le pointeur contre le bord supérieur, au-dessus d'elle, pour la faire revenir.",
   "statusAppearance.title": "Apparence de la zone d'état",
   "statusAppearance.description": "L'allure de la pastille en haut à droite, indépendamment de l'encoche.",
   "statusAppearance.shape": "Pastille",

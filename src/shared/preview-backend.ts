@@ -127,6 +127,7 @@ const DEFAULT_SETTINGS: AppSettings = {
   },
   statusArea: {
     enabled: true,
+    idleDisplay: "visible",
     items: ["tray", "bluetooth", "network", "sound", "battery", "clock"],
     batteryPercent: true,
     volumePercent: true,

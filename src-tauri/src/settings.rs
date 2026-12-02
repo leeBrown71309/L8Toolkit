@@ -273,6 +273,9 @@ impl StatusItem {
 #[serde(rename_all = "camelCase", default)]
 pub struct StatusAreaSettings {
     pub enabled: bool,
+    /// Visible at rest, or folded into the top edge until the pointer is pushed
+    /// against it. The notch has its own, independent of this one.
+    pub idle_display: NotchIdleDisplay,
     /// The items shown, left to right.
     pub items: Vec<StatusItem>,
     /// The charge in numbers beside the battery icon.
@@ -295,6 +298,7 @@ impl Default for StatusAreaSettings {
     fn default() -> Self {
         Self {
             enabled: false,
+            idle_display: NotchIdleDisplay::Visible,
             items: StatusItem::ALL.to_vec(),
             battery_percent: true,
             volume_percent: true,

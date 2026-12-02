@@ -722,9 +722,9 @@ export const en = {
   "nav.statusArea": "Status area",
   "nav.statusAppearance": "Appearance",
   "statusSettings.idle": "At rest",
-  "statusSettings.idle.visible.description": "The pill stays at the top of the screen. Shared with the notch.",
+  "statusSettings.idle.visible.description": "The pill stays at the top of the screen.",
   "statusSettings.idle.hidden.description":
-    "The pill folds away; push the pointer against the top edge above it to bring it back. Shared with the notch.",
+    "The pill folds away; push the pointer against the top edge above it to bring it back.",
   "statusAppearance.title": "Status area appearance",
   "statusAppearance.description": "How the pill in the top-right corner looks, apart from the notch.",
   "statusAppearance.shape": "Pill",

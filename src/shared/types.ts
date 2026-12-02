@@ -122,6 +122,8 @@ export type StatusItem = "tray" | "bluetooth" | "network" | "sound" | "battery" 
 
 export interface StatusAreaSettings {
   enabled: boolean;
+  /** Visible at rest, or folded into the top edge (the notch has its own). */
+  idleDisplay: NotchIdleDisplay;
   /** The items shown, left to right. */
   items: StatusItem[];
   /** The charge in numbers beside the battery icon. */

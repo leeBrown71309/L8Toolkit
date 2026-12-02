@@ -23,6 +23,7 @@ import "./status-area.css";
 
 const FALLBACK_SETTINGS: StatusAreaSettings = {
   enabled: true,
+  idleDisplay: "visible",
   items: ["tray", "bluetooth", "network", "sound", "battery", "clock"],
   batteryPercent: true,
   volumePercent: true,
@@ -126,8 +127,8 @@ export function StatusAreaApp() {
   const refracts = appearance?.material === "mica" || appearance?.material === "acrylic";
   const wallpaper = useWallpaper(refracts);
   const backdrop = refracts ? wallpaper : null;
-  // Shared with the notch: hidden at rest, the pill folds into the edge.
-  const visibleAtRest = snapshot?.settings.notch.idleDisplay !== "hidden";
+  // Hidden at rest, the pill folds into the edge (the notch has its own setting).
+  const visibleAtRest = settings.idleDisplay !== "hidden";
 
   const { power, sound, network, tray, bluetooth } = useStatusSources();
   const now = useMinuteClock();
