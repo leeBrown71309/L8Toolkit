@@ -186,6 +186,315 @@ html[data-theme="light"] .menu-item[data-tone="danger"]:focus-visible {
   text-overflow: ellipsis;
 }
 
+/* ---------- Labels: an icon's name, floating above the dock ---------- */
+
+/* Only the text: no card, no rim, no shadow box. A soft shadow under the
+   letters keeps them readable on a light or busy wallpaper. */
+.popover[data-kind="label"],
+.popover[data-kind="label"][data-shown="true"] {
+  background: none;
+  box-shadow: none;
+}
+
+.popover[data-kind="label"] .popover__surface {
+  display: none;
+}
+
+.dock-label {
+  display: block;
+  padding: 0 4px;
+  font-size: 12.5px;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  color: var(--text-1);
+  white-space: nowrap;
+  text-shadow:
+    0 1px 2px rgb(0 0 0 / 0.55),
+    0 0 8px rgb(0 0 0 / 0.35);
+}
+
+html[data-theme="light"] .dock-label {
+  text-shadow:
+    0 1px 2px rgb(255 255 255 / 0.7),
+    0 0 8px rgb(255 255 255 / 0.5);
+}
+
+/* The same name, in a group's small dock: over the row of its apps. */
+.group-dock__label {
+  padding: 8px 14px 0;
+  font-size: 12.5px;
+  font-weight: 500;
+  color: var(--text-1);
+  white-space: nowrap;
+}
+
+/* ---------- Groups: a small dock of apps standing on the dock ---------- */
+
+/* The card is the previews' small dock (data-kind="previews"): this is its
+   content, with no menu padding or width of its own. */
+.menu--group {
+  width: max-content;
+  max-height: none;
+  padding: 0;
+  overflow: visible;
+}
+
+.group-dock {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+/* What floats above a group's small dock (an app's menu, a folder's fan):
+   the card below stays as it is. The float is centred on it and takes no
+   width of its own, so the card keeps its place and size. */
+.popover-column {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: max-content;
+}
+
+.popover-float {
+  display: flex;
+  justify-content: center;
+  width: 0;
+  margin-bottom: 8px;
+}
+
+.popover-float > * {
+  flex: none;
+}
+
+/* An app's or a folder's menu, floating: the look of the dock's menus. */
+.float-card {
+  position: relative;
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--ink-1) 94%, transparent);
+  box-shadow:
+    0 18px 40px -12px rgb(0 0 0 / 0.55),
+    0 2px 8px -2px rgb(0 0 0 / 0.3),
+    inset 0 0 0 1px var(--line-2),
+    inset 0 1px 0 var(--highlight);
+  animation: float-card-in 200ms var(--ease-out);
+}
+
+html[data-theme="light"] .float-card {
+  box-shadow:
+    0 18px 40px -14px rgb(0 0 0 / 0.22),
+    0 2px 8px -2px rgb(0 0 0 / 0.12),
+    inset 0 0 0 1px var(--line-2);
+}
+
+@keyframes float-card-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px) scale(0.97);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .float-card {
+    animation: none;
+  }
+}
+
+.group-member[data-menu-open] {
+  background: var(--fill-4);
+  box-shadow: inset 0 0 0 1px var(--line-2);
+}
+
+.group-row {
+  display: flex;
+  gap: 4px;
+  padding: 6px 6px 8px;
+}
+
+.group-member {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  border-radius: 14px;
+  outline: none;
+  transition:
+    background-color 120ms ease,
+    transform 160ms var(--ease-out);
+}
+
+.group-member:hover,
+.group-member:focus-visible {
+  background: var(--fill-3);
+}
+
+.group-member:active {
+  transform: scale(0.94);
+}
+
+.group-member[data-active="true"] {
+  background: var(--fill-4);
+}
+
+.group-member__icon {
+  width: 30px;
+  height: 30px;
+  object-fit: contain;
+}
+
+.group-member__icon--fallback {
+  display: grid;
+  place-items: center;
+  border-radius: 8px;
+  background: var(--fill-3);
+  font-weight: 600;
+  color: var(--text-2);
+}
+
+.group-member__dots {
+  position: absolute;
+  bottom: 3px;
+  left: 0;
+  right: 0;
+  display: flex;
+  justify-content: center;
+  gap: 3px;
+}
+
+.group-member__dot {
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: var(--text-3);
+}
+
+.group-member[data-active="true"] .group-member__dot {
+  background: var(--accent);
+}
+
+/* ---------- Stacks: a folder's latest files in a fan ---------- */
+
+/* No card: each file is a pill of its own, rising from the icon. The card
+   itself never fades or moves: the pills do all the playing, in and out. */
+.popover[data-kind="stack"],
+.popover[data-kind="stack"][data-shown="true"],
+.popover[data-kind="stack"][data-leaving="true"] {
+  background: none;
+  box-shadow: none;
+  opacity: 1;
+  transform: none;
+  transition: none;
+}
+
+.popover[data-kind="stack"] .popover__surface {
+  display: none;
+}
+
+.menu--stack {
+  width: max-content;
+  max-width: 300px;
+  /* Room on the right for the fan's lean. */
+  padding: 6px 42px 6px 6px;
+  gap: 6px;
+  overflow: visible;
+}
+
+.stack-pill {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 38px;
+  padding: 0 16px 0 10px;
+  border-radius: 14px;
+  font-size: 13px;
+  color: var(--text-1);
+  text-align: left;
+  outline: none;
+  background: color-mix(in srgb, var(--ink-1) 94%, transparent);
+  box-shadow:
+    inset 0 0 0 1px var(--line-2),
+    0 10px 20px -10px rgb(0 0 0 / 0.55);
+  /* The pills rise out of the icon one after the other, the nearest first. */
+  opacity: 0;
+  transform: translate(calc(var(--fan-x, 0px) * 0.3), 18px) scale(0.92);
+  transition:
+    opacity 160ms var(--ease-out),
+    transform 260ms var(--ease-liquid),
+    background-color 120ms ease;
+  transition-delay: calc(var(--fan-i, 0) * 22ms);
+}
+
+.menu--stack[data-shown="true"]:not([data-leaving="true"]) .stack-pill {
+  opacity: 1;
+  transform: translateX(var(--fan-x, 0px));
+}
+
+/* Closing plays the opening backwards: the top file leaves first and every
+   pill sinks back toward the icon, the nearest one last. */
+.menu--stack[data-leaving="true"] .stack-pill {
+  opacity: 0;
+  transform: translate(calc(var(--fan-x, 0px) * 0.3), 18px) scale(0.92);
+  pointer-events: none;
+  transition:
+    opacity 150ms ease-in,
+    transform 220ms var(--ease-drawer),
+    background-color 120ms ease;
+  transition-delay: calc((var(--fan-n, 0) - var(--fan-i, 0)) * 16ms);
+}
+
+.stack-pill:hover,
+.stack-pill:focus-visible {
+  background: color-mix(in srgb, var(--ink-3) 96%, transparent);
+}
+
+.stack-pill:focus-visible {
+  box-shadow:
+    inset 0 0 0 1.5px var(--accent),
+    0 10px 20px -10px rgb(0 0 0 / 0.55);
+}
+
+.stack-pill--folder {
+  color: var(--text-2);
+}
+
+.stack-pill--empty {
+  height: 34px;
+  color: var(--text-3);
+  font-size: 12.5px;
+}
+
+.stack-pill__icon {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  object-fit: contain;
+}
+
+.stack-pill__icon--glyph {
+  display: grid;
+  place-items: center;
+  color: var(--text-2);
+}
+
+.stack-pill__name {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .stack-pill {
+    transform: none;
+    transition-delay: 0ms;
+  }
+
+  .menu--stack[data-shown="true"]:not([data-leaving="true"]) .stack-pill,
+  .menu--stack[data-leaving="true"] .stack-pill {
+    transform: none;
+  }
+}
+
 /* ---------- Desktops: one small screen per virtual desktop ---------- */
 
 .menu--desktops {

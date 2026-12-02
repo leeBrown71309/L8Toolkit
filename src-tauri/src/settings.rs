@@ -119,6 +119,12 @@ pub const DOCK_MIN_HIDE_DELAY_MS: u32 = 100;
 pub const DOCK_MAX_HIDE_DELAY_MS: u32 = 3000;
 /// More would not fit on a screen's width.
 pub const DOCK_MAX_PINNED: usize = 30;
+/// Folders kept as stacks.
+pub const DOCK_MAX_STACKS: usize = 6;
+/// How many apps a group holds: at least two, at most ten, five unless the user says.
+pub const DOCK_MIN_GROUP_SIZE: u8 = 2;
+pub const DOCK_MAX_GROUP_SIZE: u8 = 10;
+pub const DOCK_DEFAULT_GROUP_SIZE: u8 = 5;
 
 /// The dock's motion, all of it adjustable.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -153,6 +159,49 @@ pub struct PinnedApp {
     /// The executable it launches; also how its windows are recognised.
     pub path: String,
     pub name: String,
+    /// The group it belongs to: apps with the same id show as one icon in the
+    /// dock, which opens a small dock of them. A group has at least two apps.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub group: Option<String>,
+}
+
+impl PinnedApp {
+    pub fn new(path: impl Into<String>, name: impl Into<String>) -> Self {
+        Self { path: path.into(), name: name.into(), group: None }
+    }
+}
+
+/// A folder kept in the dock as a stack: its latest files open in a fan.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct StackFolder {
+    pub path: String,
+    pub name: String,
+    /// The group it belongs to: stacks sharing an id show as one icon.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub group: Option<String>,
+}
+
+impl StackFolder {
+    pub fn new(path: impl Into<String>, name: impl Into<String>) -> Self {
+        Self { path: path.into(), name: name.into(), group: None }
+    }
+}
+
+/// Takes the group off the items left alone in theirs: a group of one is no group.
+fn dissolve_lonely_groups<T>(items: &mut [T], group: impl Fn(&mut T) -> &mut Option<String>) {
+    let mut members: std::collections::HashMap<String, usize> = std::collections::HashMap::new();
+    for item in items.iter_mut() {
+        if let Some(id) = group(item).clone() {
+            *members.entry(id).or_default() += 1;
+        }
+    }
+    for item in items.iter_mut() {
+        let slot = group(item);
+        if slot.as_ref().is_some_and(|id| members.get(id).copied().unwrap_or(0) < 2) {
+            *slot = None;
+        }
+    }
 }
 
 /// How the dock marks the apps with open windows.
@@ -192,6 +241,10 @@ pub struct DockSettings {
     pub appearance: AppearanceSettings,
     /// In the order the user sees them.
     pub pinned: Vec<PinnedApp>,
+    /// Folders kept as stacks, after the apps.
+    pub stacks: Vec<StackFolder>,
+    /// How many apps (or folders) a group holds at most.
+    pub group_size: u8,
     /// Marks under apps with open windows.
     pub show_running_indicators: bool,
     pub running_indicator: RunningIndicator,
@@ -219,6 +272,8 @@ impl Default for DockSettings {
             mode: DockMode::Reserved,
             appearance: AppearanceSettings::default(),
             pinned: Vec::new(),
+            stacks: Vec::new(),
+            group_size: DOCK_DEFAULT_GROUP_SIZE,
             show_running_indicators: true,
             running_indicator: RunningIndicator::default(),
             show_desktops: false,
@@ -237,9 +292,15 @@ impl DockSettings {
     pub fn sanitized(mut self) -> Self {
         self.animation.hide_delay_ms =
             self.animation.hide_delay_ms.clamp(DOCK_MIN_HIDE_DELAY_MS, DOCK_MAX_HIDE_DELAY_MS);
+        self.group_size = self.group_size.clamp(DOCK_MIN_GROUP_SIZE, DOCK_MAX_GROUP_SIZE);
         let mut seen = std::collections::HashSet::new();
         self.pinned.retain(|app| !app.path.trim().is_empty() && seen.insert(app.path.to_lowercase()));
         self.pinned.truncate(DOCK_MAX_PINNED);
+        dissolve_lonely_groups(&mut self.pinned, |app| &mut app.group);
+        let mut seen_stacks = std::collections::HashSet::new();
+        self.stacks.retain(|stack| !stack.path.trim().is_empty() && seen_stacks.insert(stack.path.to_lowercase()));
+        self.stacks.truncate(DOCK_MAX_STACKS);
+        dissolve_lonely_groups(&mut self.stacks, |stack| &mut stack.group);
         self
     }
 }
@@ -739,6 +800,20 @@ impl SettingsStore {
 #[cfg(test)]
 mod tests {
     #[test]
+    fn a_group_of_one_app_is_no_group_and_a_group_of_two_stays() {
+        let grouped = |path: &str, group: &str| PinnedApp { group: Some(group.to_string()), ..PinnedApp::new(path, "App") };
+        let dock = DockSettings {
+            pinned: vec![grouped("a", "g1"), grouped("b", "g1"), grouped("c", "g2"), PinnedApp::new("d", "App")],
+            ..DockSettings::default()
+        }
+        .sanitized();
+        assert_eq!(dock.pinned[0].group.as_deref(), Some("g1"));
+        assert_eq!(dock.pinned[1].group.as_deref(), Some("g1"));
+        assert!(dock.pinned[2].group.is_none(), "alone in its group");
+        assert!(dock.pinned[3].group.is_none());
+    }
+
+    #[test]
     fn hex_colors_read_with_or_without_the_hash_in_any_case() {
         assert_eq!(HexColor::parse("#7A1F3D").map(HexColor::to_hex).as_deref(), Some("#7a1f3d"));
         assert_eq!(HexColor::parse(" 7a1f3d ").map(HexColor::to_hex).as_deref(), Some("#7a1f3d"));
@@ -835,7 +910,7 @@ mod tests {
 
     #[test]
     fn dock_settings_are_kept_within_bounds() {
-        let pinned = |path: &str| PinnedApp { path: path.to_string(), name: "App".to_string() };
+        let pinned = |path: &str| PinnedApp::new(path, "App");
         let mut dock = DockSettings {
             pinned: vec![pinned("C:\\A.exe"), pinned("c:\\a.exe"), pinned("  ")],
             ..DockSettings::default()

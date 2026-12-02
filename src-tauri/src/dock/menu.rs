@@ -15,6 +15,8 @@ pub enum MenuAction {
     NewWindow,
     Pin,
     Unpin,
+    /// Takes the app out of its group.
+    RemoveFromGroup,
     Reveal,
     /// Closes its windows (the count tells the label).
     Close,
@@ -40,6 +42,9 @@ pub fn app_entries(app: &DockApp) -> Vec<MenuEntry> {
     if app.executable.is_some() {
         entries.push(entry(if app.windows.is_empty() { MenuAction::Open } else { MenuAction::NewWindow }));
         entries.push(entry(if app.pinned { MenuAction::Unpin } else { MenuAction::Pin }));
+        if app.group.is_some() {
+            entries.push(entry(MenuAction::RemoveFromGroup));
+        }
         entries.push(entry(MenuAction::Reveal));
     }
     if !app.windows.is_empty() {
@@ -68,6 +73,7 @@ mod tests {
                 .collect(),
             active: false,
             pinned,
+            group: None,
         }
     }
 
@@ -85,5 +91,12 @@ mod tests {
     fn pinned_apps_without_windows_open_and_unpin() {
         let actions: Vec<_> = app_entries(&app(0, true)).into_iter().map(|entry| entry.action).collect();
         assert_eq!(actions, [MenuAction::Open, MenuAction::Unpin, MenuAction::Reveal]);
+    }
+
+    #[test]
+    fn an_app_of_a_group_can_leave_it_from_its_own_menu() {
+        let grouped = DockApp { group: Some("g1".to_string()), ..app(0, true) };
+        let actions: Vec<_> = app_entries(&grouped).into_iter().map(|entry| entry.action).collect();
+        assert_eq!(actions, [MenuAction::Open, MenuAction::Unpin, MenuAction::RemoveFromGroup, MenuAction::Reveal]);
     }
 }

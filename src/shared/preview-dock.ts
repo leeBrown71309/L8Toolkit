@@ -8,8 +8,8 @@ type Emit = (event: string, payload: unknown) => void;
  * `preview-icons.local/` when this PC has it (see preview-icons.ts).
  */
 const PREVIEW_DOCK_APPS: DockApp[] = [
-  { id: "explorer", executable: previewIconTarget("File Explorer"), name: "File Explorer", windows: [], active: false, pinned: true },
-  { id: "outlook", executable: previewIconTarget("Outlook"), name: "Outlook", windows: [], active: false, pinned: true },
+  { id: "explorer", executable: previewIconTarget("File Explorer"), name: "File Explorer", windows: [], active: false, pinned: true, group: "g1" },
+  { id: "outlook", executable: previewIconTarget("Outlook"), name: "Outlook", windows: [], active: false, pinned: true, group: "g1" },
   {
     id: "chrome",
     executable: previewIconTarget("Google Chrome"),
@@ -20,12 +20,13 @@ const PREVIEW_DOCK_APPS: DockApp[] = [
     ],
     active: true,
     pinned: false,
+    group: null,
   },
-  { id: "code", executable: previewIconTarget("Visual Studio Code"), name: "Visual Studio Code", windows: [{ handle: 4, title: "main.rs", minimized: false }], active: false, pinned: false },
-  { id: "discord", executable: previewIconTarget("Discord"), name: "Discord", windows: [{ handle: 6, title: "Friends", minimized: false }], active: false, pinned: false },
-  { id: "figma", executable: previewIconTarget("Figma"), name: "Figma", windows: [{ handle: 7, title: "Dock redesign", minimized: false }], active: false, pinned: false },
-  { id: "terminal", executable: previewIconTarget("Windows Terminal"), name: "Windows Terminal", windows: [{ handle: 5, title: "bun run dev", minimized: true }], active: false, pinned: false },
-  { id: "steam", executable: previewIconTarget("Steam"), name: "Steam", windows: [{ handle: 8, title: "Library", minimized: false }], active: false, pinned: false },
+  { id: "code", executable: previewIconTarget("Visual Studio Code"), name: "Visual Studio Code", windows: [{ handle: 4, title: "main.rs", minimized: false }], active: false, pinned: false, group: null },
+  { id: "discord", executable: previewIconTarget("Discord"), name: "Discord", windows: [{ handle: 6, title: "Friends", minimized: false }], active: false, pinned: false, group: null },
+  { id: "figma", executable: previewIconTarget("Figma"), name: "Figma", windows: [{ handle: 7, title: "Dock redesign", minimized: false }], active: false, pinned: false, group: null },
+  { id: "terminal", executable: previewIconTarget("Windows Terminal"), name: "Windows Terminal", windows: [{ handle: 5, title: "bun run dev", minimized: true }], active: false, pinned: false, group: null },
+  { id: "steam", executable: previewIconTarget("Steam"), name: "Steam", windows: [{ handle: 8, title: "Library", minimized: false }], active: false, pinned: false, group: null },
 ];
 
 /**

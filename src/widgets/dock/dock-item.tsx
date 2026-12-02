@@ -30,10 +30,12 @@ interface DockItemProps {
   onPreview: (id: string, anchorX: number) => void;
   /** Some app's previews are on screen. */
   previewsOpen: boolean;
+  /** Middle click: a new window of the app. */
+  onNewWindow: (id: string) => void;
 }
 
 /** One app of the dock: its real icon, and a dot per open window. */
-export function DockItem({ app, showDots, indicator, onActivate, onContextMenu, onPreview, previewsOpen }: DockItemProps) {
+export function DockItem({ app, showDots, indicator, onActivate, onContextMenu, onPreview, previewsOpen, onNewWindow }: DockItemProps) {
   const { t } = useI18n();
   const icon = useShellIcon(app.executable);
   const running = app.windows.length > 0;
@@ -42,7 +44,6 @@ export function DockItem({ app, showDots, indicator, onActivate, onContextMenu, 
   const previewTimerRef = useRef<number | undefined>(undefined);
   useEffect(() => () => window.clearTimeout(previewTimerRef.current), []);
   const label = running ? t("dock.app", { name: app.name, count: String(app.windows.length) }) : app.name;
-  const title = app.windows[0]?.title ?? app.name;
 
   // The bounce stops as soon as the app's window is there.
   useEffect(() => {
@@ -82,18 +83,32 @@ export function DockItem({ app, showDots, indicator, onActivate, onContextMenu, 
       className="dock-item"
       data-dock-item=""
       data-app-id={app.id}
+      data-reorder-key={app.id}
+      data-reorder-zone="apps"
+      data-groupable="true"
       data-active={app.active}
       data-running={running}
       data-minimized={minimized}
       data-launching={launching}
       aria-current={app.active ? "true" : undefined}
       aria-label={label}
-      title={title === app.name ? app.name : `${app.name} · ${title}`}
+      // A running app's name is in its previews; the others get a floating label.
+      data-dock-label={running ? undefined : app.name}
       onClick={handleClick}
       onContextMenu={handleContextMenu}
       onPointerEnter={handlePointerEnter}
       onPointerLeave={() => window.clearTimeout(previewTimerRef.current)}
-      onPointerDown={() => window.clearTimeout(previewTimerRef.current)}
+      onPointerDown={(event) => {
+        window.clearTimeout(previewTimerRef.current);
+        // The middle button would start the browser's autoscroll.
+        if (event.button === 1) event.preventDefault();
+      }}
+      onAuxClick={(event) => {
+        if (event.button !== 1) return;
+        event.preventDefault();
+        window.clearTimeout(previewTimerRef.current);
+        onNewWindow(app.id);
+      }}
     >
       <span className="dock-item__icon">
         {icon ? (

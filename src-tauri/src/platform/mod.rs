@@ -85,8 +85,8 @@ pub type ClipboardHandler = Box<dyn Fn(ClipboardChange) + Send + 'static>;
 /// A drag of files over the notch's drop zone.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum DropZoneEvent {
-    /// Files came over the zone.
-    Enter,
+    /// Files came over the zone: their paths.
+    Enter(Vec<String>),
     /// They left without being dropped (or the drag was cancelled).
     Leave,
     /// They were dropped: their paths.

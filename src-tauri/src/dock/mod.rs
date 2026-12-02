@@ -9,11 +9,13 @@
 //! pointer and the strip belong to each dock.
 
 mod apps;
+mod stack_drop;
 mod geometry;
 mod jump_list;
 mod menu;
 mod popover;
 mod screens;
+mod stacks;
 mod start_menu;
 mod takeover;
 
@@ -32,7 +34,8 @@ use tauri::{
 pub use apps::DockApp;
 use geometry::{DockGeometry, BAR_HEIGHT, WINDOW_HEIGHT};
 pub use menu::MenuAction;
-pub use popover::{PreviewSlot, POPOVER_WINDOW_LABEL};
+pub use popover::{ItemAction, PreviewSlot, POPOVER_WINDOW_LABEL};
+pub use stacks::StackEntry;
 pub use screens::{is_dock_label, PRIMARY_LABEL as DOCK_WINDOW_LABEL};
 pub use start_menu::StartAction;
 use takeover::Takeover;
@@ -48,6 +51,8 @@ pub mod events {
     pub const APPS: &str = "dock:apps";
     /// The auto-hidden dock comes in (true) or goes away (false).
     pub const REVEAL: &str = "dock:reveal";
+    /// Whether folders are being dragged over this dock (bool): it makes room for a stack.
+    pub const FOLDER_DRAG: &str = "dock:folder-drag";
     /// The pointer came onto the dock (true) or left it (false).
     pub const HOVER: &str = "dock:hover";
     /// Window previews stand on the dock (true) or are gone (false): one
@@ -178,6 +183,7 @@ pub fn initialize(app: &AppHandle, data_dir: PathBuf) {
     app.manage(takeover);
     app.manage(DockController::default());
     app.manage(popover::PopoverController::default());
+    stack_drop::start(app);
     start_watcher(app.clone());
     sync(app);
 }
@@ -589,6 +595,49 @@ pub fn show_desktops(app: &AppHandle, label: &str, anchor_x: f64) {
     }
 }
 
+/// Middle click on an app: a new window of it, as Shift+click does on
+/// Windows' taskbar (an app that runs only once just comes forward).
+pub fn new_window(app: &AppHandle, id: &str) {
+    let Some(entry) = find_app(app, id) else {
+        return log::warn!("Middle click on {id}: the dock does not know this app");
+    };
+    let Some(path) = entry.executable else {
+        return log::warn!("Middle click on {}: no executable to launch", entry.name);
+    };
+    log::debug!("Middle click on {}: launching {path} ({} windows open)", entry.name, entry.windows.len());
+    launch(&path);
+}
+
+/// A stack's icon was clicked: the folder's latest files open in a fan.
+/// Reads the folder: call it off the main thread.
+pub fn show_stack(app: &AppHandle, label: &str, index: usize, anchor_x: f64) {
+    let Some(stack) = settings(app).stacks.get(index).cloned() else {
+        return;
+    };
+    // A second click closes the fan; the press that just closed it must not reopen it.
+    if popover::is_item_open(app, &stack.path) {
+        return popover::close(app, true);
+    }
+    if popover::item_just_closed(app, &stack.path) {
+        return;
+    }
+    let entries = stacks::recent_entries(std::path::Path::new(&stack.path), stacks::STACK_ENTRIES);
+    if let Some((x, bottom)) = anchor(app, label, anchor_x) {
+        popover::show_stack(app, x, bottom, stack.name, stack.path, entries);
+    }
+}
+
+/// A file (or the folder) picked in a stack's fan. Only what lies in one of
+/// the dock's stacks can be opened this way.
+pub fn open_stack_item(app: &AppHandle, path: &str) {
+    popover::close(app, false);
+    if settings(app).stacks.iter().any(|stack| stacks::is_within(&stack.path, path)) {
+        launch(path);
+    } else {
+        log::warn!("Refused to open {path}: not in a stack of the dock");
+    }
+}
+
 /// Windows animates each step from one desktop to the next.
 const DESKTOP_STEP_DELAY: Duration = Duration::from_millis(140);
 
@@ -700,6 +749,14 @@ fn find_app(app: &AppHandle, id: &str) -> Option<DockApp> {
 /// Opens the right-click menu of an app (`id`, with its jump list), or of
 /// the dock itself (None). Reads files: call it off the main thread.
 pub fn show_context_menu(app: &AppHandle, label: &str, id: Option<&str>, anchor_x: f64) {
+    // A second right-click on the same icon closes its menu.
+    let key = popover::menu_key(id);
+    if popover::is_item_open(app, &key) {
+        return popover::close(app, true);
+    }
+    if popover::item_just_closed(app, &key) {
+        return;
+    }
     let Some((x, bottom)) = anchor(app, label, anchor_x) else {
         return;
     };
@@ -712,14 +769,294 @@ pub fn show_previews(app: &AppHandle, label: &str, id: &str, anchor_x: f64) {
     let Some((x, bottom)) = anchor(app, label, anchor_x) else {
         return;
     };
-    let Some(entry) = find_app(app, id) else {
-        return;
+    let apps = app.state::<DockController>().shared().apps.clone();
+    // The key of a group gives the previews of all its apps at once.
+    let (entry, sources) = match group_of_key(&apps, id) {
+        Some((stand_in, members)) => (stand_in, members),
+        None => match apps.iter().find(|candidate| candidate.id == id) {
+            Some(entry) => (entry.clone(), vec![entry.clone()]),
+            None => return,
+        },
     };
     let active_window = app.state::<DockController>().shared().active_window;
     let geometry = app.state::<DockController>().docks().get(label).and_then(|state| state.geometry);
     let scale = monitor_of(app, label).map_or(1.0, |monitor| monitor.scale_factor());
     let flat_top = geometry.map(|geometry| geometry.flat_top(scale));
-    popover::show_previews(app, entry, active_window, x, bottom, flat_top);
+    popover::show_previews(app, entry, sources, active_window, x, bottom, flat_top);
+}
+
+/// For the key of a group (`group:<id>`): a stand-in app for its previews, and
+/// the group's apps. None for anything else, or a group that is gone.
+fn group_of_key(apps: &[DockApp], key: &str) -> Option<(DockApp, Vec<DockApp>)> {
+    let group = key.strip_prefix(apps::GROUP_KEY_PREFIX)?;
+    let members: Vec<DockApp> = apps.iter().filter(|entry| entry.group.as_deref() == Some(group)).cloned().collect();
+    if members.is_empty() {
+        return None;
+    }
+    let stand_in = DockApp {
+        id: key.to_string(),
+        executable: None,
+        name: members.iter().map(|member| member.name.as_str()).collect::<Vec<_>>().join(", "),
+        windows: members.iter().flat_map(|member| member.windows.clone()).collect(),
+        active: members.iter().any(|member| member.active),
+        pinned: true,
+        group: Some(group.to_string()),
+    };
+    Some((stand_in, members))
+}
+
+/// A group's icon was clicked: a small dock of its apps stands on the dock.
+pub fn show_group(app: &AppHandle, label: &str, group: &str, anchor_x: f64) {
+    let key = format!("{}{group}", apps::GROUP_KEY_PREFIX);
+    // A second click closes it; the press that just closed it must not reopen it.
+    if popover::is_item_open(app, &key) {
+        return popover::close(app, true);
+    }
+    if popover::item_just_closed(app, &key) {
+        return;
+    }
+    let Some((x, bottom)) = anchor(app, label, anchor_x) else {
+        return;
+    };
+    let apps = app.state::<DockController>().shared().apps.clone();
+    let members: Vec<DockApp> = apps.iter().filter(|entry| entry.group.as_deref() == Some(group)).cloned().collect();
+    if members.len() < 2 {
+        return;
+    }
+    let active_window = app.state::<DockController>().shared().active_window;
+    let flat_top = flat_top_of(app, label);
+    popover::show_group(app, group, &members, active_window, x, bottom, flat_top);
+}
+
+/// The flat part of a dock's top edge, physical px, for what stands on it.
+fn flat_top_of(app: &AppHandle, label: &str) -> Option<(i32, i32)> {
+    let geometry = app.state::<DockController>().docks().get(label).and_then(|state| state.geometry)?;
+    let scale = monitor_of(app, label).map_or(1.0, |monitor| monitor.scale_factor());
+    Some(geometry.flat_top(scale))
+}
+
+/// The volume bar takes the room: an open group's small dock steps aside.
+pub fn suspend_group(app: &AppHandle) {
+    popover::suspend_group(app);
+}
+
+/// The volume bar is gone: the group's small dock that gave way comes back.
+pub fn resume_group(app: &AppHandle) {
+    let Some(saved) = popover::take_resume_group(app) else {
+        return;
+    };
+    if saved.stacks {
+        let stacks = stacks_of_group(app, &saved.group);
+        if stacks.len() >= 2 {
+            popover::show_stack_group(app, &saved.group, stacks, saved.anchor_x, saved.bottom, saved.flat_top);
+        }
+        return;
+    }
+    let apps = app.state::<DockController>().shared().apps.clone();
+    let members: Vec<DockApp> =
+        apps.iter().filter(|entry| entry.group.as_deref() == Some(saved.group.as_str())).cloned().collect();
+    if members.len() < 2 {
+        return;
+    }
+    let active_window = app.state::<DockController>().shared().active_window;
+    popover::show_group(app, &saved.group, &members, active_window, saved.anchor_x, saved.bottom, saved.flat_top);
+}
+
+/// The stacks of a group, in their order.
+fn stacks_of_group(app: &AppHandle, group: &str) -> Vec<crate::settings::StackFolder> {
+    settings(app).stacks.into_iter().filter(|stack| stack.group.as_deref() == Some(group)).collect()
+}
+
+/// A group of stacks' icon was clicked: a small dock of its folders.
+pub fn show_stack_group(app: &AppHandle, label: &str, group: &str, anchor_x: f64) {
+    let key = format!("{}{group}", stacks::STACK_GROUP_PREFIX);
+    if popover::is_item_open(app, &key) {
+        return popover::close(app, true);
+    }
+    if popover::item_just_closed(app, &key) {
+        return;
+    }
+    let stacks = stacks_of_group(app, group);
+    if stacks.len() < 2 {
+        return;
+    }
+    let Some((x, bottom)) = anchor(app, label, anchor_x) else {
+        return;
+    };
+    let flat_top = flat_top_of(app, label);
+    popover::show_stack_group(app, group, stacks, x, bottom, flat_top);
+}
+
+/// Changes the stacks through the settings, like any other change.
+fn update_stacks(app: &AppHandle, change: impl FnOnce(&mut Vec<crate::settings::StackFolder>)) {
+    let mut next = app.state::<SettingsStore>().get();
+    change(&mut next.dock.stacks);
+    if let Err(error) = settings_sync::apply(app, next) {
+        log::warn!("Cannot save the dock's stacks: {error}");
+    }
+}
+
+/// The stacks were put in a new order by dragging one (`keys`: `stack:<folder>` or `stackgroup:<id>`).
+pub fn set_stack_order(app: &AppHandle, keys: &[String]) {
+    update_stacks(app, |stacks| *stacks = stacks::apply_stack_order(stacks, keys));
+}
+
+/// A stack was dropped on another one, or on a group of stacks.
+pub fn group_stacks(app: &AppHandle, source: &str, target: &str) {
+    let most = usize::from(settings(app).group_size);
+    let Some(source) = source.strip_prefix(stacks::STACK_KEY_PREFIX) else {
+        return;
+    };
+    update_stacks(app, |all| {
+        stacks::group_stacks(all, source, target, most);
+    });
+}
+
+/// The latest files of one of the dock's stacks (nothing for a folder that is not one).
+pub fn stack_entries(app: &AppHandle, path: &str) -> Vec<stacks::StackEntry> {
+    if !settings(app).stacks.iter().any(|stack| stack.path == path) {
+        return Vec::new();
+    }
+    stacks::recent_entries(std::path::Path::new(path), stacks::STACK_ENTRIES)
+}
+
+/// What a folder of a group of stacks offers on right-click.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum StackAction {
+    OpenFolder,
+    RemoveFromGroup,
+    RemoveStack,
+}
+
+/// An entry of that menu, for the folder `path` (one of the dock's stacks).
+pub fn stack_action(app: &AppHandle, path: &str, action: StackAction) {
+    if !settings(app).stacks.iter().any(|stack| stack.path == path) {
+        return;
+    }
+    popover::close(app, false);
+    match action {
+        StackAction::OpenFolder => launch(path),
+        StackAction::RemoveFromGroup => update_stacks(app, |stacks| {
+            stacks::leave_stack_group(stacks, path);
+        }),
+        StackAction::RemoveStack => update_stacks(app, |stacks| stacks.retain(|stack| stack.path != path)),
+    }
+}
+
+/// An app of a group's small dock was right-clicked: its own menu (the same
+/// as when it is pinned on its own) takes the small dock's place. Reads the
+/// app's jump list: call it off the main thread.
+pub fn show_member_menu(app: &AppHandle, id: &str) {
+    let Some(entry) = find_app(app, id) else {
+        return;
+    };
+    // Inside the group's small dock, which stays; on its own if the group is gone.
+    if popover::show_member_menu(app, entry.clone()) {
+        return;
+    }
+    if let Some((x, bottom)) = popover::current_anchor(app) {
+        popover::show_menu(app, Some(entry), x, bottom);
+    }
+}
+
+/// The menu inside a group's small dock was put away.
+pub fn hide_member_menu(app: &AppHandle) {
+    popover::hide_member_menu(app);
+}
+
+/// The name of an icon, floating above it. The page asks for it when the
+/// pointer rests on an icon with no previews to name it.
+pub fn show_label(app: &AppHandle, label: &str, text: String, anchor_x: f64) {
+    let Some((x, bottom)) = anchor(app, label, anchor_x) else {
+        return;
+    };
+    // Just above a hovered icon, grown and risen: the name never covers the icon it names.
+    let scale = monitor_of(app, label).map_or(1.0, |monitor| monitor.scale_factor());
+    popover::show_label(app, x, bottom - (LABEL_RISE * scale).round() as i32, text);
+}
+
+/// How far above the bar's top a floating name stands (logical px): above a
+/// hovered icon, which rises and grows on hover.
+const LABEL_RISE: f64 = 22.0;
+
+/// The pointer left the icon: its floating name goes.
+pub fn hide_label(app: &AppHandle) {
+    popover::hide_label(app);
+}
+
+/// Right-click on a stack (`id` is its folder) or a group (its id): the menu
+/// of what can be done with it.
+pub fn show_item_menu(app: &AppHandle, label: &str, kind: &str, id: &str, anchor_x: f64) {
+    use popover::{ItemAction, ItemTarget};
+    let Some((x, bottom)) = anchor(app, label, anchor_x) else {
+        return;
+    };
+    let (target, title, entries) = match kind {
+        "stack" if toggled(app, &popover::item_menu_key(&ItemTarget::Stack { path: id.to_string() })) => return,
+        "stack" => {
+            let name = settings(app).stacks.iter().find(|stack| stack.path == id).map(|stack| stack.name.clone());
+            let Some(name) = name else { return };
+            (ItemTarget::Stack { path: id.to_string() }, name, vec![ItemAction::OpenFolder, ItemAction::RemoveStack])
+        }
+        "group" if toggled(app, &popover::item_menu_key(&ItemTarget::Group { id: id.to_string() })) => return,
+        "stackgroup" if toggled(app, &popover::item_menu_key(&ItemTarget::StackGroup { id: id.to_string() })) => return,
+        "stackgroup" => {
+            let names: Vec<String> = stacks_of_group(app, id).into_iter().map(|stack| stack.name).collect();
+            if names.is_empty() {
+                return;
+            }
+            (ItemTarget::StackGroup { id: id.to_string() }, names.join(", "), vec![ItemAction::Ungroup])
+        }
+        "group" => {
+            let apps = app.state::<DockController>().shared().apps.clone();
+            let names: Vec<&str> = apps.iter().filter(|entry| entry.group.as_deref() == Some(id)).map(|entry| entry.name.as_str()).collect();
+            if names.is_empty() {
+                return;
+            }
+            (ItemTarget::Group { id: id.to_string() }, names.join(", "), vec![ItemAction::Ungroup])
+        }
+        _ => return,
+    };
+    popover::show_item_menu(app, x, bottom, target, title, entries);
+}
+
+/// A second right-click on an icon whose menu is open closes it: true when
+/// that happened (or the press just closed it), and nothing is to open.
+fn toggled(app: &AppHandle, key: &str) -> bool {
+    if popover::is_item_open(app, key) {
+        popover::close(app, true);
+        return true;
+    }
+    popover::item_just_closed(app, key)
+}
+
+/// An entry of a stack's, a group's or a group app's menu.
+pub fn item_action(app: &AppHandle, action: popover::ItemAction) {
+    use popover::{ItemAction, ItemTarget};
+    let target = popover::current_item_target(app);
+    popover::close(app, false);
+    match (action, target) {
+        (ItemAction::OpenFolder, Some(ItemTarget::Stack { path })) => {
+            if settings(app).stacks.iter().any(|stack| stack.path == path) {
+                launch(&path);
+            }
+        }
+        (ItemAction::RemoveStack, Some(ItemTarget::Stack { path })) => {
+            let mut next = app.state::<SettingsStore>().get();
+            next.dock.stacks.retain(|stack| stack.path != path);
+            if let Err(error) = settings_sync::apply(app, next) {
+                log::warn!("Cannot remove the stack: {error}");
+            }
+        }
+        (ItemAction::Ungroup, Some(ItemTarget::Group { id })) => update_pins(app, |pinned| {
+            apps::ungroup(pinned, &id);
+        }),
+        (ItemAction::Ungroup, Some(ItemTarget::StackGroup { id })) => update_stacks(app, |stacks| {
+            stacks::ungroup_stacks(stacks, &id);
+        }),
+        _ => {}
+    }
 }
 
 /// The pointer is on a part of the dock without previews (an app with no
@@ -732,8 +1069,15 @@ pub fn popover_ready(app: &AppHandle) {
     popover::page_ready(app);
 }
 
-pub fn popover_layout(app: &AppHandle, generation: u64, width: f64, height: f64, slots: Vec<PreviewSlot>) {
-    popover::layout(app, generation, width, height, slots);
+pub fn popover_layout(
+    app: &AppHandle,
+    generation: u64,
+    width: f64,
+    height: f64,
+    slots: Vec<PreviewSlot>,
+    float_width: Option<f64>,
+) {
+    popover::layout(app, generation, width, height, slots, float_width);
 }
 
 pub fn close_popover(app: &AppHandle, restore_focus: bool) {
@@ -772,10 +1116,13 @@ pub fn menu_action(app: &AppHandle, action: MenuAction) {
         }
         MenuAction::Pin => update_pins(app, |pinned| {
             if let Some(path) = &entry.executable {
-                pinned.push(PinnedApp { path: path.clone(), name: entry.name.clone() });
+                pinned.push(PinnedApp::new(path.clone(), entry.name.clone()));
             }
         }),
         MenuAction::Unpin => update_pins(app, |pinned| pinned.retain(|pin| apps::executable_id(&pin.path) != entry.id)),
+        MenuAction::RemoveFromGroup => update_pins(app, |pinned| {
+            apps::leave_group(pinned, &entry.id);
+        }),
         MenuAction::Reveal => {
             if let Some(path) = &entry.executable {
                 if let Err(error) = platform::reveal_in_file_manager(path) {
@@ -788,14 +1135,31 @@ pub fn menu_action(app: &AppHandle, action: MenuAction) {
     }
 }
 
-/// An icon dragged to a new place in the dock: pinned apps are reordered,
-/// and an app dropped among them is pinned there.
-pub fn move_app(app: &AppHandle, id: &str, to: usize) {
-    let newcomer = find_app(app, id).and_then(|entry| {
-        entry.executable.map(|path| PinnedApp { path, name: entry.name })
-    });
+/// The pins of the apps the dock knows by these ids, for those not pinned yet.
+fn newcomers_of<'a>(app: &AppHandle, ids: impl Iterator<Item = &'a str>) -> HashMap<String, PinnedApp> {
+    ids.filter(|id| !id.starts_with(apps::GROUP_KEY_PREFIX))
+        .filter_map(|id| {
+            let entry = find_app(app, id)?;
+            Some((id.to_string(), PinnedApp::new(entry.executable?, entry.name)))
+        })
+        .collect()
+}
+
+/// The row was put in a new order by dragging an icon: `keys` are its items
+/// (an app id, or `group:<id>`), the first `pinned_count` of them pinned.
+pub fn set_order(app: &AppHandle, keys: &[String], pinned_count: usize) {
+    let newcomers = newcomers_of(app, keys.iter().take(pinned_count).map(String::as_str));
     update_pins(app, |pinned| {
-        apps::move_pin(pinned, id, to, newcomer);
+        *pinned = apps::apply_order(pinned, keys, pinned_count, &newcomers);
+    });
+}
+
+/// An icon was dropped on another (or on a group): they become one group.
+pub fn group_apps(app: &AppHandle, source: &str, target: &str) {
+    let newcomers = newcomers_of(app, [source, target].into_iter());
+    let most = usize::from(settings(app).group_size);
+    update_pins(app, |pinned| {
+        apps::group_pins(pinned, source, target, &newcomers, most);
     });
 }
 
@@ -914,6 +1278,8 @@ struct PointerDwells {
     at_edge: Dwell,
     away: Dwell,
     previews_away: Dwell,
+    /// Folders dragged in from a file manager (see `stack_drop`).
+    drop: stack_drop::DropWatch,
 }
 
 /// One pass of the pointer logic for one dock: auto-hide reveal and hide, and
@@ -936,6 +1302,10 @@ fn follow_pointer(app: &AppHandle, label: &str, dwells: &mut PointerDwells) {
     let button_down = platform::left_button_down();
     let over = geometry.is_over_dock(x, y, interactive);
     let dock = settings(app);
+    // Room for one more stack: folders dragged in can be dropped.
+    if dock.stacks.len() < crate::settings::DOCK_MAX_STACKS {
+        stack_drop::follow(app, label, &geometry, revealed, (x, y), button_down, &mut dwells.drop);
+    }
     // A popover belongs to the dock whose screen it stands on: only that one
     // is kept in by it, and only that one closes the previews.
     let popover = popover::current(app).filter(|_| popover::anchored_on(app, |ax, ay| geometry.holds(ax, ay)));
@@ -955,8 +1325,12 @@ fn follow_pointer(app: &AppHandle, label: &str, dwells: &mut PointerDwells) {
     // goes to them, not to the dock's room for grown icons.
     let menu_open = popover.as_ref().is_some_and(|(_, menu, _)| *menu);
     let previews_open = popover.as_ref().is_some_and(|(_, menu, _)| !*menu);
-    let in_previews = previews_open && over_popover && y < geometry.bar.1;
-    let takes_pointer = (over && !in_previews) || menu_open;
+    // What stands on the dock (previews, a group's small dock) lies under the
+    // dock's window, which is drawn above it: over it, the dock must let the
+    // pointer through, menu or not.
+    let stands_open = popover.is_some() && popover::stands_on_dock_open(app);
+    let in_previews = (previews_open || stands_open) && over_popover && y < geometry.bar.1;
+    let takes_pointer = (over || menu_open) && !in_previews;
     let over = over || (popover.is_some() && over_popover) || menu_open;
     let hide_delay_ticks = (dock.animation.hide_delay_ms / TICK.as_millis() as u32).max(1);
 

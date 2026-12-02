@@ -59,12 +59,15 @@ export function fitPreviews(windows: PreviewWindow[], maxWidth: number | null): 
 
 interface PreviewCardProps {
   window: PreviewWindow;
-  icon: string | null;
+  /** The icon of the app the previews stand for, for windows that name none of their own. */
+  fallbackExecutable: string | null;
   height: number;
 }
 
-function PreviewCard({ window: preview, icon, height }: PreviewCardProps) {
+function PreviewCard({ window: preview, fallbackExecutable, height }: PreviewCardProps) {
   const { t } = useI18n();
+  // Previews of a group mix apps: each window wears its own app's icon.
+  const icon = useShellIcon(preview.executable ?? fallbackExecutable);
   const pick = (close: boolean) => {
     backend.dockPreviewWindow(preview.handle, close).catch((error: unknown) => console.error("Cannot reach the window", error));
   };
@@ -113,7 +116,6 @@ function PreviewCard({ window: preview, icon, height }: PreviewCardProps) {
 /** The live previews of an app's windows, above its icon. */
 export function DockPreviews({ content }: { content: PreviewsContent }) {
   const { t } = useI18n();
-  const icon = useShellIcon(content.app.executable);
   const { height } = fitPreviews(content.windows, content.maxWidth);
   return (
     <div
@@ -122,7 +124,7 @@ export function DockPreviews({ content }: { content: PreviewsContent }) {
       aria-label={t("dockPreview.label", { name: content.app.name })}
     >
       {content.windows.map((preview) => (
-        <PreviewCard key={preview.handle} window={preview} icon={icon} height={height} />
+        <PreviewCard key={preview.handle} window={preview} fallbackExecutable={content.app.executable} height={height} />
       ))}
     </div>
   );

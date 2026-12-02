@@ -193,6 +193,22 @@ pub fn watch_folders(_folders: Vec<std::path::PathBuf>, _handler: FolderChangeHa
     Err(UNSUPPORTED.to_string())
 }
 
+/// No native drop windows on this platform yet.
+#[derive(Clone)]
+pub struct DropZone;
+
+impl DropZone {
+    pub fn start(_thread_name: &str, _handler: DropZoneHandler) -> Result<Self, String> {
+        unsupported()
+    }
+
+    pub fn show(&self, _x: i32, _y: i32, _width: i32, _height: i32) {}
+
+    pub fn raise(&self) {}
+
+    pub fn hide(&self) {}
+}
+
 pub fn start_drop_zone(_handler: DropZoneHandler) -> Result<(), String> {
     Err(UNSUPPORTED.to_string())
 }

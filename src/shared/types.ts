@@ -92,6 +92,23 @@ export interface DockAnimation {
 export interface PinnedApp {
   path: string;
   name: string;
+  /** The group it belongs to: apps sharing an id show as one icon. */
+  group?: string;
+}
+
+/** A folder kept in the dock: its latest files open in a fan. */
+export interface StackFolder {
+  path: string;
+  name: string;
+  /** The group it belongs to: stacks sharing an id show as one icon. */
+  group?: string;
+}
+
+/** A file or folder inside a stack. */
+export interface StackEntry {
+  name: string;
+  path: string;
+  isDir: boolean;
 }
 
 export interface DockSettings {
@@ -102,6 +119,10 @@ export interface DockSettings {
   /** The dock's own theme, material and accent (the notch has its own). */
   appearance: AppearanceSettings;
   pinned: PinnedApp[];
+  /** Folders kept as stacks, after the apps. */
+  stacks: StackFolder[];
+  /** How many apps (or folders) a group holds at most, 2 to 10. */
+  groupSize: number;
   showRunningIndicators: boolean;
   /** A button listing the virtual desktops, after Start. */
   showDesktops: boolean;
@@ -323,6 +344,8 @@ export interface DockApp {
   active: boolean;
   /** Kept in the dock when it has no window. */
   pinned: boolean;
+  /** The group it belongs to (pinned apps only): its apps show as one icon. */
+  group: string | null;
 }
 
 /** Something to pick in an app's jump list (a task, a file, a URL). */
@@ -344,7 +367,7 @@ export interface JumpCategory {
   items: JumpItem[];
 }
 
-export type DockMenuAction = "open" | "newWindow" | "pin" | "unpin" | "reveal" | "close" | "settings";
+export type DockMenuAction = "open" | "newWindow" | "pin" | "unpin" | "removeFromGroup" | "reveal" | "close" | "settings";
 
 export interface DockMenuEntry {
   action: DockMenuAction;
@@ -365,7 +388,29 @@ export interface PreviewWindow {
   aspect: number;
   minimized: boolean;
   active: boolean;
+  /** The app it belongs to (its icon): previews of a group mix several apps. */
+  executable: string | null;
 }
+
+/** An app of a group's small dock, with its windows. */
+export interface GroupMember {
+  app: PopoverApp;
+  windows: PreviewWindow[];
+  active: boolean;
+}
+
+/** An app's own menu, shown inside its group's small dock. */
+export interface MemberMenu {
+  app: PopoverApp;
+  categories: JumpCategory[];
+  entries: DockMenuEntry[];
+}
+
+/** What a context menu of the dock is about. */
+export type ItemTarget = { kind: "stack"; path: string } | { kind: "group"; id: string } | { kind: "stackGroup"; id: string };
+
+/** What a context menu of the dock offers. */
+export type ItemAction = "openFolder" | "removeStack" | "ungroup";
 
 /** What the dock's popover shows: a right-click menu, or window previews. */
 export interface DesktopView {
@@ -451,6 +496,11 @@ export type PopoverContent =
     }
   | { kind: "start" }
   | { kind: "desktops"; desktops: DesktopView[] }
+  | { kind: "stack"; name: string; path: string; entries: StackEntry[] }
+  | { kind: "group"; id: string; members: GroupMember[]; maxWidth: number | null }
+  | { kind: "stackGroup"; id: string; stacks: StackFolder[]; maxWidth: number | null }
+  | { kind: "itemMenu"; target: ItemTarget; title: string; entries: ItemAction[] }
+  | { kind: "label"; text: string }
   | {
       kind: "launcher";
       overview: StartOverview;

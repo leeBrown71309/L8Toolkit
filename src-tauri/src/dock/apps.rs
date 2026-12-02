@@ -2,6 +2,8 @@
 //! apps with open windows (one entry per app), in a stable order.
 //! Pure logic: the window list comes from the platform layer.
 
+use std::collections::HashMap;
+
 use serde::Serialize;
 
 use crate::platform::AppWindow;
@@ -30,6 +32,8 @@ pub struct DockApp {
     pub active: bool,
     /// Kept in the dock when it has no window.
     pub pinned: bool,
+    /// The group it belongs to (see `PinnedApp::group`); only pinned apps have one.
+    pub group: Option<String>,
 }
 
 /// The id an executable gets in the dock (paths compare case-insensitively).
@@ -89,6 +93,7 @@ pub fn group_windows(windows: &[AppWindow], active_window: isize, previous_order
             windows: vec![entry],
             active,
             pinned: false,
+            group: None,
         });
     }
     let rank = |app: &DockApp| previous_order.iter().position(|id| *id == app.id).unwrap_or(usize::MAX);
@@ -104,7 +109,9 @@ pub fn dock_entries(pinned: &[PinnedApp], mut running: Vec<DockApp>) -> Vec<Dock
     for app in pinned {
         let id = executable_id(&app.path);
         let entry = match running.iter().position(|entry| entry.id == id) {
-            Some(index) => DockApp { name: app.name.clone(), pinned: true, ..running.remove(index) },
+            Some(index) => {
+                DockApp { name: app.name.clone(), pinned: true, group: app.group.clone(), ..running.remove(index) }
+            }
             None => DockApp {
                 id,
                 executable: Some(app.path.clone()),
@@ -112,6 +119,7 @@ pub fn dock_entries(pinned: &[PinnedApp], mut running: Vec<DockApp>) -> Vec<Dock
                 windows: Vec::new(),
                 active: false,
                 pinned: true,
+                group: app.group.clone(),
             },
         };
         entries.push(entry);
@@ -120,30 +128,126 @@ pub fn dock_entries(pinned: &[PinnedApp], mut running: Vec<DockApp>) -> Vec<Dock
     entries
 }
 
-/// Moves an app to `to`, a position in the dock's whole row (pinned apps
-/// first). A pinned app stays among the pinned ones. An app that was not
-/// pinned becomes pinned when it is dropped among them, at that spot, and
-/// stays as it was when it is dropped among the others. Returns whether the
-/// pins changed.
-pub fn move_pin(pinned: &mut Vec<PinnedApp>, id: &str, to: usize, newcomer: Option<PinnedApp>) -> bool {
-    match pinned.iter().position(|pin| executable_id(&pin.path) == id) {
-        Some(from) => {
-            let to = to.min(pinned.len() - 1);
-            if to == from {
-                return false;
-            }
-            let pin = pinned.remove(from);
-            pinned.insert(to, pin);
-            true
+/// How the row names a group, next to the app ids: `group:<id>`.
+pub const GROUP_KEY_PREFIX: &str = "group:";
+
+/// The pins once the user has put the row in a new order. `keys` are the
+/// row's items (an app's id, or `group:<id>` for a whole group, whose apps
+/// stay together and in their order), `pinned_count` how many of the first
+/// ones are pinned: an app that was not pinned and now stands among them is
+/// pinned, from `newcomers`. Pins the order does not mention are kept after.
+pub fn apply_order(
+    pinned: &[PinnedApp],
+    keys: &[String],
+    pinned_count: usize,
+    newcomers: &HashMap<String, PinnedApp>,
+) -> Vec<PinnedApp> {
+    let mut next: Vec<PinnedApp> = Vec::with_capacity(pinned.len() + 1);
+    for key in keys.iter().take(pinned_count) {
+        if let Some(group) = key.strip_prefix(GROUP_KEY_PREFIX) {
+            next.extend(pinned.iter().filter(|pin| pin.group.as_deref() == Some(group)).cloned());
+        } else if let Some(pin) = pinned.iter().find(|pin| executable_id(&pin.path) == *key) {
+            next.push(pin.clone());
+        } else if let Some(pin) = newcomers.get(key) {
+            next.push(pin.clone());
         }
-        None => match newcomer {
-            Some(pin) if to < pinned.len() => {
-                pinned.insert(to, pin);
-                true
-            }
-            _ => false,
-        },
     }
+    for pin in pinned {
+        if !next.iter().any(|kept| kept.path == pin.path) {
+            next.push(pin.clone());
+        }
+    }
+    next
+}
+
+/// A fresh group id: the time, in hexadecimal.
+pub(super) fn new_group_id() -> String {
+    let nanos = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_or(0, |elapsed| elapsed.as_nanos());
+    format!("g{nanos:x}")
+}
+
+/// The index of the pin of app `id`, pinning it (from `newcomers`) when it was not.
+fn ensure_pin(pinned: &mut Vec<PinnedApp>, id: &str, newcomers: &HashMap<String, PinnedApp>) -> Option<usize> {
+    if let Some(index) = pinned.iter().position(|pin| executable_id(&pin.path) == id) {
+        return Some(index);
+    }
+    pinned.push(newcomers.get(id)?.clone());
+    Some(pinned.len() - 1)
+}
+
+/// Puts the app `source` in the group of `target` (an app, which then forms
+/// a group with it, or `group:<id>`). The apps are pinned if they were not,
+/// and the group's apps stay side by side. A group holds at most `most`
+/// apps. Returns whether the pins changed.
+pub fn group_pins(
+    pinned: &mut Vec<PinnedApp>,
+    source: &str,
+    target: &str,
+    newcomers: &HashMap<String, PinnedApp>,
+    most: usize,
+) -> bool {
+    if source == target || source.starts_with(GROUP_KEY_PREFIX) {
+        return false;
+    }
+    // A full group takes no one more.
+    let target_group = match target.strip_prefix(GROUP_KEY_PREFIX) {
+        Some(group) => Some(group.to_string()),
+        None => pinned.iter().find(|pin| executable_id(&pin.path) == target).and_then(|pin| pin.group.clone()),
+    };
+    if let Some(group) = target_group {
+        let size = pinned.iter().filter(|pin| pin.group.as_deref() == Some(group.as_str())).count();
+        let already_in = pinned.iter().any(|pin| executable_id(&pin.path) == source && pin.group.as_deref() == Some(group.as_str()));
+        if size >= most && !already_in {
+            return false;
+        }
+    }
+    let Some(source_index) = ensure_pin(pinned, source, newcomers) else {
+        return false;
+    };
+    let group = match target.strip_prefix(GROUP_KEY_PREFIX) {
+        Some(group) if pinned.iter().any(|pin| pin.group.as_deref() == Some(group)) => group.to_string(),
+        Some(_) => return false,
+        None => {
+            let Some(target_index) = ensure_pin(pinned, target, newcomers) else {
+                return false;
+            };
+            let group = pinned[target_index].group.clone().unwrap_or_else(new_group_id);
+            pinned[target_index].group = Some(group.clone());
+            group
+        }
+    };
+    pinned[source_index].group = Some(group.clone());
+    let moved = pinned.remove(source_index);
+    // The target (or the group) is still there: the app goes right after its last member.
+    let after = pinned.iter().rposition(|pin| pin.group.as_deref() == Some(group.as_str())).map_or(pinned.len(), |at| at + 1);
+    pinned.insert(after, moved);
+    true
+}
+
+/// Breaks a group up: its apps stay pinned, on their own.
+pub fn ungroup(pinned: &mut [PinnedApp], group: &str) -> bool {
+    let mut changed = false;
+    for pin in pinned.iter_mut().filter(|pin| pin.group.as_deref() == Some(group)) {
+        pin.group = None;
+        changed = true;
+    }
+    changed
+}
+
+/// Takes the app `id` out of its group (the group goes if it was the second to last).
+pub fn leave_group(pinned: &mut [PinnedApp], id: &str) -> bool {
+    let Some(group) = pinned.iter().find(|pin| executable_id(&pin.path) == id).and_then(|pin| pin.group.clone()) else {
+        return false;
+    };
+    if pinned.iter().filter(|pin| pin.group.as_deref() == Some(group.as_str())).count() <= 2 {
+        return ungroup(pinned, &group);
+    }
+    for pin in pinned.iter_mut().filter(|pin| executable_id(&pin.path) == id) {
+        pin.group = None;
+    }
+    true
 }
 
 #[cfg(test)]
@@ -151,45 +255,127 @@ mod tests {
     use super::*;
 
     fn pin(path: &str) -> PinnedApp {
-        PinnedApp { path: path.to_string(), name: path.to_string() }
+        PinnedApp::new(path, path)
+    }
+
+    fn paths(pins: &[PinnedApp]) -> Vec<&str> {
+        pins.iter().map(|pin| pin.path.as_str()).collect()
+    }
+
+    fn newcomers(ids: &[&str]) -> HashMap<String, PinnedApp> {
+        ids.iter().map(|id| ((*id).to_string(), pin(id))).collect()
+    }
+
+    fn keys(items: &[&str]) -> Vec<String> {
+        items.iter().map(|item| (*item).to_string()).collect()
     }
 
     #[test]
-    fn a_pinned_app_moves_among_the_pinned_ones() {
+    fn a_new_order_reorders_the_pins() {
+        let pins = vec![pin("a"), pin("b"), pin("c")];
+        let next = apply_order(&pins, &keys(&["b", "c", "a", "x"]), 3, &newcomers(&[]));
+        assert_eq!(paths(&next), ["b", "c", "a"]);
+    }
+
+    #[test]
+    fn an_app_dropped_among_the_pinned_ones_is_pinned_there() {
+        let pins = vec![pin("a"), pin("b")];
+        let next = apply_order(&pins, &keys(&["a", "x", "b", "y"]), 3, &newcomers(&["x"]));
+        assert_eq!(paths(&next), ["a", "x", "b"]);
+    }
+
+    #[test]
+    fn a_group_moves_as_one_block_in_its_own_order() {
+        let mut grouped_a = pin("a");
+        grouped_a.group = Some("g1".to_string());
+        let mut grouped_b = pin("b");
+        grouped_b.group = Some("g1".to_string());
+        let pins = vec![grouped_a, grouped_b, pin("c")];
+        let next = apply_order(&pins, &keys(&["c", "group:g1"]), 2, &newcomers(&[]));
+        assert_eq!(paths(&next), ["c", "a", "b"]);
+    }
+
+    #[test]
+    fn pins_the_order_forgot_are_kept() {
+        let pins = vec![pin("a"), pin("b"), pin("c")];
+        let next = apply_order(&pins, &keys(&["c"]), 1, &newcomers(&[]));
+        assert_eq!(paths(&next), ["c", "a", "b"]);
+    }
+
+    #[test]
+    fn dropping_an_app_on_another_makes_a_group_with_them_side_by_side() {
         let mut pins = vec![pin("a"), pin("b"), pin("c")];
-        assert!(move_pin(&mut pins, "a", 2, None));
-        assert_eq!(pins.iter().map(|pin| pin.path.as_str()).collect::<Vec<_>>(), ["b", "c", "a"]);
-        assert!(move_pin(&mut pins, "a", 0, None));
-        assert_eq!(pins[0].path, "a");
+        assert!(group_pins(&mut pins, "a", "c", &newcomers(&[]), 5));
+        assert_eq!(paths(&pins), ["b", "c", "a"]);
+        assert!(pins[1].group.is_some() && pins[1].group == pins[2].group);
+        assert!(pins[0].group.is_none());
     }
 
     #[test]
-    fn a_pinned_app_dropped_past_the_pinned_ones_goes_last_among_them() {
+    fn a_running_app_that_was_not_pinned_is_pinned_when_grouped() {
+        let mut pins = vec![pin("a")];
+        assert!(group_pins(&mut pins, "x", "a", &newcomers(&["x"]), 5));
+        assert_eq!(paths(&pins), ["a", "x"]);
+        assert_eq!(pins[0].group, pins[1].group);
+    }
+
+    #[test]
+    fn dropping_an_app_on_a_group_joins_it() {
         let mut pins = vec![pin("a"), pin("b"), pin("c")];
-        assert!(move_pin(&mut pins, "a", 9, None));
-        assert_eq!(pins.iter().map(|pin| pin.path.as_str()).collect::<Vec<_>>(), ["b", "c", "a"]);
+        group_pins(&mut pins, "a", "b", &newcomers(&[]), 5);
+        let group = pins.iter().find_map(|pin| pin.group.clone()).expect("a group");
+        assert!(group_pins(&mut pins, "c", &format!("group:{group}"), &newcomers(&[]), 5));
+        assert!(pins.iter().all(|pin| pin.group.as_deref() == Some(group.as_str())));
+        assert_eq!(pins.len(), 3);
     }
 
     #[test]
-    fn dropping_a_pinned_app_where_it_is_changes_nothing() {
+    fn grouping_refuses_an_app_with_itself_a_group_as_source_and_unknown_apps() {
         let mut pins = vec![pin("a"), pin("b")];
-        assert!(!move_pin(&mut pins, "b", 1, None));
-        assert!(!move_pin(&mut pins, "b", 5, None));
+        assert!(!group_pins(&mut pins, "a", "a", &newcomers(&[]), 5));
+        assert!(!group_pins(&mut pins, "group:g", "a", &newcomers(&[]), 5));
+        assert!(!group_pins(&mut pins, "zzz", "a", &newcomers(&[]), 5));
+        assert!(!group_pins(&mut pins, "a", "group:nope", &newcomers(&[]), 5));
+        assert!(pins.iter().all(|pin| pin.group.is_none()));
     }
 
     #[test]
-    fn an_unpinned_app_dropped_among_the_pinned_ones_is_pinned_there() {
-        let mut pins = vec![pin("a"), pin("b")];
-        assert!(move_pin(&mut pins, "x", 1, Some(pin("x"))));
-        assert_eq!(pins.iter().map(|pin| pin.path.as_str()).collect::<Vec<_>>(), ["a", "x", "b"]);
+    fn a_full_group_takes_no_one_more() {
+        let mut pins = vec![pin("a"), pin("b"), pin("c")];
+        assert!(group_pins(&mut pins, "a", "b", &newcomers(&[]), 2));
+        let group = pins.iter().find_map(|pin| pin.group.clone()).expect("a group");
+        assert!(!group_pins(&mut pins, "c", &format!("group:{group}"), &newcomers(&[]), 2));
+        assert!(!group_pins(&mut pins, "c", "a", &newcomers(&[]), 2), "dropped on one of its apps either");
+        assert!(pins.iter().find(|pin| pin.path == "c").is_some_and(|pin| pin.group.is_none()));
     }
 
     #[test]
-    fn an_unpinned_app_dropped_among_the_others_stays_unpinned() {
+    fn leaving_a_group_of_two_breaks_it_and_of_three_keeps_the_others() {
+        let mut pins = vec![pin("a"), pin("b"), pin("c")];
+        group_pins(&mut pins, "a", "b", &newcomers(&[]), 5);
+        group_pins(&mut pins, "c", "b", &newcomers(&[]), 5);
+        assert!(leave_group(&mut pins, "c"));
+        assert_eq!(pins.iter().filter(|pin| pin.group.is_some()).count(), 2);
+        assert!(leave_group(&mut pins, "a"));
+        assert!(pins.iter().all(|pin| pin.group.is_none()), "two apps are no longer a group once one leaves");
+    }
+
+    #[test]
+    fn ungrouping_frees_every_app_of_the_group() {
         let mut pins = vec![pin("a"), pin("b")];
-        assert!(!move_pin(&mut pins, "x", 2, Some(pin("x"))));
-        assert!(!move_pin(&mut pins, "x", 0, None));
-        assert_eq!(pins.len(), 2);
+        group_pins(&mut pins, "a", "b", &newcomers(&[]), 5);
+        let group = pins[0].group.clone().expect("a group");
+        assert!(ungroup(&mut pins, &group));
+        assert!(pins.iter().all(|pin| pin.group.is_none()));
+        assert!(!ungroup(&mut pins, &group));
+    }
+
+    #[test]
+    fn pinned_entries_carry_their_group() {
+        let mut grouped = pin("c:\\a.exe");
+        grouped.group = Some("g1".to_string());
+        let entries = dock_entries(&[grouped], Vec::new());
+        assert_eq!(entries[0].group.as_deref(), Some("g1"));
     }
 
     fn window(handle: isize, executable: Option<&str>, title: &str) -> AppWindow {
@@ -260,8 +446,8 @@ mod tests {
         let windows =
             [window(1, Some(r"C:\Apps\Firefox.exe"), "Docs"), window(2, Some(r"C:\Apps\Code.exe"), "main.rs")];
         let pinned = [
-            PinnedApp { path: r"C:\Apps\code.exe".to_string(), name: "Code".to_string() },
-            PinnedApp { path: r"C:\Apps\Mail.exe".to_string(), name: "Mail".to_string() },
+            PinnedApp::new(r"C:\Apps\code.exe", "Code"),
+            PinnedApp::new(r"C:\Apps\Mail.exe", "Mail"),
         ];
         let entries = dock_entries(&pinned, group_windows(&windows, 0, &[]));
         let names: Vec<_> = entries.iter().map(|entry| entry.name.as_str()).collect();

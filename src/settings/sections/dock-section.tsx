@@ -5,7 +5,7 @@ import { useI18n } from "../../i18n/i18n-context";
 import { describeError, isTauriRuntime } from "../../shared/backend";
 import type { DockMode, DockSettings, PinnedApp, SettingsSnapshot } from "../../shared/types";
 import { useShellIcon } from "../../shared/use-shell-icon";
-import { SectionHeader, Segmented, SettingRow, SettingsGroup, Toggle } from "../components/controls";
+import { SectionHeader, Segmented, SettingRow, SettingsGroup, Stepper, Toggle } from "../components/controls";
 import type { SettingsController } from "../use-settings-controller";
 
 interface DockSectionProps {
@@ -18,6 +18,12 @@ function nameFromPath(path: string): string {
   const file = path.split(/[\\/]/).pop() ?? path;
   const stem = file.replace(/\.exe$/i, "");
   return stem.charAt(0).toUpperCase() + stem.slice(1);
+}
+
+/** The last part of a folder's path: "Downloads" for "C:\\Users\\me\\Downloads". */
+function folderNameFromPath(path: string): string {
+  const parts = path.split(/[\\/]+/).filter(Boolean);
+  return parts[parts.length - 1] ?? path;
 }
 
 interface PinnedRowProps {
@@ -71,6 +77,26 @@ export function DockSection({ snapshot, controller }: DockSectionProps) {
     if (!moved || target < 0 || target > pinned.length) return;
     pinned.splice(target, 0, moved);
     update({ pinned });
+  };
+
+  const moveStack = (index: number, step: -1 | 1) => {
+    const stacks = [...dock.stacks];
+    const [moved] = stacks.splice(index, 1);
+    const target = index + step;
+    if (!moved || target < 0 || target > stacks.length) return;
+    stacks.splice(target, 0, moved);
+    update({ stacks });
+  };
+
+  const addStack = async () => {
+    if (!isTauriRuntime) return;
+    try {
+      const picked = await open({ directory: true, multiple: false, title: t("dockSettings.stacks.pickerTitle") });
+      const known = dock.stacks.some((stack) => typeof picked === "string" && stack.path.toLowerCase() === picked.toLowerCase());
+      if (typeof picked === "string" && !known) update({ stacks: [...dock.stacks, { path: picked, name: folderNameFromPath(picked) }] });
+    } catch (error) {
+      controller.reportError(t("dockSettings.stacks.pickerFailed", { reason: describeError(error) }));
+    }
   };
 
   const addPinned = async () => {
@@ -238,6 +264,21 @@ export function DockSection({ snapshot, controller }: DockSectionProps) {
             />
           }
         />
+        <SettingRow
+          label={t("dockSettings.groupSize")}
+          description={t("dockSettings.groupSize.description")}
+          control={
+            <Stepper
+              label={t("dockSettings.groupSize")}
+              value={dock.groupSize}
+              min={2}
+              max={10}
+              decreaseLabel={t("timerSettings.decrease")}
+              increaseLabel={t("timerSettings.increase")}
+              onChange={(groupSize) => update({ groupSize })}
+            />
+          }
+        />
         <SettingRow label={t("dockSettings.pinned")} description={t("dockSettings.pinned.description")}>
           <ul className="folder-list">
             {dock.pinned.map((app, index) => (
@@ -254,6 +295,27 @@ export function DockSection({ snapshot, controller }: DockSectionProps) {
           <button type="button" className="button" onClick={() => void addPinned()}>
             <Plus size={16} />
             {t("dockSettings.pinned.add")}
+          </button>
+        </SettingRow>
+      </SettingsGroup>
+
+      <SettingsGroup title={t("dockSettings.stacks")}>
+        <SettingRow label={t("dockSettings.stacks.label")} description={t("dockSettings.stacks.description")}>
+          <ul className="folder-list">
+            {dock.stacks.map((stack, index) => (
+              <PinnedRow
+                key={stack.path}
+                app={stack}
+                first={index === 0}
+                last={index === dock.stacks.length - 1}
+                onMove={(step) => moveStack(index, step)}
+                onRemove={() => update({ stacks: dock.stacks.filter((current) => current.path !== stack.path) })}
+              />
+            ))}
+          </ul>
+          <button type="button" className="button" onClick={() => void addStack()}>
+            <Plus size={16} />
+            {t("dockSettings.stacks.add")}
           </button>
         </SettingRow>
       </SettingsGroup>

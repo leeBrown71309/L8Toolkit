@@ -1,5 +1,3 @@
-import type { DockApp } from "../../shared/types";
-
 /** An icon's place in the dock's row, in CSS px (its layout box, not the dragged one). */
 export interface Slot {
   left: number;
@@ -8,12 +6,16 @@ export interface Slot {
 
 /**
  * Where the dragged icon would land: the number of other icons its centre
- * has passed, which is its position once it is dropped.
+ * has passed, which is its position once it is dropped. Centres that are equal
+ * count as passed in the direction of travel: the row's ends are reached with
+ * the dragged centre exactly on the last icon's, and must still swap with it.
  */
 export function targetIndex(slots: Slot[], from: number, draggedCentre: number): number {
   let passed = 0;
   slots.forEach((slot, index) => {
-    if (index !== from && slot.left + slot.width / 2 < draggedCentre) passed += 1;
+    if (index === from) return;
+    const centre = slot.left + slot.width / 2;
+    if (index > from ? centre <= draggedCentre : centre < draggedCentre) passed += 1;
   });
   return passed;
 }
@@ -33,26 +35,19 @@ export function slotShifts(slots: Slot[], from: number, target: number): number[
   });
 }
 
+/** How close to an icon's centre (a share of its width) the dragged icon's centre must come to group with it. */
+export const GROUP_ZONE = 0.3;
+
 /**
- * The dock's apps once the app `id` is dropped at position `to`: the same
- * rules as Rust's `move_pin`, so the page can show the result before Rust
- * answers. A pinned app stays among the pinned ones; another app dropped among
- * them becomes pinned there; dropped among the others it stays where it was.
+ * The icon the dragged one hovers closely enough to join it in a group: the
+ * dragged centre within `GROUP_ZONE` of its width around another groupable
+ * icon's centre. Null when there is none.
  */
-export function reorderApps(apps: DockApp[], id: string, to: number): DockApp[] {
-  const from = apps.findIndex((app) => app.id === id);
-  const moved = apps[from];
-  if (!moved) return apps;
-  const pinnedCount = apps.filter((app) => app.pinned).length;
-  if (moved.pinned) {
-    const destination = Math.min(to, pinnedCount - 1);
-    if (destination === from) return apps;
-    const next = apps.filter((app) => app.id !== id);
-    next.splice(destination, 0, moved);
-    return next;
+export function groupTargetAt(slots: Slot[], from: number, draggedCentre: number, groupable: boolean[]): number | null {
+  for (let index = 0; index < slots.length; index += 1) {
+    const slot = slots[index];
+    if (index === from || !slot || !groupable[index]) continue;
+    if (Math.abs(slot.left + slot.width / 2 - draggedCentre) <= slot.width * GROUP_ZONE) return index;
   }
-  if (to >= pinnedCount) return apps;
-  const next = apps.filter((app) => app.id !== id);
-  next.splice(to, 0, { ...moved, pinned: true });
-  return next;
+  return null;
 }
