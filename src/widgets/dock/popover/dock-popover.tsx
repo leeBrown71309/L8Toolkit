@@ -144,10 +144,13 @@ export function DockPopover() {
     }
     const card = cardRef.current;
     if (!card || !content) return;
+    const cardPlace = offsetInWindow(card);
     const slots: PreviewSlot[] = [...card.querySelectorAll<HTMLElement>("[data-preview-slot]")].map((slot) => {
-      // The card's place in the window is Rust's to add (it knows the window).
-      const { left: offsetLeft, top } = offsetInWindow(slot);
-      const left = offsetLeft - shiftRef.current;
+      // Relative to the card (plus the window's room around it): where the card
+      // stands in the window is Rust's to add, whatever size the window has now.
+      const place = offsetInWindow(slot);
+      const left = place.left - cardPlace.left + WINDOW_PADDING;
+      const top = place.top - cardPlace.top + WINDOW_PADDING;
       return { handle: Number(slot.dataset.previewSlot), left, top, width: slot.offsetWidth, height: slot.offsetHeight };
     });
     backend
@@ -199,11 +202,14 @@ export function DockPopover() {
   useLayoutEffect(() => {
     const layer = backdropRef.current;
     if (!layer || !wallpaper || shown === null) return;
-    layer.style.left = `${-(window.screenX + WINDOW_PADDING)}px`;
-    layer.style.top = `${-(window.screenY + WINDOW_PADDING)}px`;
+    // The layer is the screen, seen from the card: where the card stands in the
+    // window (previews sit at the bottom, away from the window's left).
+    const stands = content?.value.kind === "previews" ? WINDOW_PADDING + shiftRef.current : WINDOW_PADDING;
+    layer.style.left = `${-(window.screenX + stands)}px`;
+    layer.style.top = `${-(window.screenY + (cardRef.current?.offsetTop ?? WINDOW_PADDING))}px`;
     layer.style.width = `${window.screen.width}px`;
     layer.style.height = `${window.screen.height}px`;
-  }, [wallpaper, shown]);
+  }, [wallpaper, shown, placement, content]);
 
   const close = useCallback((restoreFocus: boolean) => {
     backend.dockPopoverClose(restoreFocus).catch((error: unknown) => console.error("Cannot close the dock popover", error));
