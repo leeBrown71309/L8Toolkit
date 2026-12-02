@@ -162,6 +162,11 @@ pub struct PopoverController {
     open: Mutex<Option<OpenPopover>>,
     generation: Mutex<u64>,
     launcher_closed_at: Mutex<Option<Instant>>,
+    /// Tallest previews window since the previews opened, physical px (0: none).
+    /// The window never gets shorter while previews follow the pointer: its
+    /// bottom edge is the dock's top edge, and resizing it from one app to the
+    /// next left a gap there for a frame.
+    previews_height: Mutex<i32>,
 }
 
 impl PopoverController {
@@ -455,16 +460,32 @@ pub fn layout(app: &AppHandle, generation: u64, width: f64, height: f64, slots: 
         None => (left, right),
     };
     let shift = f64::from(left - window_left) / scale;
+    let window_height = {
+        let mut tallest = controller.previews_height.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
+        *tallest = if span.is_some() { (*tallest).max(bottom - top) } else { 0 };
+        if span.is_some() { *tallest } else { bottom - top }
+    };
+    let window_top = bottom - window_height;
+    // The card stands at the window's bottom: a taller window pushes it down.
+    let drop = f64::from(window_height - (bottom - top)) / scale;
+    // A taller window grows first: its bottom edge goes below the dock's top
+    // for a frame (hidden under the raised dock) rather than leaving a gap.
+    let grows = span.is_some()
+        && window.is_visible().unwrap_or(false)
+        && window.outer_size().is_ok_and(|size| window_height > size.height as i32);
     if span.is_some() {
         log_failure("place the previews", app.emit_to(POPOVER_WINDOW_LABEL, events::SHIFT, (generation, shift)));
     }
     // Position first, then size: the window takes the target screen's DPI
     // when it moves, and a size set before would be rescaled by it.
-    log_failure("place the dock popover", window.set_position(PhysicalPosition::new(window_left, top)));
-    log_failure(
-        "size the dock popover",
-        window.set_size(PhysicalSize::new((window_right - window_left) as u32, (bottom - top) as u32)),
-    );
+    let size = PhysicalSize::new((window_right - window_left) as u32, window_height as u32);
+    if grows {
+        log_failure("size the dock popover", window.set_size(size));
+        log_failure("place the dock popover", window.set_position(PhysicalPosition::new(window_left, window_top)));
+    } else {
+        log_failure("place the dock popover", window.set_position(PhysicalPosition::new(window_left, window_top)));
+        log_failure("size the dock popover", window.set_size(size));
+    }
     if !window.is_visible().unwrap_or(false) {
         // No Windows 11 border or rounded frame around what the page draws.
         platform::remove_window_frame(window_handle(&window));
@@ -505,9 +526,9 @@ pub fn layout(app: &AppHandle, generation: u64, width: f64, height: f64, slots: 
         for slot in slots {
             let destination = (
                 ((slot.left + shift) * scale).round() as i32,
-                (slot.top * scale).round() as i32,
+                ((slot.top + drop) * scale).round() as i32,
                 ((slot.left + shift + slot.width) * scale).round() as i32,
-                ((slot.top + slot.height) * scale).round() as i32,
+                ((slot.top + drop + slot.height) * scale).round() as i32,
             );
             match platform::register_thumbnail(handle, slot.handle) {
                 Ok(thumbnail) => {
@@ -564,6 +585,7 @@ pub fn close(app: &AppHandle, restore_focus: bool) {
             return;
         }
         log_failure("hide the dock popover", window.hide());
+        *app.state::<PopoverController>().previews_height.lock().unwrap_or_else(|poisoned| poisoned.into_inner()) = 0;
         clear(&app, open.generation);
     });
 }
