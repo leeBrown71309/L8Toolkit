@@ -42,12 +42,16 @@ export type ActionOutcome = { type: "dismissed" } | { type: "done"; message: str
 
 export type ThemeMode = "system" | "dark" | "light";
 export type Material = "solid" | "translucent" | "mica" | "acrylic";
-export type AccentColor = "ember" | "ocean" | "jade" | "rose" | "iris" | "graphite" | "system";
+export type AccentColor = "ember" | "ocean" | "jade" | "rose" | "iris" | "graphite" | "system" | "custom";
 
 export interface AppearanceSettings {
   theme: ThemeMode;
   material: Material;
   accent: AccentColor;
+  /** The accent when `accent` is "custom": #rrggbb. */
+  customAccent: string | null;
+  /** The surface's own body color (#rrggbb) instead of the theme's black or white; the theme then follows its brightness. */
+  surfaceColor: string | null;
   /** The folded shape (idle notch, status pill) takes the light theme too, instead of staying black. */
   compactFollowsTheme: boolean;
 }

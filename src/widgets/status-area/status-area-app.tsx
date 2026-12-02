@@ -28,7 +28,7 @@ const FALLBACK_SETTINGS: StatusAreaSettings = {
   batteryPercent: true,
   volumePercent: true,
   clockDate: false,
-  appearance: { theme: "dark", material: "solid", accent: "ember", compactFollowsTheme: false },
+  appearance: { theme: "dark", material: "solid", accent: "ember", customAccent: null, surfaceColor: null, compactFollowsTheme: false },
   showShape: true,
   glow: true,
 };

@@ -3,7 +3,7 @@
 use std::path::PathBuf;
 use std::sync::RwLock;
 
-use serde::{Deserialize, Serialize};
+use serde::{Deserialize, Deserializer, Serialize, Serializer};
 
 use crate::i18n::{Language, LanguagePreference};
 use crate::json_file;
@@ -379,6 +379,40 @@ pub enum AccentColor {
     Graphite,
     /// Follows the Windows accent color.
     System,
+    /// The color the user typed or picked (`custom_accent`).
+    Custom,
+}
+
+/// A color of the user's choice, written as `#rrggbb` in the settings file.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct HexColor([u8; 3]);
+
+impl HexColor {
+    /// Reads `#rrggbb` or `rrggbb` (any case); anything else is not a color.
+    pub fn parse(text: &str) -> Option<Self> {
+        let digits = text.trim().trim_start_matches('#');
+        if digits.len() != 6 || !digits.is_ascii() {
+            return None;
+        }
+        let channel = |at: usize| u8::from_str_radix(&digits[at..at + 2], 16).ok();
+        Some(Self([channel(0)?, channel(2)?, channel(4)?]))
+    }
+
+    pub fn to_hex(self) -> String {
+        format!("#{:02x}{:02x}{:02x}", self.0[0], self.0[1], self.0[2])
+    }
+}
+
+impl Serialize for HexColor {
+    fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        serializer.serialize_str(&self.to_hex())
+    }
+}
+
+/// A color that cannot be read (a hand-edited file) is no color, instead of
+/// making the whole settings file unreadable.
+fn lenient_color<'de, D: Deserializer<'de>>(deserializer: D) -> Result<Option<HexColor>, D::Error> {
+    Ok(Option::<String>::deserialize(deserializer)?.and_then(|text| HexColor::parse(&text)))
 }
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Serialize, Deserialize)]
@@ -387,6 +421,13 @@ pub struct AppearanceSettings {
     pub theme: ThemeMode,
     pub material: Material,
     pub accent: AccentColor,
+    /// The accent when `accent` is `Custom`.
+    #[serde(deserialize_with = "lenient_color")]
+    pub custom_accent: Option<HexColor>,
+    /// The body color of the surface (notch, status area or dock), instead of
+    /// the theme's black or white. The theme then follows its brightness.
+    #[serde(deserialize_with = "lenient_color")]
+    pub surface_color: Option<HexColor>,
     /// The folded shape (idle notch, status pill) takes the light theme too,
     /// instead of staying black like a camera housing.
     pub compact_follows_theme: bool,
@@ -697,6 +738,37 @@ impl SettingsStore {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn hex_colors_read_with_or_without_the_hash_in_any_case() {
+        assert_eq!(HexColor::parse("#7A1F3D").map(HexColor::to_hex).as_deref(), Some("#7a1f3d"));
+        assert_eq!(HexColor::parse(" 7a1f3d ").map(HexColor::to_hex).as_deref(), Some("#7a1f3d"));
+    }
+
+    #[test]
+    fn things_that_are_not_colors_are_refused() {
+        for text in ["", "#fff", "#12345", "#1234567", "#gggggg", "red", "#12345é"] {
+            assert!(HexColor::parse(text).is_none(), "{text:?}");
+        }
+    }
+
+    #[test]
+    fn a_bad_color_in_the_file_is_dropped_without_losing_the_rest() {
+        let json = r##"{"theme":"light","surfaceColor":"banana","customAccent":"#3366ff","accent":"custom"}"##;
+        let appearance: AppearanceSettings = serde_json::from_str(json).expect("the rest still reads");
+        assert_eq!(appearance.theme, ThemeMode::Light);
+        assert_eq!(appearance.accent, AccentColor::Custom);
+        assert!(appearance.surface_color.is_none());
+        assert_eq!(appearance.custom_accent.map(HexColor::to_hex).as_deref(), Some("#3366ff"));
+    }
+
+    #[test]
+    fn colors_are_written_as_hex_text() {
+        let appearance = AppearanceSettings { surface_color: HexColor::parse("#4a1424"), ..Default::default() };
+        let written = serde_json::to_value(appearance).expect("serializes");
+        assert_eq!(written["surfaceColor"], "#4a1424");
+        assert!(written["customAccent"].is_null());
+    }
+
     use super::*;
 
     #[test]

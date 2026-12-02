@@ -2,10 +2,11 @@ import { useEffect, useState } from "react";
 
 import type { MessageKey } from "../i18n/messages/en";
 import { backend, BACKEND_EVENTS } from "./backend";
+import { isLightColor, luminance, normalizeHex, SURFACE_TOKEN_NAMES, surfaceTokens } from "./color";
 import type { AccentColor, AppearanceSettings, SettingsSnapshot } from "./types";
 import { useBackendEvent } from "./use-backend-event";
 
-type PresetAccent = Exclude<AccentColor, "system">;
+type PresetAccent = Exclude<AccentColor, "system" | "custom">;
 
 /** Picked to stay legible as text on both the dark and light themes. */
 export const ACCENT_PRESETS: Record<PresetAccent, { labelKey: MessageKey; value: string }> = {
@@ -20,15 +21,6 @@ export const ACCENT_PRESETS: Record<PresetAccent, { labelKey: MessageKey; value:
 const FALLBACK_ACCENT = ACCENT_PRESETS.ember.value;
 const LIGHT_SCHEME_QUERY = "(prefers-color-scheme: light)";
 
-/** Relative luminance of a #rrggbb color (WCAG). */
-function luminance(hex: string): number {
-  const channel = (offset: number) => {
-    const value = Number.parseInt(hex.slice(offset, offset + 2), 16) / 255;
-    return value <= 0.03928 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4;
-  };
-  return 0.2126 * channel(1) + 0.7152 * channel(3) + 0.0722 * channel(5);
-}
-
 const INK_DARK = "#0b0b0d";
 const INK_LIGHT = "#ffffff";
 
@@ -41,8 +33,9 @@ export function inkForAccent(accent: string): string {
   return contrastWithDark >= contrastWithLight ? INK_DARK : INK_LIGHT;
 }
 
-export function resolveAccent(accent: AccentColor, systemAccent: string | null): string {
+export function resolveAccent(accent: AccentColor, systemAccent: string | null, customAccent: string | null = null): string {
   if (accent === "system") return systemAccent ?? FALLBACK_ACCENT;
+  if (accent === "custom") return (customAccent && normalizeHex(customAccent)) || FALLBACK_ACCENT;
   return ACCENT_PRESETS[accent].value;
 }
 
@@ -65,12 +58,21 @@ export function useApplyAppearance(appearance: AppearanceSettings | undefined, s
   useEffect(() => {
     if (!appearance) return;
     const root = document.documentElement;
-    const light = appearance.theme === "light" || (appearance.theme === "system" && prefersLight);
+    // A body color of the user's own decides the theme by its brightness.
+    const surface = appearance.surfaceColor ? normalizeHex(appearance.surfaceColor) : null;
+    const light = surface
+      ? isLightColor(surface)
+      : appearance.theme === "light" || (appearance.theme === "system" && prefersLight);
     root.dataset.theme = light ? "light" : "dark";
+    if (surface) {
+      for (const [name, value] of Object.entries(surfaceTokens(surface))) root.style.setProperty(name, value);
+    } else {
+      for (const name of SURFACE_TOKEN_NAMES) root.style.removeProperty(name);
+    }
     root.dataset.material = appearance.material;
     // Read only with the light theme (tokens.css): folded shapes stay black otherwise.
     root.dataset.compact = appearance.compactFollowsTheme ? "follow" : "black";
-    const accent = resolveAccent(appearance.accent, systemAccent);
+    const accent = resolveAccent(appearance.accent, systemAccent, appearance.customAccent);
     root.style.setProperty("--accent", accent);
     root.style.setProperty("--accent-ink", inkForAccent(accent));
   }, [appearance, systemAccent, prefersLight]);

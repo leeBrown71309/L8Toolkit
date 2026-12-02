@@ -49,7 +49,7 @@ export function SettingsApp() {
   const notchAppearance = snapshot?.settings.appearance;
   const appTheme = snapshot?.settings.appTheme;
   const appAppearance = useMemo(
-    () => (notchAppearance && appTheme ? { ...notchAppearance, theme: appTheme, material: "solid" as const } : undefined),
+    () => (notchAppearance && appTheme ? { ...notchAppearance, theme: appTheme, material: "solid" as const, surfaceColor: null } : undefined),
     [notchAppearance, appTheme],
   );
   useApplyAppearance(appAppearance, snapshot?.systemAccentColor ?? null);
