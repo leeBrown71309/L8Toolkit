@@ -1,5 +1,5 @@
 import { invoke } from "@tauri-apps/api/core";
-import { listen } from "@tauri-apps/api/event";
+import { getCurrentWebviewWindow } from "@tauri-apps/api/webviewWindow";
 
 import { createPreviewBackend } from "./preview-backend";
 import type {
@@ -305,7 +305,10 @@ const tauriBackend: Backend = {
   openSettings: () => invoke("open_settings"),
   settingsWindowReady: () => invoke("settings_window_ready"),
   quitApp: () => invoke("quit_app"),
-  listen: (event, handler) => listen(event, (message) => handler(message.payload as never)),
+  // Scoped to this window: the global `listen` would also receive events the
+  // backend aims at another window (one dock per screen).
+  listen: (event, handler) =>
+    getCurrentWebviewWindow().listen(event, (message) => handler(message.payload as never)),
 };
 
 export const backend: Backend = isTauriRuntime ? tauriBackend : createPreviewBackend();
