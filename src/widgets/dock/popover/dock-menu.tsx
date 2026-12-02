@@ -92,16 +92,26 @@ export function MenuGlyph({ glyph: Glyph }: { glyph?: Icon }) {
 interface MenuShellProps {
   label: string;
   shown: boolean;
+  /** Extra class for the menu's own layout. */
+  className?: string;
+  /** Entries laid out in a grid: all four arrows move between them. */
+  grid?: boolean;
   onClose: (restoreFocus: boolean) => void;
   children: ReactNode;
 }
 
 /** A menu's frame: the first entry takes the keyboard once on screen; arrows move, Escape closes. */
-export function MenuShell({ label, shown, onClose, children }: MenuShellProps) {
+export function MenuShell({ label, shown, className, grid, onClose, children }: MenuShellProps) {
   const menuRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    if (shown) menuRef.current?.querySelector<HTMLElement>("[data-menu-item]")?.focus({ preventScroll: true });
+    if (!shown) return;
+    // The entry already chosen (the current desktop) first, else the first one.
+    const menu = menuRef.current;
+    const first =
+      menu?.querySelector<HTMLElement>('[data-menu-item][data-checked="true"]') ??
+      menu?.querySelector<HTMLElement>("[data-menu-item]");
+    first?.focus({ preventScroll: true });
   }, [shown]);
 
   const handleKeyDown = (event: KeyboardEvent) => {
@@ -110,16 +120,25 @@ export function MenuShell({ label, shown, onClose, children }: MenuShellProps) {
       onClose(true);
       return;
     }
-    if (event.key !== "ArrowDown" && event.key !== "ArrowUp") return;
+    const forward = event.key === "ArrowDown" || (grid && event.key === "ArrowRight");
+    const backward = event.key === "ArrowUp" || (grid && event.key === "ArrowLeft");
+    if (!forward && !backward) return;
     event.preventDefault();
     const items = [...(menuRef.current?.querySelectorAll<HTMLElement>("[data-menu-item]") ?? [])];
     const current = items.indexOf(document.activeElement as HTMLElement);
-    const step = event.key === "ArrowDown" ? 1 : -1;
+    const step = forward ? 1 : -1;
     items[(current + step + items.length) % items.length]?.focus();
   };
 
   return (
-    <div ref={menuRef} className="menu" role="menu" aria-label={label} onKeyDown={handleKeyDown}>
+    <div
+      ref={menuRef}
+      className={className ? `menu ${className}` : "menu"}
+      data-shown={shown}
+      role="menu"
+      aria-label={label}
+      onKeyDown={handleKeyDown}
+    >
       {children}
     </div>
   );

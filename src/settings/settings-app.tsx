@@ -14,6 +14,7 @@ import { StatusAreaSection } from "./sections/status-area-section";
 import { DockAppearanceSection } from "./sections/dock-appearance-section";
 import { DockSection } from "./sections/dock-section";
 import { NotchAppearanceSection } from "./sections/notch-appearance-section";
+import { NotchSection } from "./sections/notch-section";
 import { DisplaysSection } from "./sections/displays-section";
 import { GeneralSection } from "./sections/general-section";
 import { MusicSection } from "./sections/music-section";
@@ -103,6 +104,7 @@ export function SettingsApp() {
               {section === "recents" && <RecentsSection snapshot={snapshot} controller={controller} />}
               {section === "displays" && <DisplaysSection snapshot={snapshot} controller={controller} />}
               {section === "quickAccent" && <QuickAccentSection snapshot={snapshot} controller={controller} />}
+              {section === "notch" && <NotchSection snapshot={snapshot} controller={controller} />}
               {section === "notchAppearance" && <NotchAppearanceSection snapshot={snapshot} controller={controller} />}
               {section === "statusArea" && <StatusAreaSection snapshot={snapshot} controller={controller} />}
               {section === "statusAppearance" && <StatusAppearanceSection snapshot={snapshot} controller={controller} />}

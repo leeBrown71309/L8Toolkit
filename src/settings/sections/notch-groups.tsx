@@ -9,8 +9,8 @@ interface NotchGroupsProps {
 }
 
 /**
- * How the notch is reached, whatever widget it shows: shown in General since
- * it concerns every widget of the notch, not one of them.
+ * How the notch is shown and reached, whatever widget it holds: it concerns
+ * the notch itself, not one of its modules.
  */
 export function NotchGroups({ snapshot, controller }: NotchGroupsProps) {
   const { t } = useI18n();

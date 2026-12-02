@@ -184,6 +184,9 @@ pub enum StartMenuKind {
 #[serde(rename_all = "camelCase", default)]
 pub struct DockSettings {
     pub enabled: bool,
+    /// A dock on every screen, not only the primary one (the notch and the
+    /// status area stay on the primary screen).
+    pub all_screens: bool,
     pub mode: DockMode,
     /// Theme, material and accent of the dock: the notch has its own.
     pub appearance: AppearanceSettings,
@@ -194,7 +197,7 @@ pub struct DockSettings {
     pub running_indicator: RunningIndicator,
     /// A button listing the virtual desktops (switch, add), after Start.
     pub show_desktops: bool,
-    /// A button opening L8 Toolkit's settings, at the end of the dock.
+    /// A button opening L8 Toolkit's settings, next to Start.
     pub show_settings_button: bool,
     pub start_menu: StartMenuKind,
     /// The Start panel's phone card (Phone Link), for those who use it.
@@ -212,13 +215,14 @@ impl Default for DockSettings {
     fn default() -> Self {
         Self {
             enabled: false,
+            all_screens: false,
             mode: DockMode::Reserved,
             appearance: AppearanceSettings::default(),
             pinned: Vec::new(),
             show_running_indicators: true,
             running_indicator: RunningIndicator::default(),
             show_desktops: false,
-            show_settings_button: false,
+            show_settings_button: true,
             start_menu: StartMenuKind::L8,
             start_show_phone: false,
             start_backdrop: true,
@@ -269,6 +273,9 @@ impl StatusItem {
 #[serde(rename_all = "camelCase", default)]
 pub struct StatusAreaSettings {
     pub enabled: bool,
+    /// Visible at rest, or folded into the top edge until the pointer is pushed
+    /// against it. The notch has its own, independent of this one.
+    pub idle_display: NotchIdleDisplay,
     /// The items shown, left to right.
     pub items: Vec<StatusItem>,
     /// The charge in numbers beside the battery icon.
@@ -291,6 +298,7 @@ impl Default for StatusAreaSettings {
     fn default() -> Self {
         Self {
             enabled: false,
+            idle_display: NotchIdleDisplay::Visible,
             items: StatusItem::ALL.to_vec(),
             battery_percent: true,
             volume_percent: true,

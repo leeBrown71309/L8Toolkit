@@ -1,5 +1,5 @@
 import { invoke } from "@tauri-apps/api/core";
-import { listen } from "@tauri-apps/api/event";
+import { getCurrentWebviewWindow } from "@tauri-apps/api/webviewWindow";
 
 import { createPreviewBackend } from "./preview-backend";
 import type {
@@ -68,6 +68,8 @@ export const BACKEND_EVENTS = {
   dockPopoverContent: "dock-popover:content",
   /** The popover window is on screen (its generation). */
   dockPopoverShown: "dock-popover:shown",
+  /** Where the previews' card stands in the window: [generation, CSS px from its left]. */
+  dockPopoverShift: "dock-popover:shift",
   /** The Start panel is closing (its generation): play the exit. */
   dockPopoverClosing: "dock-popover:closing",
   /** The power state changed (PowerStatus | null). */
@@ -121,6 +123,8 @@ export interface Backend {
   notchSetLayout(bubble: boolean, idleWidth: number): Promise<void>;
   /** A notice stays on the folded notch: its window stays visible and takes clicks over it. */
   notchSetNotice(active: boolean): Promise<void>;
+  /** A short system sound, as the update notice appears. */
+  notchPlayNoticeSound(): Promise<void>;
   /** Opens Settings on the Updates section. */
   openUpdatesSettings(): Promise<void>;
   dockState(): Promise<DockSnapshot>;
@@ -154,6 +158,8 @@ export interface Backend {
   dockDesktops(anchorX: number): Promise<void>;
   dockSwitchDesktop(index: number): Promise<void>;
   dockNewDesktop(): Promise<void>;
+  /** Closes the desktop at this position (never the last one). */
+  dockCloseDesktop(index: number): Promise<void>;
   /** Windows' Task View. */
   dockTaskView(): Promise<void>;
   /** The wheel over the dock: `steps` volume steps, up when positive; null when the setting is off. */
@@ -244,6 +250,7 @@ const tauriBackend: Backend = {
   timerCommand: (request) => invoke("timer_command", { request }),
   notchSetLayout: (bubble, idleWidth) => invoke("notch_set_layout", { bubble, idleWidth }),
   notchSetNotice: (active) => invoke("notch_set_notice", { active }),
+  notchPlayNoticeSound: () => invoke("notch_play_notice_sound"),
   openUpdatesSettings: () => invoke("open_updates_settings"),
   dockState: () => invoke("dock_state"),
   dockActivate: (id) => invoke("dock_activate", { id }),
@@ -264,6 +271,7 @@ const tauriBackend: Backend = {
   dockDesktops: (anchorX) => invoke("dock_desktops", { anchorX }),
   dockSwitchDesktop: (index) => invoke("dock_switch_desktop", { index }),
   dockNewDesktop: () => invoke("dock_new_desktop"),
+  dockCloseDesktop: (index) => invoke("dock_close_desktop", { index }),
   dockTaskView: () => invoke("dock_task_view"),
   dockVolume: (steps) => invoke("dock_volume", { steps }),
   dockSetWidth: (width) => invoke("dock_set_width", { width }),
@@ -305,7 +313,10 @@ const tauriBackend: Backend = {
   openSettings: () => invoke("open_settings"),
   settingsWindowReady: () => invoke("settings_window_ready"),
   quitApp: () => invoke("quit_app"),
-  listen: (event, handler) => listen(event, (message) => handler(message.payload as never)),
+  // Scoped to this window: the global `listen` would also receive events the
+  // backend aims at another window (one dock per screen).
+  listen: (event, handler) =>
+    getCurrentWebviewWindow().listen(event, (message) => handler(message.payload as never)),
 };
 
 export const backend: Backend = isTauriRuntime ? tauriBackend : createPreviewBackend();

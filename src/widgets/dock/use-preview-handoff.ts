@@ -5,6 +5,9 @@ import { backend } from "../../shared/backend";
 /** The volume's small dock sinks back first; the previews rise after it. */
 const RETURN_AFTER_VOLUME_MS = 180;
 
+/** Previews wait this long before leaving a running app for a gap or a button. */
+const HIDE_GRACE_MS = 140;
+
 interface HoveredApp {
   id: string;
   /** Horizontal centre of its icon, CSS px in the dock window. */
@@ -37,25 +40,35 @@ export function usePreviewHandoff(rowRef: RefObject<HTMLElement | null>, volumeV
   useEffect(() => {
     const row = rowRef.current;
     if (!row) return;
+    let hideTimer: number | undefined;
     const handleOver = (event: PointerEvent) => {
       const item = (event.target as Element | null)?.closest<HTMLElement>("[data-dock-item]");
       const id = item?.dataset.running === "true" ? item.dataset.appId : undefined;
       if (item && id) {
+        // Next app's icon: the previews stay up and move over to it.
+        window.clearTimeout(hideTimer);
         hoveredRef.current = { id, anchorX: centreOf(item) };
         return;
       }
-      // Off a running app: its previews must not stay.
+      // Off a running app: its previews must not stay. A short grace first:
+      // the gap between two icons is crossed on the way to the next app, and
+      // closing there made the previews sink and rise again.
       if (hoveredRef.current) {
         hoveredRef.current = null;
-        backend.dockHidePreviews().catch(failed("hide the previews"));
+        window.clearTimeout(hideTimer);
+        hideTimer = window.setTimeout(() => {
+          if (!hoveredRef.current) backend.dockHidePreviews().catch(failed("hide the previews"));
+        }, HIDE_GRACE_MS);
       }
     };
     const handleLeave = () => {
       hoveredRef.current = null;
+      window.clearTimeout(hideTimer);
     };
     row.addEventListener("pointerover", handleOver);
     row.addEventListener("pointerleave", handleLeave);
     return () => {
+      window.clearTimeout(hideTimer);
       row.removeEventListener("pointerover", handleOver);
       row.removeEventListener("pointerleave", handleLeave);
     };

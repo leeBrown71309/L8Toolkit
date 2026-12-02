@@ -28,6 +28,19 @@ import "./popover.css";
 const WINDOW_PADDING = 16;
 /** The timer's default focus period, until the settings arrive. */
 const DEFAULT_FOCUS_MINUTES = 25;
+/** The previews' card grows, shrinks and moves to the next app's previews. */
+const MORPH_MS = 260;
+const MORPH_EASING = "cubic-bezier(0.23, 1, 0.32, 1)";
+/** The new previews fade in over the old ones' going. */
+const CONTENT_FADE_MS = 180;
+
+function prefersReducedMotion(): boolean {
+  return window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+}
+/** A blur this soon after the popover shows is the focus settling, not a click elsewhere. */
+const OPENING_GRACE_MS = 350;
+/** A blur counts only if the focus has not come back after this long. */
+const BLUR_RECHECK_MS = 120;
 
 /** The previews stand on the dock's top edge: no room under them (Rust places them flush). */
 function bottomPaddingOf(content: PopoverContent): number {
@@ -65,13 +78,51 @@ export function DockPopover() {
   const cardRef = useRef<HTMLDivElement>(null);
   const backdropRef = useRef<HTMLDivElement>(null);
 
+  const contentRef = useRef(content);
+  contentRef.current = content;
+  const closingRef = useRef<number | null>(null);
   useBackendEvent<[number, PopoverContent | null]>(BACKEND_EVENTS.dockPopoverContent, ([generation, value]) => {
-    setShown(null);
+    // Previews replacing previews: the small dock stays, only its contents
+    // change and it grows or shrinks to fit them (see the layout effect).
+    const current = contentRef.current;
+    const card = cardRef.current;
+    const swaps =
+      value?.kind === "previews" &&
+      current?.value.kind === "previews" &&
+      closingRef.current !== current.generation &&
+      card !== null;
+    if (swaps) {
+      // Where the card is right now, even mid-animation, before it is cancelled.
+      const box = card.getBoundingClientRect();
+      morphFromRef.current = box;
+      leftFromRef.current = box.left;
+      card.getAnimations().filter((animation) => !(animation instanceof CSSTransition)).forEach((animation) => animation.cancel());
+    } else {
+      morphFromRef.current = null;
+      leftFromRef.current = null;
+      setPlacement(null);
+    }
+    setShown(swaps ? generation : null);
     setContent(value ? { generation, value } : null);
   });
-  useBackendEvent<number>(BACKEND_EVENTS.dockPopoverShown, setShown);
+  const [placement, setPlacement] = useState<{ generation: number; shift: number } | null>(null);
+  const shiftRef = useRef(0);
+  shiftRef.current = placement?.shift ?? 0;
+  const morphFromRef = useRef<DOMRect | null>(null);
+  const leftFromRef = useRef<number | null>(null);
+  useBackendEvent<[number, number]>(BACKEND_EVENTS.dockPopoverShift, ([generation, shift]) => {
+    setPlacement({ generation, shift });
+  });
+  const shownAtRef = useRef(0);
+  useBackendEvent<number>(BACKEND_EVENTS.dockPopoverShown, (generation) => {
+    shownAtRef.current = performance.now();
+    setShown(generation);
+  });
   const [closing, setClosing] = useState<number | null>(null);
-  useBackendEvent<number>(BACKEND_EVENTS.dockPopoverClosing, setClosing);
+  useBackendEvent<number>(BACKEND_EVENTS.dockPopoverClosing, (generation) => {
+    closingRef.current = generation;
+    setClosing(generation);
+  });
 
   useEffect(() => {
     backend.dockPopoverReady().catch((error: unknown) => console.error("Cannot start the dock popover", error));
@@ -93,8 +144,13 @@ export function DockPopover() {
     }
     const card = cardRef.current;
     if (!card || !content) return;
+    const cardPlace = offsetInWindow(card);
     const slots: PreviewSlot[] = [...card.querySelectorAll<HTMLElement>("[data-preview-slot]")].map((slot) => {
-      const { left, top } = offsetInWindow(slot);
+      // Relative to the card (plus the window's room around it): where the card
+      // stands in the window is Rust's to add, whatever size the window has now.
+      const place = offsetInWindow(slot);
+      const left = place.left - cardPlace.left + WINDOW_PADDING;
+      const top = place.top - cardPlace.top + WINDOW_PADDING;
       return { handle: Number(slot.dataset.previewSlot), left, top, width: slot.offsetWidth, height: slot.offsetHeight };
     });
     backend
@@ -105,17 +161,55 @@ export function DockPopover() {
         slots,
       )
       .catch((error: unknown) => console.error("Cannot place the dock popover", error));
+
+    // Previews that replaced other previews: the card grows or shrinks from
+    // its old size to the new one, the new contents fading in.
+    const from = morphFromRef.current;
+    morphFromRef.current = null;
+    if (!from || prefersReducedMotion()) return;
+    const width = card.offsetWidth;
+    const height = card.offsetHeight;
+    card.style.overflow = "clip";
+    const growth = card.animate(
+      [
+        { width: `${from.width}px`, height: `${from.height}px` },
+        { width: `${width}px`, height: `${height}px` },
+      ],
+      { duration: MORPH_MS, easing: MORPH_EASING },
+    );
+    const settle = () => {
+      card.style.overflow = "";
+    };
+    growth.onfinish = settle;
+    growth.oncancel = settle;
+    card
+      .querySelector(".previews")
+      ?.animate([{ opacity: 0 }, { opacity: 1 }], { duration: CONTENT_FADE_MS, delay: 40, easing: "ease-out", fill: "backwards" });
   }, [content]);
+
+  // Rust placed the card in the window: it moves there from where it was.
+  useLayoutEffect(() => {
+    const card = cardRef.current;
+    const fromLeft = leftFromRef.current;
+    if (!card || fromLeft === null || !placement) return;
+    leftFromRef.current = null;
+    const distance = fromLeft - card.getBoundingClientRect().left;
+    if (Math.abs(distance) < 0.5 || prefersReducedMotion()) return;
+    card.animate([{ marginLeft: `${distance}px` }, { marginLeft: "0px" }], { duration: MORPH_MS, easing: MORPH_EASING });
+  }, [placement]);
 
   // Mica and Acrylic refract the wallpaper, laid out over the whole screen.
   useLayoutEffect(() => {
     const layer = backdropRef.current;
     if (!layer || !wallpaper || shown === null) return;
-    layer.style.left = `${-(window.screenX + WINDOW_PADDING)}px`;
-    layer.style.top = `${-(window.screenY + WINDOW_PADDING)}px`;
+    // The layer is the screen, seen from the card: where the card stands in the
+    // window (previews sit at the bottom, away from the window's left).
+    const stands = content?.value.kind === "previews" ? WINDOW_PADDING + shiftRef.current : WINDOW_PADDING;
+    layer.style.left = `${-(window.screenX + stands)}px`;
+    layer.style.top = `${-(window.screenY + (cardRef.current?.offsetTop ?? WINDOW_PADDING))}px`;
     layer.style.width = `${window.screen.width}px`;
     layer.style.height = `${window.screen.height}px`;
-  }, [wallpaper, shown]);
+  }, [wallpaper, shown, placement, content]);
 
   const close = useCallback((restoreFocus: boolean) => {
     backend.dockPopoverClose(restoreFocus).catch((error: unknown) => console.error("Cannot close the dock popover", error));
@@ -124,9 +218,27 @@ export function DockPopover() {
   // A menu closes when the user goes elsewhere, as every menu does.
   useEffect(() => {
     if (!content || content.value.kind === "previews") return;
-    const handleBlur = () => close(false);
+    let recheck: number | undefined;
+    // Windows hands the focus around while a panel opens (the dock is raised,
+    // the previous app lets go): a blur right then, or one that heals at once,
+    // is not the user going elsewhere. Closing on it made the panel flash and
+    // vanish.
+    const handleBlur = () => {
+      window.clearTimeout(recheck);
+      const sinceShown = performance.now() - shownAtRef.current;
+      const delay = sinceShown < OPENING_GRACE_MS ? OPENING_GRACE_MS - sinceShown + BLUR_RECHECK_MS : BLUR_RECHECK_MS;
+      recheck = window.setTimeout(() => {
+        if (!document.hasFocus()) close(false);
+      }, delay);
+    };
+    const handleFocus = () => window.clearTimeout(recheck);
     window.addEventListener("blur", handleBlur);
-    return () => window.removeEventListener("blur", handleBlur);
+    window.addEventListener("focus", handleFocus);
+    return () => {
+      window.clearTimeout(recheck);
+      window.removeEventListener("blur", handleBlur);
+      window.removeEventListener("focus", handleFocus);
+    };
   }, [content, close]);
 
   if (!content) return null;
@@ -155,10 +267,25 @@ export function DockPopover() {
       ? ({ "--neck-w": `${content.value.maxWidth}px` } as CSSProperties)
       : undefined;
 
+  // The previews' window spans the dock's top edge: the card stands where
+  // Rust says, at the bottom (flush with the dock), whatever its height.
+  const stageStyle: CSSProperties = {
+    padding: `${WINDOW_PADDING}px ${WINDOW_PADDING}px ${bottomPaddingOf(content.value)}px`,
+    ...(content.value.kind === "previews"
+      ? {
+          paddingLeft: WINDOW_PADDING + shiftRef.current,
+          display: "flex",
+          flexDirection: "column",
+          justifyContent: "flex-end",
+          alignItems: "flex-start",
+        }
+      : null),
+  };
+
   return (
     <div
       className="popover-stage"
-      style={{ padding: `${WINDOW_PADDING}px ${WINDOW_PADDING}px ${bottomPaddingOf(content.value)}px` }}
+      style={stageStyle}
     >
       <div
         ref={cardRef}

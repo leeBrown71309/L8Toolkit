@@ -72,7 +72,7 @@ export function StatusAreaSection({ snapshot, controller }: StatusAreaSectionPro
         <SettingRow
           label={t("statusSettings.idle")}
           description={
-            snapshot.settings.notch.idleDisplay === "hidden"
+            status.idleDisplay === "hidden"
               ? t("statusSettings.idle.hidden.description")
               : t("statusSettings.idle.visible.description")
           }
@@ -80,14 +80,12 @@ export function StatusAreaSection({ snapshot, controller }: StatusAreaSectionPro
           control={
             <Segmented
               label={t("statusSettings.idle")}
-              value={snapshot.settings.notch.idleDisplay}
+              value={status.idleDisplay}
               options={[
                 { value: "visible", label: t("notchSettings.idle.visible") },
                 { value: "hidden", label: t("notchSettings.idle.hidden") },
               ]}
-              onChange={(idleDisplay) =>
-                controller.updateSettings((settings) => ({ ...settings, notch: { ...settings.notch, idleDisplay } }))
-              }
+              onChange={(idleDisplay) => update({ idleDisplay })}
             />
           }
         />

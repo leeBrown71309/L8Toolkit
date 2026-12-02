@@ -298,6 +298,12 @@ pub fn primary_taskbar_erased() -> bool {
 
 pub fn erase_primary_taskbar(_erased: bool) {}
 
+pub fn secondary_taskbars_erased() -> bool {
+    true
+}
+
+pub fn erase_secondary_taskbars(_erased: bool) {}
+
 pub fn reserve_bottom_edge(_window: isize, _monitor: ScreenRect, _height: i32) -> Result<ScreenRect, String> {
     unsupported()
 }
@@ -341,6 +347,9 @@ pub fn unregister_thumbnail(_thumbnail: isize) {}
 pub fn window_frame_size(_handle: isize) -> Option<(i32, i32)> {
     None
 }
+
+/// No notification sound on this platform yet.
+pub fn play_notification_sound() {}
 
 pub fn send_system_shortcut(_shortcut: crate::platform::SystemShortcut) -> Result<(), String> {
     unsupported()

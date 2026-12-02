@@ -110,6 +110,7 @@ const DEFAULT_SETTINGS: AppSettings = {
   recents: { enabled: true, limit: 10, screenshotPeek: true, keepPasswordManagerItems: true },
   dock: {
     enabled: false,
+    allScreens: false,
     mode: "reserved",
     appearance: { theme: "dark", material: "solid", accent: "ember", compactFollowsTheme: false },
     pinned: [{ path: "C:\\Apps\\Mail.exe", name: "Mail" }],
@@ -126,6 +127,7 @@ const DEFAULT_SETTINGS: AppSettings = {
   },
   statusArea: {
     enabled: true,
+    idleDisplay: "visible",
     items: ["tray", "bluetooth", "network", "sound", "battery", "clock"],
     batteryPercent: true,
     volumePercent: true,
@@ -350,6 +352,7 @@ export function createPreviewBackend(): Backend {
     timerCommand: async (request) => timer.apply(request),
     notchSetLayout: async () => undefined,
     notchSetNotice: async () => undefined,
+    notchPlayNoticeSound: async () => console.info("[preview] notice sound"),
     openUpdatesSettings: async () => console.info("[preview] open the Updates settings"),
     dockState: async () => dock.snapshot(),
     dockActivate: async (id) => dock.activate(id),
@@ -370,6 +373,7 @@ export function createPreviewBackend(): Backend {
     dockDesktops: async () => console.info("[preview] desktops"),
     dockSwitchDesktop: async (index) => console.info("[preview] desktop", index),
     dockNewDesktop: async () => console.info("[preview] new desktop"),
+    dockCloseDesktop: async (index: number) => console.info("[preview] close desktop", index),
     dockTaskView: async () => console.info("[preview] Task View"),
     dockVolume: async (steps) => {
       previewVolume = Math.min(1, Math.max(0, previewVolume + steps * 0.02));

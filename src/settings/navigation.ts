@@ -18,6 +18,7 @@ import { DockGlyph, NotchGlyph, StatusGlyph } from "./components/nav-glyphs";
 
 export type SectionKey =
   | "general"
+  | "notch"
   | "notchAppearance"
   | "dockAppearance"
   | "dockAnimations"
@@ -39,6 +40,8 @@ export interface NavigationItem {
   key: SectionKey;
   labelKey: MessageKey;
   icon: NavigationIcon;
+  /** A small caption above this item, opening a sub-list (the notch's modules). */
+  captionKey?: MessageKey;
 }
 
 export type NavigationGroupKey = "notch" | "statusArea" | "dock";
@@ -57,14 +60,16 @@ export const NAVIGATION_GROUPS: NavigationGroup[] = [
     labelKey: "nav.group.notch",
     icon: NotchGlyph,
     items: [
-      { key: "spotlight", labelKey: "nav.spotlight", icon: MagnifyingGlass },
+      // The notch itself first, then its modules, then how it looks.
+      { key: "notch", labelKey: "nav.notch", icon: NotchGlyph },
+      { key: "spotlight", labelKey: "nav.spotlight", icon: MagnifyingGlass, captionKey: "nav.notchModules" },
       { key: "music", labelKey: "nav.music", icon: MusicNotesSimple },
       { key: "timer", labelKey: "nav.timer", icon: Timer },
       { key: "recents", labelKey: "nav.recents", icon: ClockCounterClockwise },
       { key: "displays", labelKey: "nav.displays", icon: Monitor },
       { key: "quickAccent", labelKey: "nav.quickAccent", icon: TextAa },
-      // Appearance last, as in the other groups: the features come first.
-      { key: "notchAppearance", labelKey: "nav.notchAppearance", icon: Palette },
+      // Appearance last, as in the other groups: it only holds the look.
+      { key: "notchAppearance", labelKey: "nav.notchAppearance", icon: Palette, captionKey: "nav.notchLook" },
     ],
   },
   {

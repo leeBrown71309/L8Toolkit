@@ -99,6 +99,18 @@ export function DockSection({ snapshot, controller }: DockSectionProps) {
           control={<Toggle label={t("dockSettings.enable")} checked={dock.enabled} onChange={(enabled) => update({ enabled })} />}
         />
         <SettingRow
+          label={t("dockSettings.allScreens")}
+          description={t("dockSettings.allScreens.description")}
+          disabled={!dock.enabled}
+          control={
+            <Toggle
+              label={t("dockSettings.allScreens")}
+              checked={dock.allScreens}
+              onChange={(allScreens) => update({ allScreens })}
+            />
+          }
+        />
+        <SettingRow
           label={t("dockSettings.mode")}
           description={
             dock.mode === "autoHide" ? t("dockSettings.mode.autoHide.description") : t("dockSettings.mode.reserved.description")

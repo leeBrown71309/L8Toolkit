@@ -43,6 +43,12 @@ html[data-preview="true"][data-window="status-area"] body {
     #d8d2dd;
 }
 
+/* The page itself never scrolls: the sidebar and the content each do (settings.css). */
+html[data-window="settings"],
+html[data-window="settings"] body {
+  overflow: hidden;
+}
+
 html[data-window="settings"] body {
   background: var(--ink-1);
 }

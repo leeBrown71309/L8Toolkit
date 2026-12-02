@@ -104,7 +104,7 @@ pub fn run() {
             }
             // Same for the dock and the status area: only their settings remove them.
             tauri::WindowEvent::CloseRequested { api, .. }
-                if window.label() == dock::DOCK_WINDOW_LABEL
+                if dock::is_dock_label(window.label())
                     || window.label() == dock::POPOVER_WINDOW_LABEL
                     || window.label() == status_area::WINDOW_LABEL =>
             {
@@ -132,6 +132,7 @@ pub fn run() {
             commands::timer_command,
             commands::notch_set_layout,
             commands::notch_set_notice,
+            commands::notch_play_notice_sound,
             commands::open_updates_settings,
             commands::dock_state,
             commands::dock_activate,
@@ -151,6 +152,7 @@ pub fn run() {
             commands::dock_desktops,
             commands::dock_switch_desktop,
             commands::dock_new_desktop,
+            commands::dock_close_desktop,
             commands::dock_task_view,
             commands::dock_volume,
             commands::dock_hide_previews,

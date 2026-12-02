@@ -457,14 +457,16 @@ html[data-theme="light"] .dock-stage {
   overflow: visible;
 }
 
-/* Start stays out of the dock's wave (no rise, no growth): it answers the
-   pointer with its own motion, drawn from its glyph. */
-.dock-item--start {
+/* Start, Desktops and Settings stay out of the dock's wave (no rise, no
+   growth): each answers the pointer with its own motion, drawn from its glyph. */
+.dock-item--start,
+.dock-item--system {
   transform: none;
 }
 
-/* Nothing rises, so no tail is needed below it. */
-.dock-item--start::after {
+/* Nothing rises, so no tail is needed below them. */
+.dock-item--start::after,
+.dock-item--system::after {
   height: 8px;
 }
 
@@ -507,14 +509,65 @@ html[data-theme="light"] .dock-stage {
   }
 }
 
-/* Desktops and settings: system buttons, drawn like Start. */
+/* Desktops and settings: system buttons, drawn like Start (dock-glyphs.tsx). */
 .dock-item--system .dock-item__icon {
   color: var(--text-2);
+}
+
+.dock-glyph {
+  fill: currentColor;
+  overflow: visible;
+}
+
+.dock-glyph * {
+  transform-box: fill-box;
+  transform-origin: center;
+  transition:
+    transform calc(420ms * var(--speed)) var(--ease-liquid),
+    fill calc(260ms * var(--speed)) ease,
+    opacity calc(260ms * var(--speed)) ease;
+}
+
+.dock-glyph__back {
+  opacity: 0.5;
+}
+
+.dock-glyph__orb {
+  opacity: 0.75;
 }
 
 @media (hover: hover) and (pointer: fine) {
   .dock-item--system:hover .dock-item__icon {
     color: var(--text-1);
+  }
+
+  /* Desktops: the screen behind slides out, the satellite lights up. */
+  .dock-item--system:hover .dock-glyph__back {
+    transform: translate(1.4px, -1.4px);
+    opacity: 0.8;
+  }
+
+  .dock-item--system:hover .dock-glyph__front {
+    transform: translate(-0.6px, 0.6px);
+  }
+
+  .dock-item--system:hover .dock-glyph__orb {
+    opacity: 1;
+    fill: var(--accent);
+    transform: translate(1px, 1px) scale(1.15);
+  }
+
+  /* Settings: the knobs cross to the other side, in the accent. */
+  .dock-item--system:hover .dock-glyph__knob {
+    fill: var(--accent);
+  }
+
+  .dock-item--system:hover .dock-glyph__knob--top {
+    transform: translateX(5.2px);
+  }
+
+  .dock-item--system:hover .dock-glyph__knob--bottom {
+    transform: translateX(-5.2px);
   }
 }
 
@@ -597,7 +650,8 @@ html[data-theme="light"] .dock-stage {
   .dock-item,
   .dock-indicator::before,
   .dock-item--start:hover .start-glyph__panel,
-  .dock-item--start:hover .start-glyph__orb {
+  .dock-item--start:hover .start-glyph__orb,
+  .dock-item--system:hover .dock-glyph * {
     transform: none;
   }
 

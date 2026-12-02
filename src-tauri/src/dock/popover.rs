@@ -28,6 +28,10 @@ pub mod events {
     pub const CONTENT: &str = "dock-popover:content";
     /// The window is on screen: the page plays its entrance.
     pub const SHOWN: &str = "dock-popover:shown";
+    /// Where the previews' card stands in the window, as [generation, CSS px
+    /// from the window's left]: the window spans the dock's top edge, so the
+    /// card can grow, shrink and move inside it without the window changing.
+    pub const SHIFT: &str = "dock-popover:shift";
     /// The Start panel is closing: the page plays its exit, then the window hides.
     pub const CLOSING: &str = "dock-popover:closing";
 }
@@ -158,6 +162,11 @@ pub struct PopoverController {
     open: Mutex<Option<OpenPopover>>,
     generation: Mutex<u64>,
     launcher_closed_at: Mutex<Option<Instant>>,
+    /// Tallest previews window since the previews opened, physical px (0: none).
+    /// The window never gets shorter while previews follow the pointer: its
+    /// bottom edge is the dock's top edge, and resizing it from one app to the
+    /// next left a gap there for a frame.
+    previews_height: Mutex<i32>,
 }
 
 impl PopoverController {
@@ -330,7 +339,7 @@ fn open(app: &AppHandle, content: PopoverContent, entry: Option<DockApp>, anchor
         let previews_leave = matches!(previous.content, PopoverContent::Previews { .. })
             && !matches!(content, PopoverContent::Previews { .. });
         if previews_leave {
-            tell_dock_previews(app, false);
+            tell_dock_previews(app, false, (previous.anchor_x, previous.bottom));
         }
     }
     let previous_foreground = match &previous {
@@ -374,16 +383,24 @@ pub fn layout(app: &AppHandle, generation: u64, width: f64, height: f64, slots: 
     let Some(window) = popover_window(app) else {
         return;
     };
-    let scale = window.scale_factor().unwrap_or(1.0);
-    let monitor = match app.primary_monitor() {
-        Ok(Some(monitor)) => monitor,
-        _ => return,
+    let controller = app.state::<PopoverController>();
+    // The popover opens on the screen of the dock it belongs to.
+    let anchor = controller
+        .open()
+        .as_ref()
+        .filter(|open| open.generation == generation)
+        .map(|open| (open.anchor_x, open.bottom));
+    let Some((anchor_x, anchor_bottom)) = anchor else {
+        return;
     };
+    let Some(monitor) = monitor_at(app, anchor_x, anchor_bottom) else {
+        return;
+    };
+    let scale = monitor.scale_factor();
     let screen_left = monitor.position().x;
     let screen_top = monitor.position().y;
     let screen_right = screen_left + monitor.size().width as i32;
     let screen_bottom = screen_top + monitor.size().height as i32;
-    let controller = app.state::<PopoverController>();
     let (rect, is_menu, previous_thumbnails) = {
         let mut open = controller.open();
         let Some(open) = open.as_mut().filter(|open| open.generation == generation) else {
@@ -427,11 +444,48 @@ pub fn layout(app: &AppHandle, generation: u64, width: f64, height: f64, slots: 
     previous_thumbnails.into_iter().for_each(platform::unregister_thumbnail);
 
     let (left, top, right, bottom) = rect;
-    log_failure(
-        "size the dock popover",
-        window.set_size(PhysicalSize::new((right - left) as u32, (bottom - top) as u32)),
-    );
-    log_failure("place the dock popover", window.set_position(PhysicalPosition::new(left, top)));
+    // The previews' window spans the dock's whole top edge (and more when the
+    // card is wider): going from one app to the next, the card morphs inside it
+    // while the window stays put. Only the card counts for the pointer.
+    let span = controller
+        .open()
+        .as_ref()
+        .filter(|open| open.generation == generation && matches!(open.content, PopoverContent::Previews { .. }))
+        .and_then(|open| open.flat_top);
+    let (window_left, window_right) = match span {
+        Some((flat_left, flat_right)) => {
+            let allowance = (PREVIEW_WINDOW_PADDING * scale).round() as i32;
+            ((flat_left - allowance).min(left).max(screen_left), (flat_right + allowance).max(right).min(screen_right))
+        }
+        None => (left, right),
+    };
+    let shift = f64::from(left - window_left) / scale;
+    let window_height = {
+        let mut tallest = controller.previews_height.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
+        *tallest = if span.is_some() { (*tallest).max(bottom - top) } else { 0 };
+        if span.is_some() { *tallest } else { bottom - top }
+    };
+    let window_top = bottom - window_height;
+    // The card stands at the window's bottom: a taller window pushes it down.
+    let drop = f64::from(window_height - (bottom - top)) / scale;
+    // A taller window grows first: its bottom edge goes below the dock's top
+    // for a frame (hidden under the raised dock) rather than leaving a gap.
+    let grows = span.is_some()
+        && window.is_visible().unwrap_or(false)
+        && window.outer_size().is_ok_and(|size| window_height > size.height as i32);
+    if span.is_some() {
+        log_failure("place the previews", app.emit_to(POPOVER_WINDOW_LABEL, events::SHIFT, (generation, shift)));
+    }
+    // Position first, then size: the window takes the target screen's DPI
+    // when it moves, and a size set before would be rescaled by it.
+    let size = PhysicalSize::new((window_right - window_left) as u32, window_height as u32);
+    if grows {
+        log_failure("size the dock popover", window.set_size(size));
+        log_failure("place the dock popover", window.set_position(PhysicalPosition::new(window_left, window_top)));
+    } else {
+        log_failure("place the dock popover", window.set_position(PhysicalPosition::new(window_left, window_top)));
+        log_failure("size the dock popover", window.set_size(size));
+    }
     if !window.is_visible().unwrap_or(false) {
         // No Windows 11 border or rounded frame around what the page draws.
         platform::remove_window_frame(window_handle(&window));
@@ -442,20 +496,20 @@ pub fn layout(app: &AppHandle, generation: u64, width: f64, height: f64, slots: 
     // The dock stays above the Start panel's stage and the previews: its
     // icons, grown on hover, are never cut by them.
     let raise_dock = !is_menu || is_launcher(app);
-    let dock = app.get_webview_window(super::DOCK_WINDOW_LABEL).map(|dock| window_handle(&dock)).unwrap_or(0);
+    let docks = super::dock_handles(app);
     let arrange = move || {
         // A menu takes the keyboard (arrows, Enter, Escape) like any menu.
         if is_menu {
             platform::force_foreground(handle);
         }
         if raise_dock {
-            platform::raise_window(dock);
+            docks.into_iter().for_each(platform::raise_window);
         }
     };
     log_failure("arrange the dock popover", app.run_on_main_thread(arrange));
     log_failure("tell the dock popover it shows", app.emit_to(POPOVER_WINDOW_LABEL, events::SHOWN, generation));
     if !is_menu {
-        tell_dock_previews(app, true);
+        tell_dock_previews(app, true, (anchor_x, anchor_bottom));
     }
 
     if slots.is_empty() {
@@ -471,10 +525,10 @@ pub fn layout(app: &AppHandle, generation: u64, width: f64, height: f64, slots: 
         };
         for slot in slots {
             let destination = (
-                (slot.left * scale).round() as i32,
-                (slot.top * scale).round() as i32,
-                ((slot.left + slot.width) * scale).round() as i32,
-                ((slot.top + slot.height) * scale).round() as i32,
+                ((slot.left + shift) * scale).round() as i32,
+                ((slot.top + drop) * scale).round() as i32,
+                ((slot.left + shift + slot.width) * scale).round() as i32,
+                ((slot.top + drop + slot.height) * scale).round() as i32,
             );
             match platform::register_thumbnail(handle, slot.handle) {
                 Ok(thumbnail) => {
@@ -511,7 +565,7 @@ pub fn close(app: &AppHandle, restore_focus: bool) {
         platform::restore_foreground(open.previous_foreground);
     }
     if matches!(open.content, PopoverContent::Previews { .. }) {
-        tell_dock_previews(app, false);
+        tell_dock_previews(app, false, (open.anchor_x, open.bottom));
     }
     let Some(exit) = exit else {
         log_failure("hide the dock popover", window.hide());
@@ -531,13 +585,16 @@ pub fn close(app: &AppHandle, restore_focus: bool) {
             return;
         }
         log_failure("hide the dock popover", window.hide());
+        *app.state::<PopoverController>().previews_height.lock().unwrap_or_else(|poisoned| poisoned.into_inner()) = 0;
         clear(&app, open.generation);
     });
 }
 
-/// The dock draws itself as one piece with the previews standing on it.
-fn tell_dock_previews(app: &AppHandle, shown: bool) {
-    let sent = app.emit_to(super::DOCK_WINDOW_LABEL, super::events::PREVIEWS, shown);
+/// The dock draws itself as one piece with the previews standing on it: the
+/// one whose screen holds the point the previews rest on.
+fn tell_dock_previews(app: &AppHandle, shown: bool, (anchor_x, bottom): (i32, i32)) {
+    let label = super::label_at(app, anchor_x, bottom);
+    let sent = app.emit_to(label.as_str(), super::events::PREVIEWS, shown);
     log_failure("tell the dock about its previews", sent);
 }
 
@@ -600,7 +657,8 @@ fn launcher_backdrop(rect: ScreenRect, looks: LauncherLooks) -> LauncherBackdrop
 /// first (the panel would capture itself), small and fast, so the panel and
 /// its backdrop appear together. Reads the registry: off the main thread.
 pub fn show_launcher(app: &AppHandle, anchor_x: i32, bottom: i32, looks: LauncherLooks) {
-    let Some(monitor) = app.primary_monitor().ok().flatten() else { return };
+    // The panel covers the screen of the dock whose Start button was pressed.
+    let Some(monitor) = monitor_at(app, anchor_x, bottom) else { return };
     let (left, top) = (monitor.position().x, monitor.position().y);
     let rect = (left, top, left + monitor.size().width as i32, top + monitor.size().height as i32);
     let backdrop = launcher_backdrop(rect, looks);
@@ -654,6 +712,20 @@ pub fn is_launcher(app: &AppHandle) -> bool {
         .open()
         .as_ref()
         .is_some_and(|open| matches!(open.content, PopoverContent::Launcher { .. }))
+}
+
+/// The popover opened above a point the predicate accepts: which dock (which
+/// screen) it belongs to, since one popover window serves every dock.
+pub fn anchored_on(app: &AppHandle, holds: impl Fn(i32, i32) -> bool) -> bool {
+    app.state::<PopoverController>().open().as_ref().is_some_and(|open| holds(open.anchor_x, open.bottom))
+}
+
+/// The screen holding a point just above the dock's bar (the primary one when none does).
+fn monitor_at(app: &AppHandle, x: i32, y: i32) -> Option<tauri::Monitor> {
+    app.monitor_from_point(f64::from(x), f64::from(y - 1))
+        .ok()
+        .flatten()
+        .or_else(|| app.primary_monitor().ok().flatten())
 }
 
 /// What the popover is opened on, and whether it is a menu.

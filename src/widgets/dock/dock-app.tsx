@@ -1,12 +1,12 @@
 import { Fragment, useCallback, useEffect, useLayoutEffect, useRef, useState, type MouseEvent } from "react";
 
-import { GearSix, SquaresFour } from "@phosphor-icons/react";
 
 import { useI18n } from "../../i18n/i18n-context";
 import { useApplyAppearance, useSettingsSnapshot } from "../../shared/appearance";
 import { backend, BACKEND_EVENTS } from "../../shared/backend";
 import { useBackendEvent } from "../../shared/use-backend-event";
 import { DEFAULT_DOCK_ANIMATION, dockAnimationStyle, NO_WAVE_RANGE, WAVE_RANGE } from "./dock-animation";
+import { DesktopsGlyph, SettingsGlyph } from "./dock-glyphs";
 import { DockItem } from "./dock-item";
 import { useDock, useWallpaper } from "./use-dock";
 import { useMagnification } from "./use-magnification";
@@ -268,7 +268,21 @@ export function DockApp() {
             }}
           >
             <span className="dock-item__icon">
-              <SquaresFour size={20} />
+              <DesktopsGlyph />
+            </span>
+          </button>
+        )}
+        {dock?.showSettingsButton && (
+          <button
+            type="button"
+            className="dock-item dock-item--system"
+            data-dock-item=""
+            aria-label={t("dock.settings")}
+            title={t("dock.settings")}
+            onClick={openSettings}
+          >
+            <span className="dock-item__icon">
+              <SettingsGlyph />
             </span>
           </button>
         )}
@@ -286,26 +300,10 @@ export function DockApp() {
               onActivate={activate}
               onContextMenu={openMenu}
               onPreview={showPreviews}
+              previewsOpen={previewsShown}
             />
           </Fragment>
         ))}
-        {dock?.showSettingsButton && (
-          <>
-            <span className="dock-row__separator" aria-hidden="true" />
-            <button
-              type="button"
-              className="dock-item dock-item--system"
-              data-dock-item=""
-              aria-label={t("dock.settings")}
-              title={t("dock.settings")}
-              onClick={openSettings}
-            >
-              <span className="dock-item__icon">
-                <GearSix size={21} />
-              </span>
-            </button>
-          </>
-        )}
       </div>
     </div>
   );

@@ -197,6 +197,12 @@ pub fn notch_set_notice(app: AppHandle, active: bool) {
     notch::set_notice(&app, active);
 }
 
+/// The update notice just appeared: a short sound draws the eye to it.
+#[tauri::command]
+pub fn notch_play_notice_sound() {
+    platform::play_notification_sound();
+}
+
 /// The update notice was clicked: Settings opens on its Updates section.
 #[tauri::command]
 pub fn open_updates_settings(app: AppHandle) {
@@ -205,8 +211,8 @@ pub fn open_updates_settings(app: AppHandle) {
 
 /// What the dock shows when its page loads (then events keep it current).
 #[tauri::command]
-pub fn dock_state(app: AppHandle) -> dock::DockSnapshot {
-    dock::snapshot(&app)
+pub fn dock_state(app: AppHandle, window: tauri::WebviewWindow) -> dock::DockSnapshot {
+    dock::snapshot(&app, window.label())
 }
 
 /// A click on an app in the dock.
@@ -217,9 +223,10 @@ pub fn dock_activate(app: AppHandle, id: String) {
 
 /// The dock's Start button: L8's Start panel, or Windows' own Start menu.
 #[tauri::command]
-pub async fn dock_open_start(app: AppHandle, anchor_x: f64) -> Result<(), String> {
+pub async fn dock_open_start(app: AppHandle, window: tauri::WebviewWindow, anchor_x: f64) -> Result<(), String> {
+    let label = window.label().to_string();
     // The panel reads the recent files: off the main thread.
-    tauri::async_runtime::spawn_blocking(move || dock::open_start(&app, anchor_x))
+    tauri::async_runtime::spawn_blocking(move || dock::open_start(&app, &label, anchor_x))
         .await
         .map_err(|error| format!("Start task failed: {error}"))
 }
@@ -233,17 +240,23 @@ pub fn start_all_apps(app: AppHandle) -> Vec<crate::search::SearchResult> {
 /// Right-click on an app of the dock (`id`), or beside the apps (None);
 /// `anchor_x` is the icon's centre in the dock window (CSS px).
 #[tauri::command]
-pub async fn dock_context_menu(app: AppHandle, id: Option<String>, anchor_x: f64) -> Result<(), String> {
+pub async fn dock_context_menu(
+    app: AppHandle,
+    window: tauri::WebviewWindow,
+    id: Option<String>,
+    anchor_x: f64,
+) -> Result<(), String> {
+    let label = window.label().to_string();
     // Reading the app's jump list touches files and COM: off the main thread.
-    tauri::async_runtime::spawn_blocking(move || dock::show_context_menu(&app, id.as_deref(), anchor_x))
+    tauri::async_runtime::spawn_blocking(move || dock::show_context_menu(&app, &label, id.as_deref(), anchor_x))
         .await
         .map_err(|error| format!("Menu task failed: {error}"))
 }
 
 /// The pointer rests on a running app of the dock: its window previews.
 #[tauri::command]
-pub fn dock_show_previews(app: AppHandle, id: String, anchor_x: f64) {
-    dock::show_previews(&app, &id, anchor_x);
+pub fn dock_show_previews(app: AppHandle, window: tauri::WebviewWindow, id: String, anchor_x: f64) {
+    dock::show_previews(&app, window.label(), &id, anchor_x);
 }
 
 /// Puts the window previews away (a menu stays open).
@@ -289,8 +302,8 @@ pub fn dock_preview_window(app: AppHandle, handle: isize, close: bool) {
 
 /// Right-click on the dock's Start button: the Win+X links above it.
 #[tauri::command]
-pub fn dock_start_menu(app: AppHandle, anchor_x: f64) {
-    dock::show_start_menu(&app, anchor_x);
+pub fn dock_start_menu(app: AppHandle, window: tauri::WebviewWindow, anchor_x: f64) {
+    dock::show_start_menu(&app, window.label(), anchor_x);
 }
 
 #[tauri::command]
@@ -300,13 +313,18 @@ pub fn dock_start_action(app: AppHandle, action: dock::StartAction) {
 
 /// The dock's desktops button.
 #[tauri::command]
-pub fn dock_desktops(app: AppHandle, anchor_x: f64) {
-    dock::show_desktops(&app, anchor_x);
+pub fn dock_desktops(app: AppHandle, window: tauri::WebviewWindow, anchor_x: f64) {
+    dock::show_desktops(&app, window.label(), anchor_x);
 }
 
 #[tauri::command]
 pub fn dock_switch_desktop(app: AppHandle, index: usize) {
     dock::switch_desktop(&app, index);
+}
+
+#[tauri::command]
+pub fn dock_close_desktop(app: AppHandle, index: usize) {
+    dock::close_desktop(&app, index);
 }
 
 #[tauri::command]
@@ -330,14 +348,14 @@ pub async fn dock_volume(app: AppHandle, steps: i32) -> Result<Option<crate::pla
 
 /// The dock's page has drawn itself: its window can be shown.
 #[tauri::command]
-pub fn dock_ready(app: AppHandle) {
-    dock::page_ready(&app);
+pub fn dock_ready(app: AppHandle, window: tauri::WebviewWindow) {
+    dock::page_ready(&app, window.label());
 }
 
 /// The width the dock's content needs, in CSS pixels.
 #[tauri::command]
-pub fn dock_set_width(app: AppHandle, width: f64) {
-    dock::set_width(&app, width);
+pub fn dock_set_width(app: AppHandle, window: tauri::WebviewWindow, width: f64) {
+    dock::set_width(&app, window.label(), width);
 }
 
 /// What the status area shows when its page loads (then events keep it current).

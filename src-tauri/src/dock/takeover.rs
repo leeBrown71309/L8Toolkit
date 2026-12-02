@@ -42,9 +42,15 @@ static HELD: Mutex<Option<SavedTaskbar>> = Mutex::new(None);
 /// would then remember auto-hide as the user's choice.
 static FIRST_SEEN: Mutex<Option<SavedTaskbar>> = Mutex::new(None);
 
+/// The dock also replaces the taskbars of the other monitors. A static, like
+/// `HELD`, so the panic hook and the guard process reach it too (they give
+/// those taskbars back whatever it says: only erased ones are touched).
+static SECONDARY_WANTED: AtomicBool = AtomicBool::new(false);
+
 fn restore(saved: SavedTaskbar) {
     // The full shape first: Explorer lays the taskbar out again when its
     // state changes, and draws it from the start.
+    platform::erase_secondary_taskbars(false);
     platform::erase_primary_taskbar(false);
     platform::set_taskbar_auto_hide(saved.auto_hide);
 }
@@ -105,7 +111,18 @@ impl Takeover {
         log::info!("Dock took over the taskbar");
     }
 
+    /// The taskbars of the other monitors are erased too (a dock stands on
+    /// each screen) or left to Explorer. Applies at once while the dock holds
+    /// the taskbar, and is enforced by `enforce` afterwards.
+    pub fn set_secondary(&self, wanted: bool) {
+        SECONDARY_WANTED.store(wanted, Ordering::SeqCst);
+        if self.is_held() {
+            platform::erase_secondary_taskbars(wanted);
+        }
+    }
+
     pub fn give_back(&self) {
+        SECONDARY_WANTED.store(false, Ordering::SeqCst);
         let Some(saved) = held().take() else { return };
         restore(saved);
         self.remove_marker();
@@ -129,6 +146,11 @@ impl Takeover {
         }
         if !platform::primary_taskbar_erased() {
             platform::erase_primary_taskbar(true);
+            corrected = true;
+        }
+        // A monitor plugged in meanwhile brings a taskbar of its own.
+        if SECONDARY_WANTED.load(Ordering::SeqCst) && !platform::secondary_taskbars_erased() {
+            platform::erase_secondary_taskbars(true);
             corrected = true;
         }
         corrected

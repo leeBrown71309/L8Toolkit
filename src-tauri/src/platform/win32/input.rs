@@ -2,7 +2,7 @@ use std::mem::size_of;
 
 use windows::Win32::UI::Input::KeyboardAndMouse::{
     SendInput, INPUT, INPUT_0, INPUT_KEYBOARD, KEYBDINPUT, KEYBD_EVENT_FLAGS, KEYEVENTF_KEYUP, VIRTUAL_KEY, VK_CONTROL,
-    VK_D, VK_LEFT, VK_LWIN, VK_R, VK_RIGHT, VK_S, VK_TAB, VK_V,
+    VK_D, VK_F4, VK_LEFT, VK_LWIN, VK_R, VK_RIGHT, VK_S, VK_TAB, VK_V,
 };
 
 fn key_event(key: VIRTUAL_KEY, release: bool) -> INPUT {
@@ -30,6 +30,7 @@ pub fn send_system_shortcut(shortcut: crate::platform::SystemShortcut) -> Result
         SystemShortcut::ShowDesktop => &[VK_LWIN, VK_D],
         SystemShortcut::TaskView => &[VK_LWIN, VK_TAB],
         SystemShortcut::NewDesktop => &[VK_CONTROL, VK_LWIN, VK_D],
+        SystemShortcut::CloseDesktop => &[VK_CONTROL, VK_LWIN, VK_F4],
         SystemShortcut::PreviousDesktop => &[VK_CONTROL, VK_LWIN, VK_LEFT],
         SystemShortcut::NextDesktop => &[VK_CONTROL, VK_LWIN, VK_RIGHT],
     };

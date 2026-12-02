@@ -1,19 +1,23 @@
 //! L8's dock (prototype): replaces the Windows taskbar while enabled.
 //!
 //! The dock is a transparent always-on-top window at the bottom of the
-//! primary monitor. Rust owns everything Windows-related: the taskbar
+//! primary monitor, and of every other monitor when "dock on every screen" is
+//! on (see `screens`). Rust owns everything Windows-related: the taskbar
 //! takeover (see `takeover`), the reserved strip, the auto-hide reveal, which
-//! part of the window takes the pointer, and the list of open windows; the
-//! page only draws them.
+//! part of each window takes the pointer, and the list of open windows; the
+//! pages only draw them. The apps are shared by all docks; the reveal, the
+//! pointer and the strip belong to each dock.
 
 mod apps;
 mod geometry;
 mod jump_list;
 mod menu;
 mod popover;
+mod screens;
 mod start_menu;
 mod takeover;
 
+use std::collections::{BTreeMap, HashMap};
 use std::path::PathBuf;
 use std::sync::Mutex;
 use std::thread;
@@ -29,17 +33,15 @@ pub use apps::DockApp;
 use geometry::{DockGeometry, BAR_HEIGHT, WINDOW_HEIGHT};
 pub use menu::MenuAction;
 pub use popover::{PreviewSlot, POPOVER_WINDOW_LABEL};
+pub use screens::{is_dock_label, PRIMARY_LABEL as DOCK_WINDOW_LABEL};
 pub use start_menu::StartAction;
 use takeover::Takeover;
 pub use takeover::run_guard_if_requested as run_taskbar_guard_if_requested;
 
-use crate::notch;
 use crate::platform::{self, ScreenRect, ShellVerb, SystemShortcut, VolumeState};
 use crate::settings::{DockMode, DockSettings, Material, PinnedApp, SettingsStore, StartMenuKind};
 use crate::settings_sync;
 use crate::settings_window::{self, SettingsSection};
-
-pub const DOCK_WINDOW_LABEL: &str = "dock";
 
 pub mod events {
     /// The apps shown in the dock changed.
@@ -64,6 +66,8 @@ const APPS_REFRESH_EVERY_TICKS: u32 = 6;
 const PREVIEWS_LEAVE_TICKS: u32 = 5;
 /// Explorer is checked every 100 ms for a taskbar it rebuilt (two cheap queries).
 const TASKBAR_CHECK_EVERY_TICKS: u32 = 2;
+/// The list of screens is read every 500 ms, to follow one plugged in or out.
+const SCREENS_CHECK_EVERY_TICKS: u32 = 10;
 /// ~100 ms against the bottom edge before the auto-hidden dock comes in.
 const REVEAL_DWELL_TICKS: u32 = 2;
 
@@ -75,16 +79,22 @@ pub struct DockSnapshot {
     pub revealed: bool,
 }
 
+/// What every dock shows: the same apps on each screen.
 #[derive(Default)]
-struct DockState {
-    /// Logical bar width the page asked for.
-    bar_width: Option<f64>,
+struct SharedState {
     apps: Vec<DockApp>,
     /// App ids in dock order, kept across refreshes.
     order: Vec<String>,
     /// The last window of another app that had the focus (clicking the dock
     /// gives it the focus, which must not change what is "active").
     active_window: isize,
+}
+
+/// What belongs to one dock window, on its own screen.
+#[derive(Default)]
+struct DockState {
+    /// Logical bar width the page asked for.
+    bar_width: Option<f64>,
     revealed: bool,
     /// The window takes the pointer (it is over the dock).
     interactive: bool,
@@ -101,12 +111,18 @@ struct DockState {
 
 #[derive(Default)]
 pub struct DockController {
-    state: Mutex<DockState>,
+    shared: Mutex<SharedState>,
+    /// One entry per dock window, by label.
+    docks: Mutex<BTreeMap<String, DockState>>,
 }
 
 impl DockController {
-    fn state(&self) -> std::sync::MutexGuard<'_, DockState> {
-        self.state.lock().unwrap_or_else(|poisoned| poisoned.into_inner())
+    fn shared(&self) -> std::sync::MutexGuard<'_, SharedState> {
+        self.shared.lock().unwrap_or_else(|poisoned| poisoned.into_inner())
+    }
+
+    fn docks(&self) -> std::sync::MutexGuard<'_, BTreeMap<String, DockState>> {
+        self.docks.lock().unwrap_or_else(|poisoned| poisoned.into_inner())
     }
 }
 
@@ -114,8 +130,13 @@ fn settings(app: &AppHandle) -> DockSettings {
     app.state::<SettingsStore>().read(|settings| settings.dock.clone())
 }
 
-fn dock_window(app: &AppHandle) -> Option<WebviewWindow> {
-    app.get_webview_window(DOCK_WINDOW_LABEL)
+fn dock_window(app: &AppHandle, label: &str) -> Option<WebviewWindow> {
+    app.get_webview_window(label)
+}
+
+/// The docks that exist now (their state is kept as long as they do).
+fn dock_labels(app: &AppHandle) -> Vec<String> {
+    app.state::<DockController>().docks().keys().cloned().collect()
 }
 
 fn window_handle(window: &WebviewWindow) -> isize {
@@ -126,6 +147,11 @@ fn window_handle(window: &WebviewWindow) -> isize {
     0
 }
 
+/// The native handles of every dock window (to raise them above a popover).
+fn dock_handles(app: &AppHandle) -> Vec<isize> {
+    dock_labels(app).iter().filter_map(|label| dock_window(app, label)).map(|window| window_handle(&window)).collect()
+}
+
 fn is_active(app: &AppHandle) -> bool {
     app.try_state::<Takeover>().is_some_and(|takeover| takeover.is_held())
 }
@@ -133,6 +159,13 @@ fn is_active(app: &AppHandle) -> bool {
 fn log_failure<T, E: std::fmt::Display>(action: &str, outcome: Result<T, E>) {
     if let Err(error) = outcome {
         log::warn!("Cannot {action}: {error}");
+    }
+}
+
+/// Tells every dock page (the apps are the same on each screen).
+fn emit_to_docks<S: Serialize + Clone>(app: &AppHandle, action: &str, event: &str, payload: S) {
+    for label in dock_labels(app) {
+        log_failure(action, app.emit_to(label.as_str(), event, payload.clone()));
     }
 }
 
@@ -154,28 +187,18 @@ pub fn sync(app: &AppHandle) {
     let dock = settings(app);
     let takeover = app.state::<Takeover>();
     if !dock.enabled {
-        release_strip(app);
-        takeover.give_back();
-        if let Some(window) = dock_window(app) {
-            log_failure("hide the dock", window.hide());
+        for label in dock_labels(app) {
+            release_strip(app, &label);
+            if let Some(window) = dock_window(app, &label) {
+                log_failure("hide the dock", window.hide());
+            }
         }
+        takeover.give_back();
         return;
     }
     takeover.take();
-    {
-        let controller = app.state::<DockController>();
-        let mut state = controller.state();
-        // Fixed: always in. Auto-hide: starts away, the bottom edge calls it.
-        state.revealed = dock.mode == DockMode::Reserved;
-        state.interactive = false;
-    }
-    match dock_window(app) {
-        Some(_) => {
-            place(app);
-            emit_reveal(app);
-        }
-        None => create_window(app),
-    }
+    takeover.set_secondary(dock.all_screens);
+    reconcile(app, true);
 }
 
 /// Gives everything back before the app exits.
@@ -183,15 +206,94 @@ pub fn shutdown(app: &AppHandle) {
     if app.try_state::<Takeover>().is_none() {
         return;
     }
-    release_strip(app);
+    for label in dock_labels(app) {
+        release_strip(app, &label);
+    }
     app.state::<Takeover>().give_back();
 }
 
-fn create_window(app: &AppHandle) {
+fn monitor_rect(monitor: &Monitor) -> ScreenRect {
+    let position = monitor.position();
+    let size = monitor.size();
+    (position.x, position.y, position.x + size.width as i32, position.y + size.height as i32)
+}
+
+/// The screens other than the primary one, in the order their docks are named.
+fn secondary_monitors(app: &AppHandle) -> Vec<Monitor> {
+    let Ok(Some(primary)) = app.primary_monitor() else {
+        return Vec::new();
+    };
+    let monitors = app.available_monitors().unwrap_or_default();
+    let rects: Vec<ScreenRect> = monitors.iter().map(monitor_rect).collect();
+    screens::secondary_screens(&rects, monitor_rect(&primary))
+        .into_iter()
+        .filter_map(|rect| monitors.iter().find(|monitor| monitor_rect(monitor) == rect).cloned())
+        .collect()
+}
+
+/// The screen a dock stands on, None once it is gone.
+fn monitor_of(app: &AppHandle, label: &str) -> Option<Monitor> {
+    match screens::secondary_index(label) {
+        None => app.primary_monitor().ok().flatten(),
+        Some(index) => secondary_monitors(app).into_iter().nth(index),
+    }
+}
+
+/// Makes the docks match the settings and the screens: creates the missing
+/// ones, removes those whose screen is gone, places them all. `reset` starts
+/// each dock from its resting state (the settings changed); without it a
+/// dock that is already there keeps its reveal and pointer.
+fn reconcile(app: &AppHandle, reset: bool) {
+    let all_screens = settings(app).all_screens;
+    let wanted = screens::wanted_labels(all_screens, secondary_monitors(app).len());
+    for label in dock_labels(app).into_iter().filter(|label| !wanted.contains(label)) {
+        remove_dock(app, &label);
+    }
+    let mode = settings(app).mode;
+    for label in wanted {
+        let is_new = {
+            let controller = app.state::<DockController>();
+            let mut docks = controller.docks();
+            let is_new = !docks.contains_key(&label);
+            let state = docks.entry(label.clone()).or_default();
+            if is_new || reset {
+                // Fixed: always in. Auto-hide: starts away, the bottom edge calls it.
+                state.revealed = mode == DockMode::Reserved;
+                state.interactive = false;
+            }
+            is_new
+        };
+        match dock_window(app, &label) {
+            Some(_) => {
+                place(app, &label);
+                emit_reveal(app, &label);
+            }
+            None if is_new || reset => create_window(app, label),
+            None => {}
+        }
+    }
+}
+
+/// A screen was unplugged (or the setting turned off): its dock goes away.
+fn remove_dock(app: &AppHandle, label: &str) {
+    release_strip(app, label);
+    let geometry = app.state::<DockController>().docks().get(label).and_then(|state| state.geometry);
+    if geometry.is_some_and(|geometry| popover::anchored_on(app, |x, y| geometry.holds(x, y))) {
+        popover::close(app, false);
+    }
+    app.state::<DockController>().docks().remove(label);
+    if let Some(window) = dock_window(app, label) {
+        // `destroy`, not `close`: closing a dock is refused on purpose.
+        log_failure("remove a dock", window.destroy());
+    }
+    log::info!("The {label} dock is gone");
+}
+
+fn create_window(app: &AppHandle, label: String) {
     // Window creation must not block the event loop: do it from a worker.
     let app = app.clone();
     tauri::async_runtime::spawn(async move {
-        let created = WebviewWindowBuilder::new(&app, DOCK_WINDOW_LABEL, WebviewUrl::App("index.html".into()))
+        let created = WebviewWindowBuilder::new(&app, &label, WebviewUrl::App("index.html".into()))
             .title("L8 Dock")
             .inner_size(DEFAULT_BAR_WIDTH, WINDOW_HEIGHT)
             .decorations(false)
@@ -209,36 +311,33 @@ fn create_window(app: &AppHandle) {
             .visible(false)
             .build();
         match created {
-            Ok(_) => {
-                popover::create_window(&app);
-                place(&app);
-                emit_reveal(&app);
+            Ok(window) => {
+                let theme = crate::appearance::window_theme(settings(&app).appearance.theme);
+                log_failure("set the dock's theme", window.set_theme(theme));
+                // The popover is shared by every dock: created with the first.
+                if app.get_webview_window(POPOVER_WINDOW_LABEL).is_none() {
+                    popover::create_window(&app);
+                }
+                place(&app, &label);
+                emit_reveal(&app, &label);
             }
-            Err(error) => log::error!("Cannot create the dock window: {error}"),
+            Err(error) => log::error!("Cannot create the {label} dock window: {error}"),
         }
     });
 }
 
-fn monitor_rect(monitor: &Monitor) -> ScreenRect {
-    let position = monitor.position();
-    let size = monitor.size();
-    (position.x, position.y, position.x + size.width as i32, position.y + size.height as i32)
-}
-
-/// Sizes and places the dock at the bottom of the primary monitor, reserving
-/// its strip in the fixed mode. Window calls happen outside the state lock:
-/// they wait for the main thread, which may itself be waiting for the lock.
-fn place(app: &AppHandle) {
+/// Sizes and places a dock at the bottom of its monitor, reserving its strip
+/// in the fixed mode. Window calls happen outside the state lock: they wait
+/// for the main thread, which may itself be waiting for the lock.
+fn place(app: &AppHandle, label: &str) {
     if !is_active(app) {
         return;
     }
-    let Some(window) = dock_window(app) else {
+    let Some(window) = dock_window(app, label) else {
         return;
     };
-    let monitor = match app.primary_monitor() {
-        Ok(Some(monitor)) => monitor,
-        Ok(None) => return log::warn!("No primary monitor for the dock"),
-        Err(error) => return log::warn!("Cannot read the primary monitor: {error}"),
+    let Some(monitor) = monitor_of(app, label) else {
+        return log::debug!("No screen for the {label} dock");
     };
     let scale = monitor.scale_factor();
     let screen = monitor_rect(&monitor);
@@ -246,7 +345,10 @@ fn place(app: &AppHandle) {
     let handle = window_handle(&window);
     let controller = app.state::<DockController>();
     let (bar_width, interactive, shown, was_reserved) = {
-        let state = controller.state();
+        let docks = controller.docks();
+        let Some(state) = docks.get(label) else {
+            return;
+        };
         (state.bar_width, state.interactive, state.page_ready && !state.stepped_aside, state.reserved_with.is_some())
     };
     let bar_width = bar_width.unwrap_or(DEFAULT_BAR_WIDTH).max(MIN_BAR_WIDTH);
@@ -268,13 +370,18 @@ fn place(app: &AppHandle) {
 
     let geometry = DockGeometry::compute(screen, bottom, bar_width, scale);
     {
-        let mut state = controller.state();
+        let mut docks = controller.docks();
+        let Some(state) = docks.get_mut(label) else {
+            return;
+        };
         state.reserved_with = reserved_with;
         state.geometry = Some(geometry);
     }
     let (left, top, right, bottom) = geometry.window;
-    log_failure("size the dock", window.set_size(PhysicalSize::new((right - left) as u32, (bottom - top) as u32)));
+    // Position first, then size: the window takes the target monitor's DPI
+    // when it moves, and a size set before would be rescaled by it.
     log_failure("place the dock", window.set_position(PhysicalPosition::new(left, top)));
+    log_failure("size the dock", window.set_size(PhysicalSize::new((right - left) as u32, (bottom - top) as u32)));
     // The pointer goes through the window except over the dock itself.
     log_failure("set the dock's clicks", window.set_ignore_cursor_events(!interactive));
     if shown {
@@ -291,99 +398,113 @@ fn show_window(window: &WebviewWindow) {
     }
 }
 
-/// The page drew itself: the window can be shown.
-pub fn page_ready(app: &AppHandle) {
-    log::debug!("Dock page ready");
-    app.state::<DockController>().state().page_ready = true;
-    place(app);
-    emit_reveal(app);
+/// A dock page drew itself: its window can be shown.
+pub fn page_ready(app: &AppHandle, label: &str) {
+    log::debug!("Dock page ready ({label})");
+    if let Some(state) = app.state::<DockController>().docks().get_mut(label) {
+        state.page_ready = true;
+    }
+    place(app, label);
+    emit_reveal(app, label);
 }
 
 /// Something hid the window while the dock is on (Windows, WebView2): show it again.
-fn keep_shown(app: &AppHandle) {
+fn keep_shown(app: &AppHandle, label: &str) {
     let shown = {
         let controller = app.state::<DockController>();
-        let state = controller.state();
-        state.page_ready && !state.stepped_aside
+        let docks = controller.docks();
+        docks.get(label).is_some_and(|state| state.page_ready && !state.stepped_aside)
     };
-    let Some(window) = dock_window(app) else {
+    let Some(window) = dock_window(app, label) else {
         return;
     };
     if shown && !window.is_visible().unwrap_or(true) {
-        log::debug!("The dock window was hidden: shown again");
+        log::debug!("The {label} dock window was hidden: shown again");
         show_window(&window);
     }
 }
 
-fn release_strip(app: &AppHandle) {
+fn release_strip(app: &AppHandle, label: &str) {
     let Some(controller) = app.try_state::<DockController>() else {
         return;
     };
-    if controller.state().reserved_with.take().is_none() {
+    let was_reserved = controller.docks().get_mut(label).is_some_and(|state| state.reserved_with.take().is_some());
+    if !was_reserved {
         return;
     }
-    if let Some(window) = dock_window(app) {
+    if let Some(window) = dock_window(app, label) {
         platform::release_edge(window_handle(&window));
     }
 }
 
-fn emit_reveal(app: &AppHandle) {
-    let revealed = app.state::<DockController>().state().revealed;
-    log_failure("tell the dock it moves", app.emit_to(DOCK_WINDOW_LABEL, events::REVEAL, revealed));
+fn emit_reveal(app: &AppHandle, label: &str) {
+    let revealed = app.state::<DockController>().docks().get(label).is_some_and(|state| state.revealed);
+    log_failure("tell the dock it moves", app.emit_to(label, events::REVEAL, revealed));
 }
 
-fn set_revealed(app: &AppHandle, revealed: bool) {
+fn set_revealed(app: &AppHandle, label: &str, revealed: bool) {
     {
         let controller = app.state::<DockController>();
-        let mut state = controller.state();
+        let mut docks = controller.docks();
+        let Some(state) = docks.get_mut(label) else {
+            return;
+        };
         if state.revealed == revealed {
             return;
         }
         state.revealed = revealed;
     }
-    log::debug!("Dock {}", if revealed { "comes in" } else { "goes away" });
+    log::debug!("Dock {label} {}", if revealed { "comes in" } else { "goes away" });
     if !revealed {
         popover::close(app, true);
-        set_interactive(app, false);
+        set_interactive(app, label, false);
     }
-    emit_reveal(app);
+    emit_reveal(app, label);
 }
 
-fn set_interactive(app: &AppHandle, interactive: bool) {
+fn set_interactive(app: &AppHandle, label: &str, interactive: bool) {
     {
         let controller = app.state::<DockController>();
-        let mut state = controller.state();
+        let mut docks = controller.docks();
+        let Some(state) = docks.get_mut(label) else {
+            return;
+        };
         if state.interactive == interactive {
             return;
         }
         state.interactive = interactive;
     }
-    if let Some(window) = dock_window(app) {
+    if let Some(window) = dock_window(app, label) {
         log_failure("set the dock's clicks", window.set_ignore_cursor_events(!interactive));
     }
-    log_failure("tell the dock it is hovered", app.emit_to(DOCK_WINDOW_LABEL, events::HOVER, interactive));
+    log_failure("tell the dock it is hovered", app.emit_to(label, events::HOVER, interactive));
 }
 
-pub fn snapshot(app: &AppHandle) -> DockSnapshot {
+/// What a dock page shows when it loads (then events keep it current).
+pub fn snapshot(app: &AppHandle, label: &str) -> DockSnapshot {
     let controller = app.state::<DockController>();
-    let state = controller.state();
-    DockSnapshot { apps: state.apps.clone(), mode: settings(app).mode, revealed: state.revealed }
+    let revealed = controller.docks().get(label).is_some_and(|state| state.revealed);
+    let apps = controller.shared().apps.clone();
+    DockSnapshot { apps, mode: settings(app).mode, revealed }
 }
 
-/// The page measured the bar's width (logical pixels).
-pub fn set_width(app: &AppHandle, width: f64) {
+/// A dock page measured its bar's width (logical pixels).
+pub fn set_width(app: &AppHandle, label: &str, width: f64) {
     if !width.is_finite() || width <= 0.0 {
         return log::warn!("Ignoring an invalid dock width: {width}");
     }
     {
         let controller = app.state::<DockController>();
-        let mut state = controller.state();
+        let mut docks = controller.docks();
+        let Some(state) = docks.get_mut(label) else {
+            return;
+        };
         if state.bar_width.is_some_and(|current| (current - width).abs() < 0.5) {
             return;
         }
         state.bar_width = Some(width);
     }
-    place(app);
+    place(app, label);
 }
 
 /// A click on an app: brings it forward, or minimises it when it is the one
@@ -391,7 +512,7 @@ pub fn set_width(app: &AppHandle, width: f64) {
 pub fn activate(app: &AppHandle, id: &str) {
     let (target, minimize) = {
         let controller = app.state::<DockController>();
-        let state = controller.state();
+        let state = controller.shared();
         let Some(entry) = state.apps.iter().find(|entry| entry.id == id) else {
             return;
         };
@@ -422,7 +543,7 @@ pub fn activate(app: &AppHandle, id: &str) {
 
 /// The Start button: L8's Start panel, or Windows' Start menu (a setting).
 /// Reads files for the panel: call it off the main thread.
-pub fn open_start(app: &AppHandle, anchor_x: f64) {
+pub fn open_start(app: &AppHandle, label: &str, anchor_x: f64) {
     let dock = settings(app);
     if dock.start_menu == StartMenuKind::Windows {
         if let Err(error) = platform::send_system_shortcut(SystemShortcut::StartMenu) {
@@ -440,7 +561,7 @@ pub fn open_start(app: &AppHandle, anchor_x: f64) {
     if popover::launcher_just_closed(app) {
         return;
     }
-    if let Some((x, bottom)) = anchor(app, anchor_x) {
+    if let Some((x, bottom)) = anchor(app, label, anchor_x) {
         let looks = popover::LauncherLooks {
             show_phone: dock.start_show_phone,
             backdrop: dock.start_backdrop,
@@ -451,8 +572,8 @@ pub fn open_start(app: &AppHandle, anchor_x: f64) {
 }
 
 /// Right-click on the Start button: the Win+X links, right above it.
-pub fn show_start_menu(app: &AppHandle, anchor_x: f64) {
-    if let Some((x, bottom)) = anchor(app, anchor_x) {
+pub fn show_start_menu(app: &AppHandle, label: &str, anchor_x: f64) {
+    if let Some((x, bottom)) = anchor(app, label, anchor_x) {
         popover::show_start_menu(app, x, bottom);
     }
 }
@@ -462,8 +583,8 @@ pub fn run_start_action(app: &AppHandle, action: StartAction) {
 }
 
 /// The desktops button: the list of virtual desktops above it.
-pub fn show_desktops(app: &AppHandle, anchor_x: f64) {
-    if let Some((x, bottom)) = anchor(app, anchor_x) {
+pub fn show_desktops(app: &AppHandle, label: &str, anchor_x: f64) {
+    if let Some((x, bottom)) = anchor(app, label, anchor_x) {
         popover::show_desktops(app, x, bottom);
     }
 }
@@ -471,17 +592,41 @@ pub fn show_desktops(app: &AppHandle, anchor_x: f64) {
 /// Windows animates each step from one desktop to the next.
 const DESKTOP_STEP_DELAY: Duration = Duration::from_millis(140);
 
-/// Goes to a desktop by its position, one of Windows' own steps at a time.
-pub fn switch_desktop(app: &AppHandle, index: usize) {
-    popover::close(app, false);
+/// Goes to the desktop at `index`, one of Windows' own steps at a time.
+/// Blocks while Windows animates: call it off the main thread.
+fn step_to_desktop(index: usize) -> Result<(), String> {
     let current = platform::virtual_desktops().current;
     let shortcut = if index > current { SystemShortcut::NextDesktop } else { SystemShortcut::PreviousDesktop };
+    for _ in 0..index.abs_diff(current) {
+        platform::send_system_shortcut(shortcut)?;
+        thread::sleep(DESKTOP_STEP_DELAY);
+    }
+    Ok(())
+}
+
+/// Goes to a desktop by its position.
+pub fn switch_desktop(app: &AppHandle, index: usize) {
+    popover::close(app, false);
     thread::spawn(move || {
-        for _ in 0..index.abs_diff(current) {
-            if let Err(error) = platform::send_system_shortcut(shortcut) {
-                return log::warn!("{error}");
-            }
-            thread::sleep(DESKTOP_STEP_DELAY);
+        if let Err(error) = step_to_desktop(index) {
+            log::warn!("{error}");
+        }
+    });
+}
+
+/// Closes the desktop at `index`: Windows only closes the current one, so it
+/// is visited first. Its windows move to the desktop before it. The last
+/// desktop is never closed.
+pub fn close_desktop(app: &AppHandle, index: usize) {
+    popover::close(app, false);
+    thread::spawn(move || {
+        if platform::virtual_desktops().names.len() < 2 {
+            return;
+        }
+        let outcome = step_to_desktop(index)
+            .and_then(|()| platform::send_system_shortcut(SystemShortcut::CloseDesktop));
+        if let Err(error) = outcome {
+            log::warn!("{error}");
         }
     });
 }
@@ -528,24 +673,34 @@ fn launch(path: &str) {
     }
 }
 
-/// Where an icon of the dock is on screen: the horizontal centre of the
-/// icon (`anchor_x`, CSS pixels from the dock window's left) and the top of
-/// the bar, both in physical pixels, for the popover to sit above it.
-fn anchor(app: &AppHandle, anchor_x: f64) -> Option<(i32, i32)> {
-    let window = dock_window(app)?;
-    let scale = window.scale_factor().ok()?;
-    let geometry = app.state::<DockController>().state().geometry?;
+/// Where an icon of a dock is on screen: the horizontal centre of the icon
+/// (`anchor_x`, CSS pixels from that dock window's left) and the top of its
+/// bar, both in physical pixels, for the popover to sit above it.
+fn anchor(app: &AppHandle, label: &str, anchor_x: f64) -> Option<(i32, i32)> {
+    let scale = monitor_of(app, label)?.scale_factor();
+    let geometry = app.state::<DockController>().docks().get(label)?.geometry?;
     Some((geometry.window.0 + (anchor_x * scale).round() as i32, geometry.bar.1))
 }
 
+/// The dock standing on the screen that holds this point (the primary one
+/// when none does): which dock a popover belongs to.
+fn label_at(app: &AppHandle, x: i32, y: i32) -> String {
+    let controller = app.state::<DockController>();
+    let docks = controller.docks();
+    docks
+        .iter()
+        .find(|(_, state)| state.geometry.is_some_and(|geometry| geometry.holds(x, y)))
+        .map_or_else(|| DOCK_WINDOW_LABEL.to_string(), |(label, _)| label.clone())
+}
+
 fn find_app(app: &AppHandle, id: &str) -> Option<DockApp> {
-    app.state::<DockController>().state().apps.iter().find(|entry| entry.id == id).cloned()
+    app.state::<DockController>().shared().apps.iter().find(|entry| entry.id == id).cloned()
 }
 
 /// Opens the right-click menu of an app (`id`, with its jump list), or of
 /// the dock itself (None). Reads files: call it off the main thread.
-pub fn show_context_menu(app: &AppHandle, id: Option<&str>, anchor_x: f64) {
-    let Some((x, bottom)) = anchor(app, anchor_x) else {
+pub fn show_context_menu(app: &AppHandle, label: &str, id: Option<&str>, anchor_x: f64) {
+    let Some((x, bottom)) = anchor(app, label, anchor_x) else {
         return;
     };
     let entry = id.and_then(|id| find_app(app, id));
@@ -553,19 +708,16 @@ pub fn show_context_menu(app: &AppHandle, id: Option<&str>, anchor_x: f64) {
 }
 
 /// The pointer rests on a running app: its window previews.
-pub fn show_previews(app: &AppHandle, id: &str, anchor_x: f64) {
-    let Some((x, bottom)) = anchor(app, anchor_x) else {
+pub fn show_previews(app: &AppHandle, label: &str, id: &str, anchor_x: f64) {
+    let Some((x, bottom)) = anchor(app, label, anchor_x) else {
         return;
     };
     let Some(entry) = find_app(app, id) else {
         return;
     };
-    let (active_window, geometry) = {
-        let controller = app.state::<DockController>();
-        let state = controller.state();
-        (state.active_window, state.geometry)
-    };
-    let scale = dock_window(app).and_then(|window| window.scale_factor().ok()).unwrap_or(1.0);
+    let active_window = app.state::<DockController>().shared().active_window;
+    let geometry = app.state::<DockController>().docks().get(label).and_then(|state| state.geometry);
+    let scale = monitor_of(app, label).map_or(1.0, |monitor| monitor.scale_factor());
     let flat_top = geometry.map(|geometry| geometry.flat_top(scale));
     popover::show_previews(app, entry, active_window, x, bottom, flat_top);
 }
@@ -646,18 +798,19 @@ fn update_pins(app: &AppHandle, change: impl FnOnce(&mut Vec<PinnedApp>)) {
     }
 }
 
-/// The dock settings changed: turning it on or off, or switching its mode,
-/// takes or gives the taskbar back; anything else just redraws the dock.
+/// The dock settings changed: turning it on or off, switching its mode or
+/// the screens it stands on takes or gives the taskbar back and places the
+/// docks again; anything else just redraws the dock.
 pub fn settings_changed(app: &AppHandle, previous: &DockSettings) {
     let current = settings(app);
-    if current.enabled != previous.enabled || current.mode != previous.mode {
+    if current.enabled != previous.enabled || current.mode != previous.mode || current.all_screens != previous.all_screens {
         sync(app);
     } else if current.pinned != previous.pinned {
         refresh_apps(app);
     }
 }
 
-/// Reads the open windows and tells the page when the dock's apps changed.
+/// Reads the open windows and tells the pages when the dock's apps changed.
 fn refresh_apps(app: &AppHandle) {
     let own_process = std::process::id();
     // L8 Toolkit's own Settings window is an app window like any other.
@@ -672,7 +825,7 @@ fn refresh_apps(app: &AppHandle) {
     let pinned = settings(app).pinned;
     let changed = {
         let controller = app.state::<DockController>();
-        let mut state = controller.state();
+        let mut state = controller.shared();
         // Our own windows (the dock, the notch, Settings) keep the app that
         // was in front; anything else outside the dock (the desktop, the
         // Start menu) means no app is.
@@ -688,9 +841,9 @@ fn refresh_apps(app: &AppHandle) {
         changed.then(|| state.apps.clone())
     };
     if let Some(apps) = changed {
-        let active_window = app.state::<DockController>().state().active_window;
+        let active_window = app.state::<DockController>().shared().active_window;
         popover::sync_previews(app, &apps, active_window);
-        log_failure("update the dock's apps", app.emit_to(DOCK_WINDOW_LABEL, events::APPS, apps));
+        emit_to_docks(app, "update the dock's apps", events::APPS, apps);
     }
 }
 
@@ -704,25 +857,29 @@ fn name_own_entry(app: &AppHandle, running: &mut [DockApp]) {
     running.iter_mut().filter(|entry| entry.id == own_id).for_each(|entry| entry.name = product.clone());
 }
 
-/// Fullscreen apps (games, videos) get the whole screen, as with the taskbar.
-fn sync_fullscreen(app: &AppHandle) {
-    let covered = notch::is_covered_by_fullscreen_app(app);
+/// Fullscreen apps (games, videos) get the whole screen they are on, as with
+/// the taskbar: only the dock of that screen steps aside.
+fn sync_fullscreen(app: &AppHandle, label: &str, fullscreen: Option<ScreenRect>) {
     let changed = {
         let controller = app.state::<DockController>();
-        let mut state = controller.state();
+        let mut docks = controller.docks();
+        let Some(state) = docks.get_mut(label) else {
+            return;
+        };
+        let covered = fullscreen.is_some_and(|screen| state.geometry.is_some_and(|geometry| geometry.screen == screen));
         let changed = state.stepped_aside != covered;
         state.stepped_aside = covered;
-        changed
+        changed.then_some(covered)
     };
-    if !changed {
+    let Some(covered) = changed else {
         return;
-    }
-    log::debug!("Dock {} a fullscreen app", if covered { "steps aside for" } else { "comes back after" });
-    let Some(window) = dock_window(app) else {
+    };
+    log::debug!("Dock {label} {} a fullscreen app", if covered { "steps aside for" } else { "comes back after" });
+    let Some(window) = dock_window(app, label) else {
         return;
     };
     if covered {
-        set_interactive(app, false);
+        set_interactive(app, label, false);
         log_failure("hide the dock for a fullscreen app", window.hide());
     } else {
         show_window(&window);
@@ -740,12 +897,23 @@ impl Dwell {
     }
 }
 
-/// One pass of the pointer logic: auto-hide reveal and hide, and whether the
-/// window takes the pointer.
-fn follow_pointer(app: &AppHandle, at_edge: &mut Dwell, away: &mut Dwell, previews_away: &mut Dwell) {
+/// How long the pointer has been where it matters, for one dock.
+#[derive(Default)]
+struct PointerDwells {
+    at_edge: Dwell,
+    away: Dwell,
+    previews_away: Dwell,
+}
+
+/// One pass of the pointer logic for one dock: auto-hide reveal and hide, and
+/// whether its window takes the pointer.
+fn follow_pointer(app: &AppHandle, label: &str, dwells: &mut PointerDwells) {
     let (geometry, revealed, interactive, stepped_aside) = {
         let controller = app.state::<DockController>();
-        let state = controller.state();
+        let docks = controller.docks();
+        let Some(state) = docks.get(label) else {
+            return;
+        };
         (state.geometry, state.revealed, state.interactive, state.stepped_aside)
     };
     let (Some(geometry), Some((x, y))) = (geometry, platform::cursor_position()) else {
@@ -757,15 +925,17 @@ fn follow_pointer(app: &AppHandle, at_edge: &mut Dwell, away: &mut Dwell, previe
     let button_down = platform::left_button_down();
     let over = geometry.is_over_dock(x, y, interactive);
     let dock = settings(app);
+    // A popover belongs to the dock whose screen it stands on: only that one
+    // is kept in by it, and only that one closes the previews.
+    let popover = popover::current(app).filter(|_| popover::anchored_on(app, |ax, ay| geometry.holds(ax, ay)));
     // An open popover keeps the dock in; previews follow the pointer.
-    let popover = popover::current(app);
     let over_popover = popover
         .as_ref()
         .and_then(|(_, _, rect)| *rect)
         .is_some_and(|(left, top, right, bottom)| x >= left && x < right && y >= top && y < bottom);
     if let Some((_, false, _)) = popover {
-        if previews_away.update(!over && !over_popover && !button_down) >= PREVIEWS_LEAVE_TICKS {
-            previews_away.0 = 0;
+        if dwells.previews_away.update(!over && !over_popover && !button_down) >= PREVIEWS_LEAVE_TICKS {
+            dwells.previews_away.0 = 0;
             popover::close(app, false);
         }
     }
@@ -784,60 +954,87 @@ fn follow_pointer(app: &AppHandle, at_edge: &mut Dwell, away: &mut Dwell, previe
             // It stays while the pointer is on it or still against the bottom
             // edge (sliding toward it), and while a button is held (a drag).
             let near = over || geometry.is_at_bottom_edge(x, y);
-            if away.update(!near && !button_down) >= hide_delay_ticks {
-                away.0 = 0;
-                set_revealed(app, false);
+            if dwells.away.update(!near && !button_down) >= hide_delay_ticks {
+                dwells.away.0 = 0;
+                set_revealed(app, label, false);
                 return;
             }
         } else {
             let arrived = geometry.is_at_bottom_edge(x, y) && !button_down;
-            if at_edge.update(arrived) >= REVEAL_DWELL_TICKS {
-                at_edge.0 = 0;
-                set_revealed(app, true);
+            if dwells.at_edge.update(arrived) >= REVEAL_DWELL_TICKS {
+                dwells.at_edge.0 = 0;
+                set_revealed(app, label, true);
             }
             return;
         }
     }
     // Keep the pointer while a button is held on the dock (a press, a drag).
     if takes_pointer != interactive && !(interactive && button_down) {
-        set_interactive(app, takes_pointer && revealed);
+        set_interactive(app, label, takes_pointer && revealed);
     }
 }
 
-/// Polls the pointer, Explorer's taskbar and the open windows. Cheap: a few
-/// system calls per tick, and nothing at all while the dock is off.
+/// What tells that screens were plugged in or out, or moved: each one's area
+/// and the primary one's.
+fn screens_signature(app: &AppHandle) -> Vec<ScreenRect> {
+    let mut signature: Vec<ScreenRect> =
+        app.available_monitors().unwrap_or_default().iter().map(monitor_rect).collect();
+    signature.sort_unstable();
+    signature.extend(app.primary_monitor().ok().flatten().map(|monitor| monitor_rect(&monitor)));
+    signature
+}
+
+/// Polls the pointer, Explorer's taskbar, the screens and the open windows.
+/// Cheap: a few system calls per tick, and nothing at all while the dock is off.
 fn start_watcher(app: AppHandle) {
     let spawned = thread::Builder::new().name("dock-watch".into()).spawn(move || {
         let mut tick = 0u32;
-        let mut at_edge = Dwell::default();
-        let mut away = Dwell::default();
-        let mut previews_away = Dwell::default();
+        let mut dwells: HashMap<String, PointerDwells> = HashMap::new();
+        let mut known_screens: Option<Vec<ScreenRect>> = None;
         loop {
             thread::sleep(TICK);
             tick = tick.wrapping_add(1);
-            if !is_active(&app) || dock_window(&app).is_none() {
+            if !is_active(&app) {
+                known_screens = None;
                 continue;
             }
+            if tick.is_multiple_of(SCREENS_CHECK_EVERY_TICKS) {
+                let signature = screens_signature(&app);
+                // The first reading only records the screens: nothing changed yet.
+                if known_screens.as_ref().is_some_and(|known| *known != signature) {
+                    log::info!("The screens changed: placing the docks again");
+                    reconcile(&app, false);
+                }
+                known_screens = Some(signature);
+            }
+            let labels = dock_labels(&app);
             if tick.is_multiple_of(TASKBAR_CHECK_EVERY_TICKS) {
-                let restarted = {
-                    let controller = app.state::<DockController>();
-                    let state = controller.state();
-                    state.reserved_with.is_some_and(|handle| handle != platform::primary_taskbar_handle())
-                };
+                let taskbar = platform::primary_taskbar_handle();
+                let fullscreen = platform::fullscreen_foreground_rect(0);
                 if app.state::<Takeover>().enforce() {
                     log::debug!("Explorer rebuilt its taskbar: erased again");
                 }
-                if restarted {
-                    log::info!("Explorer restarted: reserving the dock's strip again");
-                    place(&app);
+                for label in &labels {
+                    let restarted = {
+                        let controller = app.state::<DockController>();
+                        let docks = controller.docks();
+                        docks.get(label).and_then(|state| state.reserved_with).is_some_and(|handle| handle != taskbar)
+                    };
+                    if restarted {
+                        log::info!("Explorer restarted: reserving the {label} dock's strip again");
+                        place(&app, label);
+                    }
+                    sync_fullscreen(&app, label, fullscreen);
+                    keep_shown(&app, label);
                 }
-                sync_fullscreen(&app);
-                keep_shown(&app);
             }
             if tick.is_multiple_of(APPS_REFRESH_EVERY_TICKS) {
                 refresh_apps(&app);
             }
-            follow_pointer(&app, &mut at_edge, &mut away, &mut previews_away);
+            dwells.retain(|label, _| labels.contains(label));
+            for label in &labels {
+                follow_pointer(&app, label, dwells.entry(label.clone()).or_default());
+            }
         }
     });
     if let Err(error) = spawned {

@@ -92,6 +92,8 @@ export interface PinnedApp {
 
 export interface DockSettings {
   enabled: boolean;
+  /** A dock on every screen, not only the primary one. */
+  allScreens: boolean;
   mode: DockMode;
   /** The dock's own theme, material and accent (the notch has its own). */
   appearance: AppearanceSettings;
@@ -120,6 +122,8 @@ export type StatusItem = "tray" | "bluetooth" | "network" | "sound" | "battery" 
 
 export interface StatusAreaSettings {
   enabled: boolean;
+  /** Visible at rest, or folded into the top edge (the notch has its own). */
+  idleDisplay: NotchIdleDisplay;
   /** The items shown, left to right. */
   items: StatusItem[];
   /** The charge in numbers beside the battery icon. */
