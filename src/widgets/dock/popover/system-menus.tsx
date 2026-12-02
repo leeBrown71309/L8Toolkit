@@ -1,8 +1,9 @@
+import type { CSSProperties } from "react";
+
 import {
   AppWindow,
   ArrowClockwise,
   Browsers,
-  Check,
   Cpu,
   Desktop,
   FolderSimple,
@@ -102,31 +103,68 @@ export function StartMenu({ shown, onClose }: SystemMenuProps) {
   );
 }
 
-/** The desktops button's menu: the virtual desktops, a new one, Task View. */
+/**
+ * The desktops button's menu: one small screen per virtual desktop (the
+ * current one lit in the accent), a tile to add one, and Task View. Arrows
+ * move between the tiles, Enter switches.
+ */
 export function DesktopsMenu({ desktops, shown, onClose }: SystemMenuProps & { desktops: DesktopView[] }) {
   const { t } = useI18n();
   const failed = (error: unknown) => console.error("Cannot reach the desktops", error);
+  const tileStyle = (position: number) => ({ "--desk-i": position }) as CSSProperties;
   return (
-    <MenuShell label={t("dockDesktops.label")} shown={shown} onClose={onClose}>
-      <section className="menu-section" aria-label={t("dockDesktops.label")}>
-        <div className="menu-section__label">{t("dockDesktops.label")}</div>
-        {desktops.map((desktop, index) => (
-          <MenuItem
-            key={index}
-            icon={<MenuGlyph glyph={desktop.current ? Check : undefined} />}
-            label={desktop.name ?? t("dockDesktops.default", { number: String(index + 1) })}
-            checked={desktop.current}
-            onSelect={() => backend.dockSwitchDesktop(index).catch(failed)}
-          />
-        ))}
-      </section>
-      <div className="menu-divider" role="separator" />
-      <MenuItem icon={<MenuGlyph glyph={Plus} />} label={t("dockDesktops.new")} onSelect={() => backend.dockNewDesktop().catch(failed)} />
-      <MenuItem
-        icon={<MenuGlyph glyph={SquaresFour} />}
-        label={t("dockDesktops.taskView")}
-        onSelect={() => backend.dockTaskView().catch(failed)}
-      />
+    <MenuShell label={t("dockDesktops.label")} shown={shown} onClose={onClose} className="menu--desktops" grid>
+      <div className="desk-head">
+        <span className="desk-head__title">{t("dockDesktops.label")}</span>
+        <button
+          type="button"
+          className="desk-head__action"
+          role="menuitem"
+          data-menu-item=""
+          onClick={() => backend.dockTaskView().catch(failed)}
+        >
+          <SquaresFour size={14} aria-hidden="true" />
+          {t("dockDesktops.taskView")}
+        </button>
+      </div>
+      <div className="desk-grid">
+        {desktops.map((desktop, index) => {
+          const name = desktop.name ?? t("dockDesktops.default", { number: String(index + 1) });
+          return (
+            <button
+              key={index}
+              type="button"
+              className="desk-tile"
+              role="menuitemradio"
+              aria-checked={desktop.current}
+              data-menu-item=""
+              data-checked={desktop.current}
+              style={tileStyle(index)}
+              title={name}
+              onClick={() => backend.dockSwitchDesktop(index).catch(failed)}
+            >
+              <span className="desk-tile__screen" aria-hidden="true">
+                <span className="desk-tile__number">{index + 1}</span>
+                <span className="desk-tile__base" />
+              </span>
+              <span className="desk-tile__name">{name}</span>
+            </button>
+          );
+        })}
+        <button
+          type="button"
+          className="desk-tile desk-tile--new"
+          role="menuitem"
+          data-menu-item=""
+          style={tileStyle(desktops.length)}
+          onClick={() => backend.dockNewDesktop().catch(failed)}
+        >
+          <span className="desk-tile__screen" aria-hidden="true">
+            <Plus size={18} />
+          </span>
+          <span className="desk-tile__name">{t("dockDesktops.new")}</span>
+        </button>
+      </div>
     </MenuShell>
   );
 }
