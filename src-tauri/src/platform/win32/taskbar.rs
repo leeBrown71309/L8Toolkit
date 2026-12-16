@@ -11,15 +11,19 @@
 //!   Explorer shows it again). Verified on Windows 11.
 
 use std::mem::size_of;
+use std::thread;
+use std::time::{Duration, Instant};
 
 use windows::core::{w, PCWSTR};
-use windows::Win32::Foundation::{HWND, LPARAM, RECT};
+use windows::Win32::Foundation::{HWND, LPARAM, RECT, WPARAM};
 use windows::Win32::Graphics::Gdi::{CreateRectRgn, GetWindowRgnBox, SetWindowRgn, NULLREGION};
 use windows::Win32::UI::Shell::{
     SHAppBarMessage, ABE_BOTTOM, ABM_GETSTATE, ABM_NEW, ABM_QUERYPOS, ABM_REMOVE, ABM_SETPOS, ABM_SETSTATE,
     ABS_ALWAYSONTOP, ABS_AUTOHIDE, APPBARDATA,
 };
-use windows::Win32::UI::WindowsAndMessaging::{FindWindowExW, ShowWindow, SW_SHOWNA, WM_APP};
+use windows::Win32::UI::WindowsAndMessaging::{
+    FindWindowExW, IsWindowVisible, SendMessageTimeoutW, ShowWindow, SMTO_ABORTIFHUNG, SW_SHOWNA, WM_APP, WM_NULL,
+};
 
 use crate::platform::ScreenRect;
 
@@ -53,6 +57,39 @@ fn primary_taskbar() -> Option<HWND> {
 /// restarts with a new one).
 pub fn primary_taskbar_handle() -> isize {
     primary_taskbar().map_or(0, |hwnd| hwnd.0 as isize)
+}
+
+const TASKBAR_POLL: Duration = Duration::from_millis(50);
+const TASKBAR_ANSWER_TIMEOUT_MS: u32 = 500;
+
+/// Shown, and its thread answers messages: the window alone appears earlier,
+/// while Explorer still builds it.
+fn primary_taskbar_answers() -> bool {
+    let Some(taskbar) = primary_taskbar() else {
+        return false;
+    };
+    // SAFETY: an empty message, with a time limit, to a window that may vanish.
+    unsafe {
+        IsWindowVisible(taskbar).as_bool()
+            && SendMessageTimeoutW(
+                taskbar,
+                WM_NULL,
+                WPARAM(0),
+                LPARAM(0),
+                SMTO_ABORTIFHUNG,
+                TASKBAR_ANSWER_TIMEOUT_MS,
+                None,
+            )
+            .0 != 0
+    }
+}
+
+/// Waits until Explorer's taskbar is ready, at most `timeout`.
+pub fn wait_for_taskbar(timeout: Duration) {
+    let started = Instant::now();
+    while !primary_taskbar_answers() && started.elapsed() < timeout {
+        thread::sleep(TASKBAR_POLL);
+    }
 }
 
 /// The user's own "Automatically hide the taskbar" choice.

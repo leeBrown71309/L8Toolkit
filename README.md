@@ -74,7 +74,7 @@ And beyond the colors:
 | | What you can change |
 | --- | --- |
 | **Dock** | Icon size, order, groups, folders, separators and spaces, badges, window marks (dots, dashes or a line), always shown or auto-hidden, one screen or all of them, L8's Start panel or Windows' own |
-| **Dock animations** | How much icons grow, the wave, the speed, the rebound, the delay before hiding |
+| **Animations** | How much icons grow, the wave, the speed, the rebound, the delay before hiding, the genie effect |
 | **Notch** | Which widgets it holds, its shortcut, how it opens, visible or hidden at rest |
 | **Status area** | Its items and their order, its black shape, its glow, percentages, the date, visible or hidden at rest |
 
@@ -130,16 +130,28 @@ and from two to ten if you change it.
 - **Virtual desktops and settings**: optional buttons to switch desktops and open L8 Toolkit's
   settings.
 
+### Genie effect
+
+Off until you turn it on in Settings › Animations: a window pours into its icon when you minimise it
+with its button or from the dock, and comes back out of it from the dock. With the keyboard or
+Alt+Tab, Windows' own animation stays.
+
+It costs nothing while no window moves. It draws through a function Windows does not document, so a
+Windows update may stop it: L8 Toolkit checks it first, and says so in Settings if it no longer works.
+Fullscreen apps and apps run as administrator keep Windows' own behaviour.
+
 ### Start panel
 
 <p align="center">
   <img src="docs/screenshots/dock-start.png" alt="L8's Start panel: a greeting, the focus timer, the PC at a glance, the current desktop and the pinned and frequent apps, with the music beside it" width="900" />
 </p>
 
-The Start button opens L8's Start panel over a dimmed, softly blurred screen: search, your pinned
-and frequent apps, a focus timer, the PC at a glance, the current virtual desktop and what is
-playing. Its right-click menu has Windows' Win+X links. Prefer Windows' own Start menu? One setting
-switches back to it.
+The Start button, or the Windows key alone, opens L8's Start panel over a dimmed, softly blurred
+screen: search, your pinned and frequent apps, a focus timer, the PC at a glance, the current virtual
+desktop and what is playing. Its right-click menu has Windows' Win+X links. Prefer Windows' own Start
+menu? One setting switches back to it, and another leaves it the Windows key only. Shortcuts such as
+Win+E are untouched. While an app run as administrator is in front, Windows hides the keyboard from
+L8 Toolkit: the key opens Windows' own menu there.
 
 ---
 
@@ -206,10 +218,10 @@ a password, an API key or a token are masked too.
 </p>
 
 The brightness of every screen, the laptop's own panel and external monitors alike, plus their
-contrast, speakers and input source when they support them. A "Link" pill gives every screen one
-brightness. In Settings › Displays: the monitors' color temperature presets, an **evening mode**
-(from one time to another the screens take their evening settings, then get the previous ones
-back) and named presets of the current settings.
+contrast, speakers and input source when they support them. Drag a slider, or just turn the mouse
+wheel over its line. A "Link" pill gives every screen one brightness. In Settings › Displays: the
+monitors' color temperature presets, an **evening mode** (from one time to another the screens take
+their evening settings, then get the previous ones back) and named presets of the current settings.
 
 ### Quick Accent
 

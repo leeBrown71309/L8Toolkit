@@ -18,6 +18,7 @@ mod screens;
 mod stacks;
 mod start_menu;
 mod takeover;
+mod windows_key;
 
 use std::collections::{BTreeMap, HashMap};
 use std::path::PathBuf;
@@ -25,7 +26,7 @@ use std::sync::Mutex;
 use std::thread;
 use std::time::Duration;
 
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use tauri::{
     AppHandle, Emitter, Manager, Monitor, PhysicalPosition, PhysicalSize, WebviewUrl, WebviewWindow,
     WebviewWindowBuilder,
@@ -45,6 +46,7 @@ use crate::platform::{self, ScreenRect, ShellVerb, SystemShortcut, VolumeState};
 use crate::settings::{DockMode, DockSettings, Gap, Material, PinnedApp, SettingsStore, StartMenuKind};
 use crate::settings_sync;
 use crate::settings_window::{self, SettingsSection};
+use crate::window_effects::{self, IconTarget};
 
 pub mod events {
     /// The apps shown in the dock changed.
@@ -112,6 +114,20 @@ struct DockState {
     /// when it restarts (new handle), so the strip is reserved again.
     reserved_with: Option<isize>,
     geometry: Option<DockGeometry>,
+    /// The dock's window, 0 until it is placed.
+    handle: isize,
+    icons: Vec<DockIcon>,
+}
+
+/// An app's icon (or its group's) as the page lays it out, logical px.
+#[derive(Debug, Clone, PartialEq, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct DockIcon {
+    /// The app's id, or "group:<id>".
+    key: String,
+    /// Its middle, from the middle of the dock.
+    offset: f64,
+    width: f64,
 }
 
 #[derive(Default)]
@@ -183,6 +199,7 @@ pub fn initialize(app: &AppHandle, data_dir: PathBuf) {
     app.manage(takeover);
     app.manage(DockController::default());
     app.manage(popover::PopoverController::default());
+    app.manage(windows_key::WindowsKeyService::default());
     stack_drop::start(app);
     start_watcher(app.clone());
     sync(app);
@@ -191,6 +208,7 @@ pub fn initialize(app: &AppHandle, data_dir: PathBuf) {
 /// Applies the dock settings: takes the taskbar's place or gives it back.
 pub fn sync(app: &AppHandle) {
     let dock = settings(app);
+    windows_key::sync(app, &dock);
     let takeover = app.state::<Takeover>();
     if !dock.enabled {
         for label in dock_labels(app) {
@@ -212,6 +230,7 @@ pub fn shutdown(app: &AppHandle) {
     if app.try_state::<Takeover>().is_none() {
         return;
     }
+    windows_key::release(app);
     for label in dock_labels(app) {
         release_strip(app, &label);
     }
@@ -383,6 +402,7 @@ fn place(app: &AppHandle, label: &str) {
         };
         state.reserved_with = reserved_with;
         state.geometry = Some(geometry);
+        state.handle = handle;
     }
     let (left, top, right, bottom) = geometry.window;
     // Position first, then size: the window takes the target monitor's DPI
@@ -514,6 +534,39 @@ pub fn set_width(app: &AppHandle, label: &str, width: f64) {
     place(app, label);
 }
 
+/// The page moved its icons.
+pub fn set_icons(app: &AppHandle, label: &str, icons: Vec<DockIcon>) {
+    if let Some(state) = app.state::<DockController>().docks().get_mut(label) {
+        state.icons = icons;
+    }
+}
+
+/// Where a window goes when minimised: its app's icon, in the dock of its own
+/// screen. None without one: Windows then animates it as usual. Called by the
+/// window effects' thread: nothing here waits for the main one.
+pub fn icon_of_window(app: &AppHandle, window: isize) -> Option<IconTarget> {
+    let controller = app.state::<DockController>();
+    let (id, group) = {
+        let shared = controller.shared();
+        let entry = shared.apps.iter().find(|entry| entry.windows.iter().any(|known| known.handle == window))?;
+        (entry.id.clone(), entry.group.as_ref().map(|group| format!("{}{group}", apps::GROUP_KEY_PREFIX)))
+    };
+    let screen = platform::window_screen(window)?;
+    let docks = controller.docks();
+    let (state, geometry) = docks
+        .values()
+        .filter_map(|state| state.geometry.map(|geometry| (state, geometry)))
+        .find(|(_, geometry)| geometry.screen == screen)?;
+    let key = group.as_ref().unwrap_or(&id);
+    let icon = state.icons.iter().find(|icon| icon.key == *key)?;
+    Some(IconTarget { neck: geometry.neck(icon.offset, icon.width, state.revealed), dock: state.handle })
+}
+
+/// The taskbar's guard also gives back the windows an effect was moving.
+pub fn start_guard(app: &AppHandle) {
+    app.state::<Takeover>().ensure_guard();
+}
+
 /// A click on an app: brings it forward, or minimises it when it is the one
 /// in front (like a taskbar button); a pinned app without windows launches.
 pub fn activate(app: &AppHandle, id: &str) {
@@ -541,9 +594,9 @@ pub fn activate(app: &AppHandle, id: &str) {
         }
     };
     if minimize {
-        platform::minimize_window(target);
+        window_effects::minimize(app, target);
     } else {
-        platform::activate_window(target);
+        window_effects::activate(app, target);
     }
     refresh_apps(app);
 }
@@ -569,13 +622,45 @@ pub fn open_start(app: &AppHandle, label: &str, anchor_x: f64) {
         return;
     }
     if let Some((x, bottom)) = anchor(app, label, anchor_x) {
-        let looks = popover::LauncherLooks {
-            show_phone: dock.start_show_phone,
-            backdrop: dock.start_backdrop,
-            frosted: matches!(dock.appearance.material, Material::Mica | Material::Acrylic),
-        };
-        popover::show_launcher(app, x, bottom, looks);
+        popover::show_launcher(app, x, bottom, launcher_looks(&dock));
     }
+}
+
+fn launcher_looks(dock: &DockSettings) -> popover::LauncherLooks {
+    popover::LauncherLooks {
+        show_phone: dock.start_show_phone,
+        backdrop: dock.start_backdrop,
+        frosted: matches!(dock.appearance.material, Material::Mica | Material::Acrylic),
+    }
+}
+
+/// The Windows key alone: opens L8's Start panel on the screen the user works
+/// on, or closes it wherever it is open. Reads files: off the main thread.
+fn toggle_start_from_key(app: &AppHandle) {
+    if popover::is_launcher(app) {
+        return popover::close(app, true);
+    }
+    let docks: Vec<(String, DockGeometry)> = app
+        .state::<DockController>()
+        .docks()
+        .iter()
+        .filter_map(|(label, state)| Some((label.clone(), state.geometry?)))
+        .collect();
+    let screens: Vec<(String, ScreenRect)> =
+        docks.iter().map(|(label, geometry)| (label.clone(), geometry.screen)).collect();
+    let focused = platform::window_screen(platform::foreground_window());
+    let Some(label) = screens::dock_in_use(&screens, focused, platform::cursor_position()) else {
+        return log::debug!("The Windows key was pressed before the dock was ready");
+    };
+    let Some((_, geometry)) = docks.into_iter().find(|(candidate, _)| *candidate == label) else {
+        return;
+    };
+    let (left, top, right, _) = geometry.bar;
+    popover::show_launcher(app, (left + right) / 2, top, launcher_looks(&settings(app)));
+    // An auto-hidden dock comes in with the panel, as when its Start button
+    // was clicked, and stays as long as it is open (see `follow_pointer`).
+    // After the panel, never before: alone, it would go away again at once.
+    set_revealed(app, &label, true);
 }
 
 /// Right-click on the Start button: the Win+X links, right above it.
@@ -1112,7 +1197,7 @@ pub fn preview_window_action(app: &AppHandle, handle: isize, close: bool) {
         platform::close_window(handle);
     } else {
         popover::close(app, false);
-        platform::activate_window(handle);
+        window_effects::activate(app, handle);
     }
     refresh_apps(app);
 }
@@ -1210,8 +1295,10 @@ pub fn settings_changed(app: &AppHandle, previous: &DockSettings) {
         || current.all_screens != previous.all_screens
         || current.icon_size != previous.icon_size
     {
-        sync(app);
-    } else if current.pinned != previous.pinned {
+        return sync(app);
+    }
+    windows_key::sync(app, &current);
+    if current.pinned != previous.pinned {
         refresh_apps(app);
     }
 }

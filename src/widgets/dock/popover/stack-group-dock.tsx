@@ -8,6 +8,7 @@ import type { PopoverContent, StackEntry, StackFolder } from "../../../shared/ty
 import { useShellIcon } from "../../../shared/use-shell-icon";
 import { MenuGlyph, MenuItem, MenuShell } from "./dock-menu";
 import { StackFan } from "./stack-fan";
+import { useMemberHover } from "./use-member-hover";
 
 type StackGroupContent = Extract<PopoverContent, { kind: "stackGroup" }>;
 
@@ -112,11 +113,12 @@ export function useStackPanel(generation: number | null): StackPanelState {
 interface FolderProps {
   stack: StackFolder;
   open: boolean;
+  onHover: (path: string) => void;
   onToggleFiles: (path: string) => void;
   onToggleMenu: (path: string) => void;
 }
 
-function Folder({ stack, open, onToggleFiles, onToggleMenu }: FolderProps) {
+function Folder({ stack, open, onHover, onToggleFiles, onToggleMenu }: FolderProps) {
   const icon = useShellIcon(stack.path);
   return (
     <button
@@ -126,6 +128,7 @@ function Folder({ stack, open, onToggleFiles, onToggleMenu }: FolderProps) {
       data-menu-item=""
       data-menu-open={open || undefined}
       aria-label={stack.name}
+      onPointerEnter={() => onHover(stack.path)}
       onClick={() => onToggleFiles(stack.path)}
       onContextMenu={(event) => {
         event.preventDefault();
@@ -146,27 +149,35 @@ function Folder({ stack, open, onToggleFiles, onToggleMenu }: FolderProps) {
 interface StackGroupDockProps {
   content: StackGroupContent;
   shown: boolean;
+  /** The path of the folder under the pointer, or null. */
+  hovered: string | null;
+  onHover: (path: string | null) => void;
   stackPanel: StackPanelState;
   onClose: (restoreFocus: boolean) => void;
 }
 
 /**
  * A group of stacks as a small dock standing on the dock: its folders in a
- * row, and nothing else. What a folder opens floats above it (see
- * `StackGroupFloat`); this small dock never changes meanwhile.
+ * row, under the name of the one the pointer rests on. What a folder opens
+ * floats above it (see `StackGroupFloat`): its name stays meanwhile, so the
+ * small dock keeps its height and nothing moves under the pointer.
  */
-export function StackGroupDock({ content, shown, stackPanel, onClose }: StackGroupDockProps) {
+export function StackGroupDock({ content, shown, hovered, onHover, stackPanel, onClose }: StackGroupDockProps) {
   const { t } = useI18n();
+  const { enterMember, areaProps } = useMemberHover(onHover);
+  const named = content.stacks.find((stack) => stack.path === (hovered ?? stackPanel.panel?.path));
   const names = content.stacks.map((stack) => stack.name).join(", ");
   return (
     <MenuShell label={t("dockStackGroup.label", { names })} shown={shown} onClose={onClose} className="menu--group" grid>
-      <div className="group-dock">
+      <div className="group-dock" {...areaProps}>
+        {named && <div className="group-dock__label">{named.name}</div>}
         <div className="group-row">
           {content.stacks.map((stack) => (
             <Folder
               key={stack.path}
               stack={stack}
               open={stackPanel.panel?.path === stack.path}
+              onHover={enterMember}
               onToggleFiles={stackPanel.toggleFiles}
               onToggleMenu={stackPanel.toggleMenu}
             />

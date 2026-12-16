@@ -1,6 +1,6 @@
 [package]
 name = "l8-tools-kits"
-version = "0.2.4"
+version = "0.2.5"
 description = "A collection of desktop widgets living in a virtual notch"
 edition = "2021"
 rust-version = "1.90"
@@ -36,6 +36,8 @@ windows-core = "0.62"
 # WinRT collections (Bluetooth's device watcher takes and returns them); the
 # same version the `windows` crate already pulls in.
 windows-collections = "0.3"
+# The matrices of DirectComposition (the window effects), same remark.
+windows-numerics = "0.3"
 # Same major as the one Tauri pulls in, so the crate is compiled only once.
 windows = { version = "0.62", features = [
     "Foundation",
@@ -48,6 +50,7 @@ windows = { version = "0.62", features = [
     "Storage_Streams",
     "Win32_Foundation",
     "Win32_Globalization",
+    "Win32_Graphics_DirectComposition",
     "Win32_Graphics_Dwm",
     "Win32_Graphics_Gdi",
     "Win32_Media_Audio",
@@ -73,9 +76,12 @@ windows = { version = "0.62", features = [
     "Win32_System_Shutdown",
     "Win32_System_SystemInformation",
     "Win32_System_SystemServices",
+    "Win32_System_TaskScheduler",
     "Win32_System_Threading",
     "Win32_System_Variant",
     "Win32_System_Wmi",
+    "Win32_UI_Accessibility",
+    "Win32_UI_HiDpi",
     "Win32_UI_Shell_PropertiesSystem",
     "Win32_UI_Shell",
     "Win32_UI_Shell_Common",

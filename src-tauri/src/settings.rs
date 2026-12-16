@@ -282,6 +282,8 @@ pub struct DockSettings {
     /// A button opening L8 Toolkit's settings, next to Start.
     pub show_settings_button: bool,
     pub start_menu: StartMenuKind,
+    /// The Windows key alone opens L8's Start panel, not Windows' Start menu.
+    pub start_windows_key: bool,
     /// The Start panel's phone card (Phone Link), for those who use it.
     pub start_show_phone: bool,
     /// The Start panel dims and lightly blurs the screen behind it.
@@ -310,6 +312,7 @@ impl Default for DockSettings {
             show_desktops: false,
             show_settings_button: true,
             start_menu: StartMenuKind::L8,
+            start_windows_key: true,
             start_show_phone: false,
             start_backdrop: true,
             wheel_volume: true,
@@ -556,6 +559,18 @@ pub struct AppSettings {
     pub displays: DisplaysSettings,
     pub dock: DockSettings,
     pub status_area: StatusAreaSettings,
+    pub window_effects: WindowEffectsSettings,
+}
+
+/// What moves with the windows of every app. Both draw through a function of
+/// Windows that is not documented, hence off until the user wants them.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct WindowEffectsSettings {
+    /// Windows pour into their icon in the dock, and out of it.
+    pub genie: bool,
+    /// Windows wobble while they are dragged.
+    pub wobble: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -750,6 +765,7 @@ impl Default for AppSettings {
             displays: DisplaysSettings::default(),
             dock: DockSettings::default(),
             status_area: StatusAreaSettings::default(),
+            window_effects: WindowEffectsSettings::default(),
         }
     }
 }

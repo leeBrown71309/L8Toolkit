@@ -8,8 +8,8 @@ import type { WidgetTab } from "../../shared/types";
  * stay under ~720px so the drop shadow is not cut.
  */
 export const OPEN_PANEL_WIDTHS: Record<WidgetTab, number> = {
-  // Long file paths and a two-column action menu.
-  search: 680,
+  // Room for names and paths, yet under half of a 13-inch laptop's screen; still wide enough for labelled tabs.
+  search: 560,
   // The shelf shows several thumbnails side by side.
   recents: 680,
   // Name, slider and value per screen.

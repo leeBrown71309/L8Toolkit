@@ -149,6 +149,11 @@ pub fn close_window(handle: isize) {
     }
 }
 
+pub fn is_minimized(handle: isize) -> bool {
+    // SAFETY: read-only query; false for a stale handle.
+    unsafe { IsIconic(to_hwnd(handle)) }.as_bool()
+}
+
 pub fn minimize_window(handle: isize) {
     let hwnd = to_hwnd(handle);
     // SAFETY: the handle is checked with IsWindow first; the return value is the previous visibility.

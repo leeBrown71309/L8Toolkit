@@ -1,5 +1,11 @@
 import { useI18n } from "../../i18n/i18n-context";
-import type { AnimationSpeed, DockAnimation, DockMagnification, SettingsSnapshot } from "../../shared/types";
+import type {
+  AnimationSpeed,
+  DockAnimation,
+  DockMagnification,
+  SettingsSnapshot,
+  WindowEffectsSettings,
+} from "../../shared/types";
 import { SectionHeader, Segmented, Select, SettingRow, SettingsGroup, Toggle } from "../components/controls";
 import type { SettingsController } from "../use-settings-controller";
 
@@ -11,14 +17,24 @@ interface DockAnimationsSectionProps {
 /** Same bounds as DOCK_MIN_HIDE_DELAY_MS / DOCK_MAX_HIDE_DELAY_MS in settings.rs. */
 const HIDE_DELAYS_MS = [200, 500, 1000, 2000, 3000];
 
-/** How the dock moves: hover, coming in and going away. */
+/** The wobble is held back until it looks right. Same flag in window_effects/mod.rs. */
+const WOBBLE_READY: boolean = false;
+
+/** How the dock moves (hover, coming in and going away), and the windows with it. */
 export function DockAnimationsSection({ snapshot, controller }: DockAnimationsSectionProps) {
   const { t } = useI18n();
-  const { animation, mode } = snapshot.settings.dock;
+  const { animation, mode, enabled: dockEnabled } = snapshot.settings.dock;
+  const { windowEffects } = snapshot.settings;
+  const { windowEffectsUnavailable } = snapshot.status;
   const update = (patch: Partial<DockAnimation>) =>
     controller.updateSettings((settings) => ({
       ...settings,
       dock: { ...settings.dock, animation: { ...settings.dock.animation, ...patch } },
+    }));
+  const updateEffects = (patch: Partial<WindowEffectsSettings>) =>
+    controller.updateSettings((settings) => ({
+      ...settings,
+      windowEffects: { ...settings.windowEffects, ...patch },
     }));
   const seconds = new Intl.NumberFormat(undefined, { maximumFractionDigits: 1 });
   const magnifications: { value: DockMagnification; label: string }[] = [
@@ -89,6 +105,41 @@ export function DockAnimationsSection({ snapshot, controller }: DockAnimationsSe
               disabled={mode !== "autoHide"}
               options={HIDE_DELAYS_MS.map((delay) => ({ value: delay, label: `${seconds.format(delay / 1000)} s` }))}
               onChange={(hideDelayMs) => update({ hideDelayMs })}
+            />
+          }
+        />
+      </SettingsGroup>
+
+      <SettingsGroup title={t("windowEffects.title")}>
+        <SettingRow
+          label={t("windowEffects.genie")}
+          description={t(dockEnabled ? "windowEffects.genie.description" : "windowEffects.genie.noDock")}
+          disabled={!dockEnabled}
+          control={
+            <Toggle
+              label={t("windowEffects.genie")}
+              checked={windowEffects.genie}
+              disabled={!dockEnabled}
+              onChange={(genie) => updateEffects({ genie })}
+            />
+          }
+        >
+          {windowEffectsUnavailable && (
+            <span className="setting-row__error" role="alert">
+              {t("windowEffects.unavailable")}
+            </span>
+          )}
+        </SettingRow>
+        <SettingRow
+          label={t("windowEffects.wobble")}
+          description={t(WOBBLE_READY ? "windowEffects.wobble.description" : "windowEffects.wobble.notReady")}
+          disabled={!WOBBLE_READY}
+          control={
+            <Toggle
+              label={t("windowEffects.wobble")}
+              checked={WOBBLE_READY && windowEffects.wobble}
+              disabled={!WOBBLE_READY}
+              onChange={(wobble) => updateEffects({ wobble })}
             />
           }
         />

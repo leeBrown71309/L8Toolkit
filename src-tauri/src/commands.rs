@@ -495,6 +495,12 @@ pub fn dock_set_width(app: AppHandle, window: tauri::WebviewWindow, width: f64) 
     dock::set_width(&app, window.label(), width);
 }
 
+/// Where the apps' icons are in the dock, in CSS pixels.
+#[tauri::command]
+pub fn dock_set_icons(app: AppHandle, window: tauri::WebviewWindow, icons: Vec<dock::DockIcon>) {
+    dock::set_icons(&app, window.label(), icons);
+}
+
 /// What the status area shows when its page loads (then events keep it current).
 #[tauri::command]
 pub fn status_area_state(app: AppHandle) -> StatusAreaSnapshot {

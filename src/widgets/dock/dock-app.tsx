@@ -89,6 +89,39 @@ function useReportedWidth(rowRef: React.RefObject<HTMLElement | null>, stageRef:
   }, [rowRef, stageRef]);
 }
 
+/**
+ * Tells Rust where each app's icon is, as laid out (not as grown by the
+ * hover): a minimised window pours into it.
+ */
+function useReportedIcons(
+  rowRef: React.RefObject<HTMLElement | null>,
+  stageRef: React.RefObject<HTMLElement | null>,
+  row: readonly unknown[],
+) {
+  useEffect(() => {
+    const element = rowRef.current;
+    const stage = stageRef.current;
+    if (!element || !stage) return;
+    let reported = "";
+    const report = () => {
+      const icons = [...element.querySelectorAll<HTMLElement>("[data-app-id]")].map((item) => ({
+        key: item.dataset.appId ?? "",
+        offset: element.offsetLeft + item.offsetLeft + item.offsetWidth / 2 - stage.clientWidth / 2,
+        width: item.offsetWidth,
+      }));
+      const current = JSON.stringify(icons);
+      if (current === reported) return;
+      reported = current;
+      backend.dockSetIcons(icons).catch((error: unknown) => console.error("Cannot place the icons", error));
+    };
+    report();
+    const observer = new ResizeObserver(report);
+    observer.observe(element);
+    observer.observe(stage);
+    return () => observer.disconnect();
+  }, [rowRef, stageRef, row]);
+}
+
 /** Mica and Acrylic refract the wallpaper, laid out over the whole screen. */
 function useAlignedBackdrop(layerRef: React.RefObject<HTMLElement | null>, image: string | null) {
   useLayoutEffect(() => {
@@ -189,6 +222,7 @@ export function DockApp() {
   const backdropRef = useRef<HTMLDivElement>(null);
   const resetMagnification = useMagnification(rowRef, indicatorRef, animation.wave ? WAVE_RANGE : NO_WAVE_RANGE);
   useReportedWidth(rowRef, stageRef);
+  useReportedIcons(rowRef, stageRef, row);
   useDockReorder(rowRef, { onMove: moveAny, onGroup: groupApps });
   useDockLabel(rowRef);
   const volume = useWheelVolume(stageRef, dock?.wheelVolume ?? true);

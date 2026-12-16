@@ -1,13 +1,10 @@
-L8 Toolkit 0.2.4 makes the dock yours: reorder, group, resize and mark its icons, and reorder the status area by dragging.
+L8 Toolkit 0.2.5 starts right at sign-in, opens its Start panel with the Windows key and pours your windows into the dock.
 
-- **Reorder by dragging**: drag the dock's icons like on the Windows taskbar. Drop an app among the pinned ones to pin it there. The status area's items can be dragged along its pill too; the pill stays out while you carry one.
-- **Groups**: drop an app (or a folder) on another and hold a moment to make a group, shown as one icon. A click opens a small dock of its icons; hovering one shows its previews or its name, hovering the group shows all its previews. Menus and folder fans open above the small dock without changing it. A group holds 5 apps by default (2 to 10 in Settings › Dock).
-- **Stacks**: keep folders in the dock; a click fans out their latest files above them. Drop a folder on the dock to add it, right-click to remove it.
-- **Middle click** on an app opens a new window of it.
-- **Icon size**: small, medium (the usual size) or large, in Settings › Dock.
-- **Notification badges**: a number on an app's icon when its window title counts unread messages, like "(3) Discord", and a dot while one of its windows asks for attention. Can be turned off. Windows' own toast notifications are not read.
-- **Separators and spaces**: right-click a pinned app or a group to add a line or some room after it.
-- **Labels and menus**: icons show a floating name instead of a tooltip, and a second right-click closes a menu.
-- **Colors**: a body color per surface (notch, status area, dock) with 12 matching palettes, and a custom accent by code or picker.
+- **Faster start**: with "Launch at startup" on, L8 Toolkit now starts as soon as you sign in, instead of waiting behind Windows' other startup apps (up to a minute). This takes effect at the first sign-in after the update has run once.
+- **Windows key**: pressed alone, it opens L8's Start panel on the screen you work on, and closes it. Shortcuts such as Win+E are untouched. One setting gives the key back to Windows (Settings › Dock). While an app run as administrator is in front, Windows' own menu still opens.
+- **Genie effect**: a window pours into its icon in the dock when you minimise it with its button or from the dock, and comes back out of it. Off by default, in Settings › Animations.
+- **Screens with the wheel**: in the Displays tab, turn the mouse wheel over a screen's line to change its brightness, contrast or volume.
+- **Narrower search**: the search panel takes less room, for the sake of 13 and 14-inch screens.
+- **Folder names**: hovering a folder in a group of the dock shows its name, as it did for apps.
 
 Installed copies update from Settings › Updates, from "Install update" in the tray menu, or from the notice in the notch.

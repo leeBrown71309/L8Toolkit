@@ -5,6 +5,7 @@ use tauri::{AppHandle, Manager};
 
 use crate::hotkey::HotkeyState;
 use crate::search::SearchService;
+use crate::window_effects;
 
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -16,6 +17,8 @@ pub struct AppStatus {
     pub version: String,
     /// The development copy (`bun run app:dev`), not an installed release.
     pub dev_build: bool,
+    /// The window effects are on but do not work on this Windows.
+    pub window_effects_unavailable: bool,
 }
 
 pub fn current(app: &AppHandle) -> AppStatus {
@@ -27,5 +30,6 @@ pub fn current(app: &AppHandle) -> AppStatus {
         indexing_files: search.is_indexing_files(),
         version: app.package_info().version.to_string(),
         dev_build: cfg!(debug_assertions),
+        window_effects_unavailable: window_effects::is_unavailable(app),
     }
 }

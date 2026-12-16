@@ -8,6 +8,7 @@
 
 use crate::platform::ScreenRect;
 use crate::settings::DockIconSize;
+use crate::window_effects::genie::Neck;
 
 /// Logical sizes. Keep in sync with `dock-sizes.ts`.
 /// The room above the bar where hovered icons grow and rise.
@@ -35,7 +36,7 @@ const TOP_CORNER: f64 = 20.0;
 /// The pointer is "at the bottom edge" within this many logical pixels of it.
 const EDGE_DEPTH: f64 = 2.0;
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq)]
 pub struct DockGeometry {
     /// The monitor the dock lives on.
     pub screen: ScreenRect,
@@ -45,6 +46,7 @@ pub struct DockGeometry {
     /// Height of the band above the bar where magnified icons are drawn.
     pub lift_band: i32,
     pub edge_depth: i32,
+    pub scale: f64,
 }
 
 fn scaled(logical: f64, scale: f64) -> i32 {
@@ -71,6 +73,7 @@ impl DockGeometry {
             bar,
             lift_band: window_height - scaled(bar_height(size), scale),
             edge_depth: scaled(EDGE_DEPTH, scale).max(1),
+            scale,
         }
     }
 
@@ -91,6 +94,19 @@ impl DockGeometry {
     pub fn flat_top(&self, scale: f64) -> (i32, i32) {
         let inset = scaled(SHOULDER + TOP_CORNER, scale);
         (self.bar.0 + inset, self.bar.2 - inset)
+    }
+
+    /// Where a minimised window goes, physical px: the middle of its icon, or
+    /// the screen's edge below it while the dock is away. `offset` and
+    /// `width` are the icon's, logical, from the middle of the dock.
+    pub fn neck(&self, offset: f64, width: f64, revealed: bool) -> Neck {
+        let middle = f64::from(self.window.0 + self.window.2) / 2.0;
+        let y = if revealed { f64::from(self.bar.1 + self.bar.3) / 2.0 } else { f64::from(self.screen.3) };
+        Neck {
+            center: (middle + offset * self.scale) as f32,
+            half_width: (width * self.scale / 2.0) as f32,
+            y: y as f32,
+        }
     }
 
     /// The pointer pushed against the bottom edge of the dock's monitor.
@@ -147,6 +163,15 @@ mod tests {
         assert!(geometry.holds(3000, 1080), "the bottom edge, where a popover rests");
         assert!(!geometry.holds(1000, 500), "the primary screen on the left");
         assert!(!geometry.holds(4480, 500), "past the right edge");
+    }
+
+    #[test]
+    fn a_minimised_window_goes_to_its_icon_or_to_the_edge_below_it() {
+        let geometry = DockGeometry::compute(SCREEN, 1440, 400.0, MEDIUM, 1.5);
+        let shown = geometry.neck(-100.0, 40.0, true);
+        assert_eq!((shown.center, shown.half_width), (1130.0, 30.0));
+        assert_eq!(shown.y, (1440.0 + 1353.0) / 2.0);
+        assert_eq!(geometry.neck(-100.0, 40.0, false).y, 1440.0);
     }
 
     #[test]

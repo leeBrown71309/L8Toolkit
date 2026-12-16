@@ -9,12 +9,22 @@ import {
   SpeakerSlash,
   Sun,
 } from "@phosphor-icons/react";
-import { useEffect, useRef, useState, type ChangeEvent, type CSSProperties, type KeyboardEvent, type ReactNode } from "react";
+import {
+  useEffect,
+  useRef,
+  useState,
+  type ChangeEvent,
+  type CSSProperties,
+  type KeyboardEvent,
+  type ReactNode,
+  type RefObject,
+} from "react";
 
 import { useI18n } from "../../i18n/i18n-context";
 import { backend } from "../../shared/backend";
 import type { DisplayControl, DisplaysSettings, DisplayView } from "../../shared/types";
 import { inputCode, inputName } from "./input-labels";
+import { useWheelLevel } from "./use-wheel-level";
 
 import "./displays-panel.css";
 
@@ -32,7 +42,8 @@ interface DisplaysPanelProps {
 /**
  * The Displays tab: one quiet row per screen with its brightness. Contrast,
  * volume and the input source stay behind "⋯", only for screens that have
- * them; everything else lives in Settings › Displays.
+ * them; everything else lives in Settings › Displays. The mouse wheel over a
+ * line changes its level.
  */
 export function DisplaysPanel({ displays, settings, isActive, onSetValue, onToggleLink, onClose, onEngaged }: DisplaysPanelProps) {
   const { t } = useI18n();
@@ -125,13 +136,14 @@ interface DisplayRowProps {
 
 function DisplayRow({ display, expanded, onToggle, onSetValue }: DisplayRowProps) {
   const { t } = useI18n();
+  const mainRef = useRef<HTMLDivElement>(null);
   const name = display.name || t(display.internal ? "displays.builtIn" : "displays.unnamed");
   const hasMore = display.contrast !== null || display.volume !== null || display.inputs.length > 1;
   const Icon = display.internal ? Laptop : Monitor;
 
   return (
     <li className="display-row" data-status={display.status} data-expanded={expanded}>
-      <div className="display-row__main">
+      <div ref={mainRef} className="display-row__main">
         <span className="display-row__icon" aria-hidden="true">
           <Icon size={16} />
         </span>
@@ -143,6 +155,7 @@ function DisplayRow({ display, expanded, onToggle, onSetValue }: DisplayRowProps
             icon={<Sun size={13} weight="bold" />}
             label={t("displays.brightness", { name })}
             value={display.brightness}
+            wheelArea={mainRef}
             onChange={(value) => onSetValue("brightness", value)}
           />
         ) : (
@@ -176,27 +189,31 @@ function statusNote(display: DisplayView, t: ReturnType<typeof useI18n>["t"]): s
 
 function DisplayExtras({ display, name, onSetValue }: { display: DisplayView; name: string; onSetValue: DisplayRowProps["onSetValue"] }) {
   const { t } = useI18n();
+  const contrastRef = useRef<HTMLDivElement>(null);
+  const volumeRef = useRef<HTMLDivElement>(null);
   return (
     <div className="display-row__extras">
       {display.contrast !== null && (
-        <div className="display-row__extra">
+        <div ref={contrastRef} className="display-row__extra">
           <span className="display-row__extra-label">{t("displays.contrast.label")}</span>
           <Level
             icon={<CircleHalf size={13} weight="bold" />}
             label={t("displays.contrast", { name })}
             value={display.contrast}
+            wheelArea={contrastRef}
             onChange={(value) => onSetValue("contrast", value)}
           />
           <span className="display-row__more-gap" aria-hidden="true" />
         </div>
       )}
       {display.volume !== null && (
-        <div className="display-row__extra">
+        <div ref={volumeRef} className="display-row__extra">
           <span className="display-row__extra-label">{t("displays.volume.label")}</span>
           <Level
             icon={<SpeakerHigh size={13} weight="bold" />}
             label={t("displays.volume", { name })}
             value={display.volume}
+            wheelArea={volumeRef}
             onChange={(value) => onSetValue("volume", value)}
           />
           {display.muted !== null ? (
@@ -275,11 +292,13 @@ export interface LevelProps {
   icon: ReactNode;
   label: string;
   value: number;
+  /** Where the mouse wheel changes the level. None: the wheel scrolls the page. */
+  wheelArea?: RefObject<HTMLElement | null>;
   onChange: (value: number) => void;
 }
 
 /** A 0-100 % slider; keeps the dragged value while settings arrive meanwhile. */
-export function Level({ icon, label, value, onChange }: LevelProps) {
+export function Level({ icon, label, value, wheelArea, onChange }: LevelProps) {
   const [draft, setDraft] = useState<number | null>(null);
   const shown = draft ?? value;
   const handleInput = (event: ChangeEvent<HTMLInputElement>) => {
@@ -288,6 +307,10 @@ export function Level({ icon, label, value, onChange }: LevelProps) {
     onChange(next);
   };
   const release = () => setDraft(null);
+  useWheelLevel(wheelArea, shown, (next) => {
+    release();
+    onChange(next);
+  });
 
   return (
     <span className="display-level">

@@ -138,17 +138,34 @@ pub fn fullscreen_foreground_rect(own_window: isize) -> Option<ScreenRect> {
         let mut window_rect = RECT::default();
         GetWindowRect(foreground, &mut window_rect).ok()?;
 
-        let monitor = MonitorFromWindow(foreground, MONITOR_DEFAULTTONEAREST);
-        let mut info = MONITORINFO { cbSize: size_of::<MONITORINFO>() as u32, ..Default::default() };
-        if !GetMonitorInfoW(monitor, &mut info).as_bool() {
+        let screen = screen_of(foreground)?;
+        let covers_monitor = window_rect.left <= screen.0
+            && window_rect.top <= screen.1
+            && window_rect.right >= screen.2
+            && window_rect.bottom >= screen.3;
+        covers_monitor.then_some(screen)
+    }
+}
+
+/// The whole area of the screen a window is on, for the most part.
+unsafe fn screen_of(hwnd: HWND) -> Option<ScreenRect> {
+    let mut info = MONITORINFO { cbSize: size_of::<MONITORINFO>() as u32, ..Default::default() };
+    // SAFETY: read-only queries; a stale handle gives the nearest screen.
+    let known = unsafe { GetMonitorInfoW(MonitorFromWindow(hwnd, MONITOR_DEFAULTTONEAREST), &mut info).as_bool() };
+    let screen = info.rcMonitor;
+    known.then_some((screen.left, screen.top, screen.right, screen.bottom))
+}
+
+/// The screen an app's window is on. None for the desktop and the shell's own
+/// surfaces, which span the screens or belong to none.
+pub fn window_screen(handle: isize) -> Option<ScreenRect> {
+    let hwnd = to_hwnd(handle);
+    // SAFETY: read-only queries; the handle is validated first.
+    unsafe {
+        if !IsWindow(Some(hwnd)).as_bool() || hwnd == GetDesktopWindow() || is_desktop_host(hwnd) {
             return None;
         }
-        let screen = info.rcMonitor;
-        let covers_monitor = window_rect.left <= screen.left
-            && window_rect.top <= screen.top
-            && window_rect.right >= screen.right
-            && window_rect.bottom >= screen.bottom;
-        covers_monitor.then_some((screen.left, screen.top, screen.right, screen.bottom))
+        screen_of(hwnd)
     }
 }
 

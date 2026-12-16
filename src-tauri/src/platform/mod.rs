@@ -459,6 +459,29 @@ pub struct HookEvent {
     pub down: bool,
 }
 
+/// A key event as the system keyboard hook sees it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct KeyStroke {
+    pub event: HookEvent,
+    /// The system's own code for the key (tells the left and right ones apart).
+    pub code: u32,
+    /// The key was held before this event: a press is then its auto-repeat.
+    pub already_down: bool,
+    /// Typed by a program, not by the keyboard.
+    pub simulated: bool,
+}
+
+/// What becomes of a key once a handler has seen it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+pub enum KeyVerdict {
+    Pass,
+    /// Passes, right after a key that does not exist: Windows then takes the
+    /// Windows key being released for a shortcut, and opens no Start menu.
+    PassMasked,
+    /// Never reaches applications.
+    Swallow,
+}
+
 /// Windows stores colors as 0xAABBGGRR; the web layer wants "#rrggbb".
 pub fn abgr_to_hex(abgr: u32) -> String {
     let red = abgr & 0xff;

@@ -27,7 +27,7 @@ use machine::{AccentMachine, Command, Key};
 
 use crate::fullscreen_pause;
 use crate::notch;
-use crate::platform::{self, KeyboardHook};
+use crate::platform::{self, KeyVerdict, KeyboardHook};
 use crate::settings::QuickAccentSettings;
 
 pub const ACCENT_STATE_EVENT: &str = "accent:state";
@@ -123,7 +123,11 @@ impl QuickAccentService {
 
 /// Runs inside the keyboard hook: decide fast, queue the rest.
 fn hook_handler(app: AppHandle, state: Arc<HookState>, commands: Sender<Command>) -> platform::KeyHandler {
-    Box::new(move |event| {
+    Box::new(move |stroke| {
+        if stroke.simulated {
+            return KeyVerdict::Pass;
+        }
+        let event = stroke.event;
         let mut machine = state.machine.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
         // The open notch has its own keyboard (search field, music keys), and
         // a fullscreen game gets every key untouched.
@@ -131,7 +135,7 @@ fn hook_handler(app: AppHandle, state: Arc<HookState>, commands: Sender<Command>
             if let Some(command) = machine.reset() {
                 let _ = commands.send(command);
             }
-            return false;
+            return KeyVerdict::Pass;
         }
         let settings = state.settings.read().unwrap_or_else(|poisoned| poisoned.into_inner());
         let decision = machine.handle(
@@ -149,7 +153,11 @@ fn hook_handler(app: AppHandle, state: Arc<HookState>, commands: Sender<Command>
         if let Some(command) = decision.command {
             let _ = commands.send(command);
         }
-        decision.swallow
+        if decision.swallow {
+            KeyVerdict::Swallow
+        } else {
+            KeyVerdict::Pass
+        }
     })
 }
 

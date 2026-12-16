@@ -193,6 +193,19 @@ export function DockSection({ snapshot, controller }: DockSectionProps) {
           }
         />
         <SettingRow
+          label={t("dockSettings.startWindowsKey")}
+          description={t("dockSettings.startWindowsKey.description")}
+          disabled={dock.startMenu !== "l8"}
+          control={
+            <Toggle
+              label={t("dockSettings.startWindowsKey")}
+              checked={dock.startWindowsKey}
+              disabled={dock.startMenu !== "l8"}
+              onChange={(startWindowsKey) => update({ startWindowsKey })}
+            />
+          }
+        />
+        <SettingRow
           label={t("dockSettings.startPhone")}
           description={t("dockSettings.startPhone.description")}
           disabled={dock.startMenu !== "l8"}

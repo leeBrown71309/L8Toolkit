@@ -3,6 +3,7 @@ import { getCurrentWebviewWindow } from "@tauri-apps/api/webviewWindow";
 
 import { createPreviewBackend } from "./preview-backend";
 import type {
+  DockIcon,
   ItemAction,
   StackEntry,
   AppAudio,
@@ -212,6 +213,8 @@ export interface Backend {
   dockVolume(steps: number): Promise<VolumeState | null>;
   /** The width of the dock's bar, in CSS pixels (Rust adds the room around it). */
   dockSetWidth(width: number): Promise<void>;
+  /** Where the apps' icons are: minimised windows go there. */
+  dockSetIcons(icons: DockIcon[]): Promise<void>;
   statusAreaState(): Promise<StatusAreaSnapshot>;
   /** The status area's page has drawn itself: Rust can show its window. */
   statusAreaReady(): Promise<void>;
@@ -343,6 +346,7 @@ const tauriBackend: Backend = {
   dockTaskView: () => invoke("dock_task_view"),
   dockVolume: (steps) => invoke("dock_volume", { steps }),
   dockSetWidth: (width) => invoke("dock_set_width", { width }),
+  dockSetIcons: (icons) => invoke("dock_set_icons", { icons }),
   statusAreaState: () => invoke("status_area_state"),
   statusAreaReady: () => invoke("status_area_ready"),
   statusAreaLayout: (rects, panelOpen, present) => invoke("status_area_layout", { rects, panelOpen, present }),

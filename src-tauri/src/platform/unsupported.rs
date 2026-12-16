@@ -2,8 +2,8 @@
 //! They fail loudly (returning errors) instead of silently doing nothing.
 
 use super::{
-    DisplayInfo, DropZoneHandler, FolderChangeHandler, HookEvent, InstalledApp, MediaArtwork, MediaCommand,
-    MediaSnapshot, PressedModifiers, ScreenRect, ShellVerb,
+    DisplayInfo, DropZoneHandler, FolderChangeHandler, InstalledApp, KeyStroke, KeyVerdict, MediaArtwork,
+    MediaCommand, MediaSnapshot, PressedModifiers, ScreenRect, ShellVerb,
 };
 
 const UNSUPPORTED: &str = "This feature is not implemented on this platform yet";
@@ -34,7 +34,7 @@ impl MediaSessions {
     }
 }
 
-pub type KeyHandler = Box<dyn Fn(HookEvent) -> bool + Send + Sync>;
+pub type KeyHandler = Box<dyn Fn(KeyStroke) -> KeyVerdict + Send + Sync>;
 
 pub struct KeyboardHook;
 
@@ -276,6 +276,10 @@ pub fn wait_for_process_exit(_pid: u32) -> bool {
     false
 }
 
+pub fn window_screen(_handle: isize) -> Option<ScreenRect> {
+    None
+}
+
 pub fn cursor_position() -> Option<(i32, i32)> {
     None
 }
@@ -299,6 +303,17 @@ pub fn close_window(_handle: isize) {}
 
 pub fn window_process(_handle: isize) -> u32 {
     0
+}
+
+pub fn wait_for_taskbar(_timeout: std::time::Duration) {}
+
+/// Login items start the app there.
+pub fn enable_sign_in_task(_product_name: &str, _executable: &str, _argument: &str) -> Result<(), String> {
+    unsupported()
+}
+
+pub fn disable_sign_in_task(_product_name: &str) -> Result<(), String> {
+    Ok(())
 }
 
 pub fn primary_taskbar_handle() -> isize {
@@ -490,4 +505,38 @@ pub fn uptime_ms() -> u64 {
 
 pub fn user_display_name() -> Option<String> {
     std::env::var("USER").ok()
+}
+
+pub fn windows_build() -> String {
+    String::new()
+}
+
+pub fn is_minimized(_handle: isize) -> bool {
+    false
+}
+
+pub fn recover_windows() {}
+
+/// The window effects only exist on Windows: nothing ever makes one.
+pub enum WindowEffects {}
+
+impl WindowEffects {
+    pub fn start(
+        _host: crate::window_effects::EffectsHost,
+        _options: crate::window_effects::EffectOptions,
+    ) -> Result<Self, String> {
+        Err(UNSUPPORTED.to_string())
+    }
+
+    pub fn minimize(&self, _window: isize) {
+        match *self {}
+    }
+
+    pub fn restore(&self, _window: isize) {
+        match *self {}
+    }
+
+    pub fn set_options(&self, _options: crate::window_effects::EffectOptions) {
+        match *self {}
+    }
 }

@@ -43,7 +43,14 @@ if ($running) {
     Start-Sleep -Milliseconds 800
 }
 
-# 2. Its autostart entry (tauri-plugin-autostart names it after the product).
+# 2. What starts it at sign-in: its scheduled task (named in
+# src-tauri/src/platform/win32/sign_in_task.rs), or the Run entry used when the
+# task cannot be created (tauri-plugin-autostart names it after the product).
+$signInTask = Get-ScheduledTask -TaskName "$DevProductName - $env:USERNAME" -ErrorAction SilentlyContinue
+if ($signInTask) {
+    $signInTask | Unregister-ScheduledTask -Confirm:$false
+    Write-Step "Removed the test copy's sign-in task"
+}
 $runKey = "HKCU:\Software\Microsoft\Windows\CurrentVersion\Run"
 if (Get-ItemProperty -Path $runKey -Name $DevProductName -ErrorAction SilentlyContinue) {
     Remove-ItemProperty -Path $runKey -Name $DevProductName

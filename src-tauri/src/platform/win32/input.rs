@@ -5,6 +5,8 @@ use windows::Win32::UI::Input::KeyboardAndMouse::{
     VK_D, VK_F4, VK_LEFT, VK_LWIN, VK_R, VK_RIGHT, VK_S, VK_TAB, VK_V,
 };
 
+use super::keyboard::OWN_INPUT_MARK;
+
 fn key_event(key: VIRTUAL_KEY, release: bool) -> INPUT {
     INPUT {
         r#type: INPUT_KEYBOARD,
@@ -14,7 +16,8 @@ fn key_event(key: VIRTUAL_KEY, release: bool) -> INPUT {
                 wScan: 0,
                 dwFlags: if release { KEYEVENTF_KEYUP } else { KEYBD_EVENT_FLAGS(0) },
                 time: 0,
-                dwExtraInfo: 0,
+                // Our own shortcuts are not the user's: our keyboard hook ignores them.
+                dwExtraInfo: OWN_INPUT_MARK,
             },
         },
     }

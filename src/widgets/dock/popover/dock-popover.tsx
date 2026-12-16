@@ -92,7 +92,7 @@ export function DockPopover() {
   const wallpaper = useWallpaper(refracts);
 
   const [content, setContent] = useState<{ generation: number; value: PopoverContent } | null>(null);
-  /** The app of a group's small dock whose previews show above it. */
+  /** What the pointer rests on in a group's small dock: an app (its previews show) or a folder (its name). */
   const [hoveredMember, setHoveredMember] = useState<string | null>(null);
   /** The menu of an app of the group, floating above its small dock. */
   const [memberMenu, setMemberMenu] = useState<MemberMenu | null>(null);
@@ -414,7 +414,14 @@ export function DockPopover() {
         )}
         {content.value.kind === "label" && <span className="dock-label">{content.value.text}</span>}
         {content.value.kind === "stackGroup" && (
-          <StackGroupDock content={content.value} shown={isShown} stackPanel={stackPanel} onClose={close} />
+          <StackGroupDock
+            content={content.value}
+            shown={isShown}
+            hovered={hoveredMember}
+            onHover={hoverMember}
+            stackPanel={stackPanel}
+            onClose={close}
+          />
         )}
         {content.value.kind === "itemMenu" && <ItemMenu content={content.value} shown={isShown} onClose={close} />}
         {content.value.kind === "stack" && <StackFan content={content.value} shown={isShown} leaving={closing === content.generation} onClose={close} />}

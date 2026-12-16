@@ -209,8 +209,8 @@ export const fr: Record<MessageKey, string> = {
   "dockAppearance.title": "Apparence du dock",
   "dockAppearance.description": "Le thème, la matière et l'accent du dock, indépendants de ceux de l'encoche.",
   "dockAppearance.accent.description": "Éclaire l'appli active et ses indicateurs.",
-  "dockAnimations.title": "Animations du dock",
-  "dockAnimations.description": "Comment le dock bouge au survol, quand il apparaît et quand il se retire.",
+  "dockAnimations.title": "Animations",
+  "dockAnimations.description": "Comment le dock bouge, et les fenêtres avec lui.",
   "dockAnimations.hover": "Survol",
   "dockAnimations.magnification": "Grossissement",
   "dockAnimations.magnification.description": "De combien une icône grandit sous le pointeur.",
@@ -231,6 +231,17 @@ export const fr: Record<MessageKey, string> = {
   "dockAnimations.bounce.description": "Le dock se pose avec un léger rebond en apparaissant.",
   "dockAnimations.hideDelay": "Délai avant retrait",
   "dockAnimations.hideDelay.description": "Masquage auto : combien de temps le dock attend une fois le pointeur parti.",
+  "windowEffects.title": "Fenêtres",
+  "windowEffects.genie": "Effet génie",
+  "windowEffects.genie.description":
+    "Les fenêtres se glissent dans leur icône quand vous les réduisez avec leur bouton ou depuis le dock, et en ressortent depuis le dock.",
+  "windowEffects.genie.noDock": "Les fenêtres vont vers leur icône : activez d'abord le dock.",
+  "windowEffects.wobble": "Fenêtres ondulantes",
+  "windowEffects.wobble.description":
+    "Les fenêtres ondulent quand vous les déplacez. Les apps en plein écran ou lancées en administrateur restent telles quelles.",
+  "windowEffects.wobble.notReady": "Disponible plus tard : cet effet est encore à améliorer.",
+  "windowEffects.unavailable":
+    "Cet effet ne fonctionne pas avec cette version de Windows. Désactivez-le puis réactivez-le pour réessayer.",
   "dockSettings.apps": "Applications",
   "dockSettings.running": "Indicateurs d'apps ouvertes",
   "dockSettings.running.description": "Un point par fenêtre ouverte sous chaque appli.",
@@ -382,6 +393,9 @@ export const fr: Record<MessageKey, string> = {
   "dockSettings.startMenu.description": "Ouvre le menu Démarrer de L8, ou celui de Windows.",
   "dockSettings.startMenu.l8": "L8",
   "dockSettings.startMenu.windows": "Windows",
+  "dockSettings.startWindowsKey": "Touche Windows",
+  "dockSettings.startWindowsKey.description":
+    "Seule, elle ouvre le menu Démarrer de L8. Au-dessus d'une app lancée en administrateur, celui de Windows s'ouvre encore.",
   "dockSettings.startPhone": "Carte téléphone",
   "dockSettings.startPhone.description":
     "Lien avec le téléphone dans le menu Démarrer, pour les messages et appels de votre téléphone.",
@@ -530,7 +544,7 @@ export const fr: Record<MessageKey, string> = {
   "general.fullscreen": "Jeux et plein écran",
   "general.pauseInFullscreen": "Pause dans les applis en plein écran",
   "general.pauseInFullscreen.description":
-    "Quand un jeu ou une vidéo occupe tout l'écran, le raccourci de recherche et les accents rapides lui laissent passer toutes les touches.",
+    "Quand un jeu ou une vidéo occupe tout l'écran, le raccourci de recherche, la touche Windows et les accents rapides lui laissent passer toutes les touches.",
   "general.application": "Application",
   "general.version": "Version",
   "general.quit": "Quitter",
