@@ -1,18 +1,15 @@
-import { useEffect, useRef } from "react";
-
 import { useI18n } from "../../../i18n/i18n-context";
 import { backend } from "../../../shared/backend";
 import type { GroupMember, MemberMenu, PopoverContent } from "../../../shared/types";
 import { useShellIcon } from "../../../shared/use-shell-icon";
 import { MenuShell } from "./dock-menu";
 import { DockPreviews } from "./dock-previews";
+import { useMemberHover } from "./use-member-hover";
 
 type GroupContent = Extract<PopoverContent, { kind: "group" }>;
 
 /** At most this many window dots under a member's icon. */
 const MAX_WINDOW_DOTS = 3;
-/** Leaving the small dock, its previews stay this long: the pointer is on its way up to them. */
-const LEAVE_GRACE_MS = 160;
 
 interface MemberProps {
   member: GroupMember;
@@ -93,26 +90,13 @@ interface GroupDockProps {
  */
 export function GroupDock({ content, shown, hovered, onHover, memberMenu, onCloseMemberMenu, onClose }: GroupDockProps) {
   const { t } = useI18n();
-  const leaveTimerRef = useRef<number | undefined>(undefined);
-  useEffect(() => () => window.clearTimeout(leaveTimerRef.current), []);
+  const { enterMember, areaProps } = useMemberHover(onHover);
   const member = content.members.find((candidate) => candidate.app.id === hovered);
   const names = content.members.map((candidate) => candidate.app.name).join(", ");
 
-  const hover = (id: string) => {
-    window.clearTimeout(leaveTimerRef.current);
-    onHover(id);
-  };
-
   return (
     <MenuShell label={t("dockGroup.label", { names })} shown={shown} onClose={onClose} className="menu--group" grid>
-      <div
-        className="group-dock"
-        onPointerEnter={() => window.clearTimeout(leaveTimerRef.current)}
-        onPointerLeave={() => {
-          window.clearTimeout(leaveTimerRef.current);
-          leaveTimerRef.current = window.setTimeout(() => onHover(null), LEAVE_GRACE_MS);
-        }}
-      >
+      <div className="group-dock" {...areaProps}>
         {/* While an app's menu floats above, its previews stay away. */}
         {!memberMenu && member && member.windows.length > 0 && (
           <DockPreviews
@@ -127,7 +111,7 @@ export function GroupDock({ content, shown, hovered, onHover, memberMenu, onClos
               key={candidate.app.id}
               member={candidate}
               menuOpen={memberMenu?.app.id === candidate.app.id}
-              onHover={hover}
+              onHover={enterMember}
               onCloseMenu={onCloseMemberMenu}
               onClose={() => onClose(false)}
             />

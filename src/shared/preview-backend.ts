@@ -393,7 +393,7 @@ export function createPreviewBackend(): Backend {
     dockStackEntries: async (path: string) =>
       ["Invoice-2026.pdf", "Screenshot 12.png", "setup-installer.exe", "notes.txt", "Photos"].map((name) => ({
         name,
-        path: `${path}\${name}`,
+        path: `${path}\\${name}`,
         isDir: name === "Photos",
       })),
     dockStackAction: async (path: string, action: string) => console.info("[preview] stack action", path, action),
