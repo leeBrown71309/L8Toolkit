@@ -559,6 +559,18 @@ pub struct AppSettings {
     pub displays: DisplaysSettings,
     pub dock: DockSettings,
     pub status_area: StatusAreaSettings,
+    pub window_effects: WindowEffectsSettings,
+}
+
+/// What moves with the windows of every app. Both draw through a function of
+/// Windows that is not documented, hence off until the user wants them.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct WindowEffectsSettings {
+    /// Windows pour into their icon in the dock, and out of it.
+    pub genie: bool,
+    /// Windows wobble while they are dragged.
+    pub wobble: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -753,6 +765,7 @@ impl Default for AppSettings {
             displays: DisplaysSettings::default(),
             dock: DockSettings::default(),
             status_area: StatusAreaSettings::default(),
+            window_effects: WindowEffectsSettings::default(),
         }
     }
 }

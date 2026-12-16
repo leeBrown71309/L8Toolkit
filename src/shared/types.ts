@@ -703,6 +703,23 @@ export interface AppSettings {
   displays: DisplaysSettings;
   dock: DockSettings;
   statusArea: StatusAreaSettings;
+  windowEffects: WindowEffectsSettings;
+}
+
+/** What moves with the windows of every app; off until the user wants it. */
+export interface WindowEffectsSettings {
+  /** Windows pour into their icon in the dock, and out of it. */
+  genie: boolean;
+  /** Windows wobble while they are dragged. */
+  wobble: boolean;
+}
+
+/** An app's icon (or its group's) in the dock, CSS px. */
+export interface DockIcon {
+  key: string;
+  /** Its middle, from the middle of the dock. */
+  offset: number;
+  width: number;
 }
 
 export interface AppStatus {
@@ -713,6 +730,8 @@ export interface AppStatus {
   version: string;
   /** The development copy (`bun run app:dev`), not an installed release. */
   devBuild: boolean;
+  /** The window effects are on but do not work on this Windows. */
+  windowEffectsUnavailable: boolean;
 }
 
 export interface SettingsSnapshot {

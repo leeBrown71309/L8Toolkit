@@ -129,6 +129,11 @@ impl Takeover {
         log::info!("Taskbar given back");
     }
 
+    /// Someone to clean up after a crash, even when the dock is off.
+    pub fn ensure_guard(&self) {
+        start_guard(&self.marker);
+    }
+
     pub fn is_held(&self) -> bool {
         held().is_some()
     }
@@ -199,6 +204,8 @@ pub fn run_guard_if_requested() -> bool {
         Some(GuardRequest::Guard { pid, marker }) => {
             if platform::wait_for_process_exit(pid) {
                 give_back_after_exit(&marker);
+                // A window effect may have been under way.
+                platform::recover_windows();
             }
             true
         }

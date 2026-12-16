@@ -506,3 +506,37 @@ pub fn uptime_ms() -> u64 {
 pub fn user_display_name() -> Option<String> {
     std::env::var("USER").ok()
 }
+
+pub fn windows_build() -> String {
+    String::new()
+}
+
+pub fn is_minimized(_handle: isize) -> bool {
+    false
+}
+
+pub fn recover_windows() {}
+
+/// The window effects only exist on Windows: nothing ever makes one.
+pub enum WindowEffects {}
+
+impl WindowEffects {
+    pub fn start(
+        _host: crate::window_effects::EffectsHost,
+        _options: crate::window_effects::EffectOptions,
+    ) -> Result<Self, String> {
+        Err(UNSUPPORTED.to_string())
+    }
+
+    pub fn minimize(&self, _window: isize) {
+        match *self {}
+    }
+
+    pub fn restore(&self, _window: isize) {
+        match *self {}
+    }
+
+    pub fn set_options(&self, _options: crate::window_effects::EffectOptions) {
+        match *self {}
+    }
+}

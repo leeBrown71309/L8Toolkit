@@ -26,7 +26,7 @@ use std::sync::Mutex;
 use std::thread;
 use std::time::Duration;
 
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use tauri::{
     AppHandle, Emitter, Manager, Monitor, PhysicalPosition, PhysicalSize, WebviewUrl, WebviewWindow,
     WebviewWindowBuilder,
@@ -46,6 +46,7 @@ use crate::platform::{self, ScreenRect, ShellVerb, SystemShortcut, VolumeState};
 use crate::settings::{DockMode, DockSettings, Gap, Material, PinnedApp, SettingsStore, StartMenuKind};
 use crate::settings_sync;
 use crate::settings_window::{self, SettingsSection};
+use crate::window_effects::{self, IconTarget};
 
 pub mod events {
     /// The apps shown in the dock changed.
@@ -113,6 +114,20 @@ struct DockState {
     /// when it restarts (new handle), so the strip is reserved again.
     reserved_with: Option<isize>,
     geometry: Option<DockGeometry>,
+    /// The dock's window, 0 until it is placed.
+    handle: isize,
+    icons: Vec<DockIcon>,
+}
+
+/// An app's icon (or its group's) as the page lays it out, logical px.
+#[derive(Debug, Clone, PartialEq, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct DockIcon {
+    /// The app's id, or "group:<id>".
+    key: String,
+    /// Its middle, from the middle of the dock.
+    offset: f64,
+    width: f64,
 }
 
 #[derive(Default)]
@@ -387,6 +402,7 @@ fn place(app: &AppHandle, label: &str) {
         };
         state.reserved_with = reserved_with;
         state.geometry = Some(geometry);
+        state.handle = handle;
     }
     let (left, top, right, bottom) = geometry.window;
     // Position first, then size: the window takes the target monitor's DPI
@@ -518,6 +534,39 @@ pub fn set_width(app: &AppHandle, label: &str, width: f64) {
     place(app, label);
 }
 
+/// The page moved its icons.
+pub fn set_icons(app: &AppHandle, label: &str, icons: Vec<DockIcon>) {
+    if let Some(state) = app.state::<DockController>().docks().get_mut(label) {
+        state.icons = icons;
+    }
+}
+
+/// Where a window goes when minimised: its app's icon, in the dock of its own
+/// screen. None without one: Windows then animates it as usual. Called by the
+/// window effects' thread: nothing here waits for the main one.
+pub fn icon_of_window(app: &AppHandle, window: isize) -> Option<IconTarget> {
+    let controller = app.state::<DockController>();
+    let (id, group) = {
+        let shared = controller.shared();
+        let entry = shared.apps.iter().find(|entry| entry.windows.iter().any(|known| known.handle == window))?;
+        (entry.id.clone(), entry.group.as_ref().map(|group| format!("{}{group}", apps::GROUP_KEY_PREFIX)))
+    };
+    let screen = platform::window_screen(window)?;
+    let docks = controller.docks();
+    let (state, geometry) = docks
+        .values()
+        .filter_map(|state| state.geometry.map(|geometry| (state, geometry)))
+        .find(|(_, geometry)| geometry.screen == screen)?;
+    let key = group.as_ref().unwrap_or(&id);
+    let icon = state.icons.iter().find(|icon| icon.key == *key)?;
+    Some(IconTarget { neck: geometry.neck(icon.offset, icon.width, state.revealed), dock: state.handle })
+}
+
+/// The taskbar's guard also gives back the windows an effect was moving.
+pub fn start_guard(app: &AppHandle) {
+    app.state::<Takeover>().ensure_guard();
+}
+
 /// A click on an app: brings it forward, or minimises it when it is the one
 /// in front (like a taskbar button); a pinned app without windows launches.
 pub fn activate(app: &AppHandle, id: &str) {
@@ -545,9 +594,9 @@ pub fn activate(app: &AppHandle, id: &str) {
         }
     };
     if minimize {
-        platform::minimize_window(target);
+        window_effects::minimize(app, target);
     } else {
-        platform::activate_window(target);
+        window_effects::activate(app, target);
     }
     refresh_apps(app);
 }
@@ -1148,7 +1197,7 @@ pub fn preview_window_action(app: &AppHandle, handle: isize, close: bool) {
         platform::close_window(handle);
     } else {
         popover::close(app, false);
-        platform::activate_window(handle);
+        window_effects::activate(app, handle);
     }
     refresh_apps(app);
 }

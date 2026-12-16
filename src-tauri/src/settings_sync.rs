@@ -20,6 +20,7 @@ use crate::status::{self, AppStatus};
 use crate::status_area;
 use crate::timer;
 use crate::tray;
+use crate::window_effects;
 
 pub const SETTINGS_CHANGED_EVENT: &str = "settings:changed";
 
@@ -124,6 +125,14 @@ pub fn apply(app: &AppHandle, requested: AppSettings) -> Result<SettingsSnapshot
     }
     if next.status_area != previous.status_area {
         status_area::settings_changed(app, &previous.status_area);
+    }
+    let (effects, effects_before) = (next.window_effects, previous.window_effects);
+    if effects != effects_before
+        || next.dock.enabled != previous.dock.enabled
+        || next.dock.animation.speed != previous.dock.animation.speed
+    {
+        let asked = (effects.genie && !effects_before.genie) || (effects.wobble && !effects_before.wobble);
+        window_effects::configure(app, &next, asked);
     }
 
     let index_changed = next.spotlight.index_files != previous.spotlight.index_files

@@ -74,7 +74,7 @@ And beyond the colors:
 | | What you can change |
 | --- | --- |
 | **Dock** | Icon size, order, groups, folders, separators and spaces, badges, window marks (dots, dashes or a line), always shown or auto-hidden, one screen or all of them, L8's Start panel or Windows' own |
-| **Dock animations** | How much icons grow, the wave, the speed, the rebound, the delay before hiding |
+| **Animations** | How much icons grow, the wave, the speed, the rebound, the delay before hiding, the genie effect |
 | **Notch** | Which widgets it holds, its shortcut, how it opens, visible or hidden at rest |
 | **Status area** | Its items and their order, its black shape, its glow, percentages, the date, visible or hidden at rest |
 
@@ -129,6 +129,16 @@ and from two to ten if you change it.
 - **Every screen**: one dock on the main screen, or one on each.
 - **Virtual desktops and settings**: optional buttons to switch desktops and open L8 Toolkit's
   settings.
+
+### Genie effect
+
+Off until you turn it on in Settings › Animations: a window pours into its icon when you minimise it
+with its button or from the dock, and comes back out of it from the dock. With the keyboard or
+Alt+Tab, Windows' own animation stays.
+
+It costs nothing while no window moves. It draws through a function Windows does not document, so a
+Windows update may stop it: L8 Toolkit checks it first, and says so in Settings if it no longer works.
+Fullscreen apps and apps run as administrator keep Windows' own behaviour.
 
 ### Start panel
 

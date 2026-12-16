@@ -32,6 +32,7 @@ mod timer;
 mod tray;
 mod updates;
 mod usage;
+mod window_effects;
 
 use std::error::Error;
 
@@ -182,6 +183,7 @@ pub fn run() {
             commands::dock_volume,
             commands::dock_hide_previews,
             commands::dock_set_width,
+            commands::dock_set_icons,
             commands::status_area_state,
             commands::status_area_ready,
             commands::status_area_layout,
@@ -230,7 +232,10 @@ pub fn run() {
         // explicit exit (tray menu, "Quit" command) carries an exit code.
         RunEvent::ExitRequested { api, code: None, .. } => api.prevent_exit(),
         // The Windows taskbar comes back whenever the app stops.
-        RunEvent::Exit => dock::shutdown(app),
+        RunEvent::Exit => {
+            window_effects::shutdown(app);
+            dock::shutdown(app);
+        }
         _ => {}
     });
 }
@@ -258,6 +263,7 @@ fn setup(app: &AppHandle) -> Result<(), Box<dyn Error>> {
     tray::create(app)?;
     notch::initialize(app)?;
     dock::initialize(app, data_dir.clone());
+    window_effects::initialize(app, data_dir.clone(), &app.state::<SettingsStore>().get());
     status_area::initialize(app);
     settings_sync::apply_on_startup(app);
     indexer::spawn_full_index(app);

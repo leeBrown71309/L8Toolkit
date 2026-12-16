@@ -31,12 +31,16 @@ mod taskbar;
 mod thumbnails;
 mod tray_host;
 mod tray_protocol;
+mod version;
 mod virtual_desktops;
 mod volume;
 mod window;
+mod window_effects;
 
 pub use alert_sound::play_notification_sound;
-pub use app_windows::{activate_window, close_window, list_app_windows, minimize_window, window_process};
+pub use app_windows::{
+    activate_window, close_window, is_minimized, list_app_windows, minimize_window, window_process,
+};
 pub use apps::enumerate_installed_apps;
 pub use bluetooth::{bluetooth_snapshot, set_bluetooth, watch_bluetooth};
 pub use clipboard::{
@@ -81,6 +85,7 @@ pub use taskbar::{
 };
 pub use thumbnails::{place_thumbnail, register_thumbnail, unregister_thumbnail, window_frame_size};
 pub use tray_host::{click_tray_icon, start_tray_host, stop_tray_host};
+pub use version::windows_build;
 pub use virtual_desktops::virtual_desktops;
 pub use volume::{change_master_volume, master_volume};
 pub use window::{
@@ -88,3 +93,4 @@ pub use window::{
     left_button_down, local_minutes_of_day, raise_window, remove_window_frame, restore_foreground, show_without_activation,
     wait_for_process_exit, window_screen,
 };
+pub use window_effects::{recover_windows, WindowEffects};

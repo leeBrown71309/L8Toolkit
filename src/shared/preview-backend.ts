@@ -141,6 +141,7 @@ const DEFAULT_SETTINGS: AppSettings = {
     showShape: true,
     glow: true,
   },
+  windowEffects: { genie: false, wobble: false },
   displays: {
     enabled: true,
     linkBrightness: false,
@@ -242,7 +243,7 @@ export function createPreviewBackend(): Backend {
   const listeners = new Map<string, Set<(payload: unknown) => void>>();
   let snapshot: SettingsSnapshot = {
     settings: DEFAULT_SETTINGS,
-    status: { hotkeyError: null, appsIndexed: 214, filesIndexed: 48_213, indexingFiles: false, version: "0.2.0", devBuild: false },
+    status: { hotkeyError: null, appsIndexed: 214, filesIndexed: 48_213, indexingFiles: false, version: "0.2.0", devBuild: false, windowEffectsUnavailable: false },
     systemAccentColor: "#0078d4",
     effectiveLanguage: new URLSearchParams(location.search).get("lang") === "fr" ? "fr" : "en",
   };
@@ -409,6 +410,7 @@ export function createPreviewBackend(): Backend {
       return { level: previewVolume, muted: false };
     },
     dockSetWidth: async () => undefined,
+    dockSetIcons: async () => undefined,
     statusAreaState: () => status.snapshot(),
     statusAreaReady: async () => undefined,
     statusAreaLayout: async () => undefined,

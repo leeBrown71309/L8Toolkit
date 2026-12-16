@@ -210,8 +210,8 @@ export const en = {
   "dockAppearance.title": "Dock appearance",
   "dockAppearance.description": "The dock's own theme, material and accent, independent from the notch's.",
   "dockAppearance.accent.description": "Lights the active app and its indicators.",
-  "dockAnimations.title": "Dock animations",
-  "dockAnimations.description": "How the dock moves when you hover it, when it comes in and when it goes away.",
+  "dockAnimations.title": "Animations",
+  "dockAnimations.description": "How the dock moves, and the windows with it.",
   "dockAnimations.hover": "Hover",
   "dockAnimations.magnification": "Magnification",
   "dockAnimations.magnification.description": "How much an icon grows under the pointer.",
@@ -232,6 +232,17 @@ export const en = {
   "dockAnimations.bounce.description": "The dock settles with a slight overshoot as it comes in.",
   "dockAnimations.hideDelay": "Delay before hiding",
   "dockAnimations.hideDelay.description": "Auto-hide: how long the dock waits once the pointer has left it.",
+  "windowEffects.title": "Windows",
+  "windowEffects.genie": "Genie effect",
+  "windowEffects.genie.description":
+    "Windows pour into their icon when you minimise them with their button or from the dock, and out of it from the dock.",
+  "windowEffects.genie.noDock": "Windows go to their icon: turn the dock on first.",
+  "windowEffects.wobble": "Wobbly windows",
+  "windowEffects.wobble.description":
+    "Windows bend and swing while you drag them. Fullscreen apps and apps run as administrator stay as they are.",
+  "windowEffects.wobble.notReady": "Coming later: this effect still needs work.",
+  "windowEffects.unavailable":
+    "This effect does not work with this version of Windows. Turn it off, then on again, to retry.",
   "dockSettings.apps": "Apps",
   "dockSettings.running": "Open app indicators",
   "dockSettings.running.description": "A dot per open window under each app.",
