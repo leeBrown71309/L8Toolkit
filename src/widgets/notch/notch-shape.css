@@ -39,7 +39,7 @@
 @property --notch-open-w {
   syntax: "<length>";
   inherits: true;
-  initial-value: 680px;
+  initial-value: 560px;
 }
 
 .notch-canvas {
@@ -47,7 +47,7 @@
      fallbacks. Keep the height in sync with IDLE_NOTCH_HEIGHT in notch.rs. */
   --notch-idle-w: 196px;
   --notch-idle-h: 30px;
-  --notch-open-w: 680px;
+  --notch-open-w: 560px;
   /* --media-glow is set (inline) only when the cover gives a color. */
 
   --notch-w: var(--notch-idle-w);
