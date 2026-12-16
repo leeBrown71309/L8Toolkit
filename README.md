@@ -1,33 +1,145 @@
 # L8 Toolkit
 
-**Your Windows desktop, rebuilt piece by piece.** A notch at the top of the screen with your
-search, music and tools; a status area in the top-right corner with everything the taskbar used to
-hold; and a dock in place of the taskbar. Each piece is optional, animated with care, and light on
-resources.
+**Your Windows desktop, rebuilt piece by piece, in your colors.** A dock in place of the taskbar,
+with your apps, your folders and your groups; a notch at the top of the screen with your search,
+music and tools; and a status area for everything that sat near the clock. Free, open source, and
+every piece is optional.
 
 <p align="center">
-  <img src="docs/screenshots/desktop.png" alt="A desktop with L8 Toolkit: the notch at the top, the status area in the top-right corner and the dock at the bottom" width="900" />
+  <img src="docs/screenshots/desktop.png" alt="A desktop with L8 Toolkit: the notch open on Music at the top, the status area in the top-right corner, and the dock with the Downloads folder fanned out above it" width="900" />
 </p>
 
 <p align="center">
   <a href="https://github.com/leeBrown71309/L8Toolkit/releases/latest"><b>Download for Windows</b></a>
   ·
+  <a href="#make-it-yours">Make it yours</a>
+  ·
+  <a href="#the-dock">The dock</a>
+  ·
   <a href="#the-notch">The notch</a>
   ·
   <a href="#the-status-area">The status area</a>
   ·
-  <a href="#the-dock">The dock</a>
-  ·
   <a href="#install">Install</a>
 </p>
 
-- **The notch**: a small black shape against the top bezel that pours open into a panel. Search,
-  Music, Timer, Recents, Displays and Quick Accent live inside.
-- **The status area**: background apps, Bluetooth, network, sound, battery and clock, in a pill
-  hanging from the top-right edge. Rest on an item for a glance, click it for the details.
-- **The dock**: your pinned and open apps at the bottom of the screen, with a magnifying wave,
-  live window previews, jump lists, and L8's own Start panel.
-- In English and French, with a dark and a light theme, four materials and your accent color.
+- **Your colors, everywhere**: 12 palettes or any color you like, four materials, dark or light,
+  chosen separately for the notch, the status area and the dock.
+- **Folders in the dock**: pin Downloads, a project or any folder, and its latest files fan out
+  above it in one click.
+- **Groups**: drop an app on another, or a folder on another, and they share one icon that opens
+  its own small dock.
+- **A dock that moves like one**: magnifying wave, live window previews, jump lists, notification
+  badges, on one screen or on all of them.
+- **A notch that does things**: search, music, timer, clipboard history, screen brightness and
+  accented letters.
+- **The system at a glance**: background apps, Wi-Fi, Bluetooth, sound mixer, battery and calendar,
+  in a pill at the top right.
+
+Windows' taskbar is only hidden, never removed: it comes back when you turn the dock off or quit.
+
+---
+
+## Make it yours
+
+<p align="center">
+  <img src="docs/screenshots/palettes.png" alt="The same desktop in six palettes: Bordeaux, Midnight, Forest, Plum, Sand and Sky" width="900" />
+</p>
+
+The notch, the status area and the dock each have their own appearance page: match them, or give
+each one its own look.
+
+- **Palettes**: Bordeaux, Crimson, Amber, Forest, Ocean, Midnight, Plum, Slate, Sand, Mint, Sky and
+  Blush. Each pairs a background color with an accent that goes with it.
+- **Any color**: pick the background and the accent yourself, or type their codes (`#rrggbb`). Text
+  and icons turn dark or light to stay readable.
+- **Accent**: six presets, the Windows accent, or your own.
+- **Theme**: dark, light, or whatever Windows uses. In the light theme the folded notch and the pill
+  can stay black like a camera notch, or turn light too.
+- **Material**: how each surface is drawn.
+
+| Material | How it is drawn |
+| --- | --- |
+| Solid | Opaque surface (default) |
+| Translucent | See-through tint, live, no blur |
+| Mica | The desktop wallpaper, blurred and tinted (what real Mica samples) |
+| Acrylic | A snapshot of the screen behind, frosted |
+
+<p align="center">
+  <img src="docs/screenshots/settings-appearance.png" alt="Settings, Dock appearance: the theme and the grid of palettes" width="720" />
+</p>
+
+And beyond the colors:
+
+| | What you can change |
+| --- | --- |
+| **Dock** | Icon size, order, groups, folders, separators and spaces, badges, window marks (dots, dashes or a line), always shown or auto-hidden, one screen or all of them, L8's Start panel or Windows' own |
+| **Dock animations** | How much icons grow, the wave, the speed, the rebound, the delay before hiding |
+| **Notch** | Which widgets it holds, its shortcut, how it opens, visible or hidden at rest |
+| **Status area** | Its items and their order, its black shape, its glow, percentages, the date, visible or hidden at rest |
+
+---
+
+## The dock
+
+L8's own dock in place of the Windows taskbar (turn it on in Settings › Dock). Windows' taskbar is
+always given back: when the dock is turned off, when L8 Toolkit quits, and even after a crash.
+
+<p align="center">
+  <img src="docs/screenshots/dock.png" alt="The dock: File Explorer, Chrome magnified under the pointer, a group of three apps with a badge, Visual Studio Code, Figma, Terminal, Steam, the Downloads folder and a group of folders" width="860" />
+</p>
+
+### Folders in the dock
+
+<p align="center">
+  <img src="docs/screenshots/dock-folders.png" alt="The Downloads folder open in a fan above the dock: its latest files, and Open Downloads at the top" width="860" />
+</p>
+
+Drag a folder onto the dock and it stays there, with its own icon. Click it and its ten latest files
+and folders fan out above it, the newest nearest the icon: click one to open it, or open the whole
+folder from the top of the fan. The file you just downloaded is two clicks away, without opening File
+Explorer.
+
+Drop a folder on another to keep them together: Documents, Pictures and Videos then take one icon.
+Right-click a folder to open it or take it off the dock.
+
+### Groups
+
+<p align="center">
+  <img src="docs/screenshots/dock-groups.png" alt="A group of Outlook, WhatsApp and Discord open as a small dock above the dock" width="860" />
+</p>
+
+Drop an app on another and hold a moment: they become a group, shown as one icon. A click opens it as
+a small dock of its own, with the previews and menus of each app. A group holds five apps by default,
+and from two to ten if you change it.
+
+### Everything else
+
+- **Arrange it by dragging**: move icons along the dock, or drop an open app among the pinned ones to
+  pin it. Right-click to add a separator or a space after an icon.
+- **A magnifying wave**: icons grow under the pointer and their neighbours follow.
+- **Live previews**: rest on an open app to see its windows, live; click one to bring it forward.
+- **Notification badges**: the unread count an app shows in its window title, or a dot when a window
+  asks for your attention.
+- **Jump lists**: right-click an app for its recent files and tasks, as on the taskbar, plus pin,
+  close and find. Middle-click it for a new window.
+- **The mouse wheel** over the dock turns the volume up and down, in its own small bar.
+- **Always there, or out of the way**: keep the dock shown (maximised windows stop above it) or let
+  it slide away until the pointer reaches the bottom edge.
+- **Every screen**: one dock on the main screen, or one on each.
+- **Virtual desktops and settings**: optional buttons to switch desktops and open L8 Toolkit's
+  settings.
+
+### Start panel
+
+<p align="center">
+  <img src="docs/screenshots/dock-start.png" alt="L8's Start panel: a greeting, the focus timer, the PC at a glance, the current desktop and the pinned and frequent apps, with the music beside it" width="900" />
+</p>
+
+The Start button opens L8's Start panel over a dimmed, softly blurred screen: search, your pinned
+and frequent apps, a focus timer, the PC at a glance, the current virtual desktop and what is
+playing. Its right-click menu has Windows' Win+X links. Prefer Windows' own Start menu? One setting
+switches back to it.
 
 ---
 
@@ -113,7 +225,8 @@ Quick Accent lets every key through, so playing never opens the notch by acciden
 ## The status area
 
 The taskbar's system items, in a pill hanging from the top-right edge of the screen. Choose the
-items and their order; rest the pointer on one for a small glance, click it for its panel.
+items, drag them along the pill to reorder them; rest the pointer on one for a small glance, click it
+for its panel.
 
 <p align="center">
   <img src="docs/screenshots/status-hover.png" alt="The status area with the volume gauge showing under the speaker" width="460" />
@@ -142,65 +255,10 @@ items and their order; rest the pointer on one for a small glance, click it for 
 - **Clock**: the time, the date if you like, and a calendar.
 
 The pill can show or hide its black shape, glow along its edge, and stay hidden at rest until the
-pointer reaches the top edge (a setting shared with the notch). It has its own theme, material and
-accent in Settings › Status area.
+pointer reaches the top edge (a setting of its own, apart from the notch's). It has its own colors,
+theme and material in Settings › Status area.
 
 ---
-
-## The dock
-
-L8's own dock in place of the Windows taskbar (turn it on in Settings › Dock). Windows' taskbar is
-always given back: when the dock is turned off, when L8 Toolkit quits, and even after a crash.
-
-<p align="center">
-  <img src="docs/screenshots/dock.png" alt="The dock with File Explorer, Outlook, Chrome, Visual Studio Code, Discord, Figma, Terminal and Steam; Chrome magnified under the pointer" width="800" />
-</p>
-
-- **Your apps**: pinned apps first, in your order, then the other apps with open windows. Marks
-  under each app count its windows: dots, dashes or a line, as you prefer.
-- **A magnifying wave**: icons grow under the pointer and their neighbours follow. Strength, wave,
-  speed and a slight bounce are set in Settings › Dock › Animations.
-- **Live previews**: rest on an open app to see its windows, live; click one to bring it forward.
-- **Jump lists**: right-click an app for its recent files and tasks, as on the taskbar, plus pin,
-  close and find.
-- **The mouse wheel** over the dock turns the volume up and down, in its own small bar.
-- **Always there, or out of the way**: keep the dock shown (maximised windows stop above it) or let
-  it slide away until the pointer reaches the bottom edge.
-- **Virtual desktops and settings**: optional buttons to switch desktops and open L8 Toolkit's
-  settings.
-
-### Start panel
-
-<p align="center">
-  <img src="docs/screenshots/dock-start.png" alt="L8's Start panel: a greeting, the focus timer, the PC at a glance, the current desktop and the pinned and frequent apps, with the music beside it" width="900" />
-</p>
-
-The Start button opens L8's Start panel over a dimmed, softly blurred screen: search, your pinned
-and frequent apps, a focus timer, the PC at a glance, the current virtual desktop and what is
-playing. Its right-click menu has Windows' Win+X links. Prefer Windows' own Start menu? One setting
-switches back to it.
-
----
-
-## Settings and appearance
-
-<p align="center">
-  <img src="docs/screenshots/settings.png" alt="Settings, Status area: the items in the pill, their order and switches" width="620" />
-</p>
-
-Settings are grouped by piece: **Notch**, **Status area**, **Dock**, then General and Updates. Each
-piece has its own appearance: theme (system, dark, light), accent color (six presets or the
-Windows accent) and material.
-
-| Material | How it is drawn |
-| --- | --- |
-| Solid | Opaque surface (default) |
-| Translucent | See-through tint, live, no blur |
-| Mica | The desktop wallpaper, blurred and tinted (what real Mica samples) |
-| Acrylic | A snapshot of the screen behind, frosted |
-
-In the light theme the folded notch and the pill can stay black like a camera notch, or turn light
-with the rest of the interface.
 
 ## Keyboard
 
