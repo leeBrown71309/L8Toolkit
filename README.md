@@ -218,10 +218,10 @@ a password, an API key or a token are masked too.
 </p>
 
 The brightness of every screen, the laptop's own panel and external monitors alike, plus their
-contrast, speakers and input source when they support them. A "Link" pill gives every screen one
-brightness. In Settings › Displays: the monitors' color temperature presets, an **evening mode**
-(from one time to another the screens take their evening settings, then get the previous ones
-back) and named presets of the current settings.
+contrast, speakers and input source when they support them. Drag a slider, or just turn the mouse
+wheel over its line. A "Link" pill gives every screen one brightness. In Settings › Displays: the
+monitors' color temperature presets, an **evening mode** (from one time to another the screens take
+their evening settings, then get the previous ones back) and named presets of the current settings.
 
 ### Quick Accent
 
