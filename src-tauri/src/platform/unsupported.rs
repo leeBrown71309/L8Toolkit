@@ -2,8 +2,8 @@
 //! They fail loudly (returning errors) instead of silently doing nothing.
 
 use super::{
-    DisplayInfo, DropZoneHandler, FolderChangeHandler, HookEvent, InstalledApp, MediaArtwork, MediaCommand,
-    MediaSnapshot, PressedModifiers, ScreenRect, ShellVerb,
+    DisplayInfo, DropZoneHandler, FolderChangeHandler, InstalledApp, KeyStroke, KeyVerdict, MediaArtwork,
+    MediaCommand, MediaSnapshot, PressedModifiers, ScreenRect, ShellVerb,
 };
 
 const UNSUPPORTED: &str = "This feature is not implemented on this platform yet";
@@ -34,7 +34,7 @@ impl MediaSessions {
     }
 }
 
-pub type KeyHandler = Box<dyn Fn(HookEvent) -> bool + Send + Sync>;
+pub type KeyHandler = Box<dyn Fn(KeyStroke) -> KeyVerdict + Send + Sync>;
 
 pub struct KeyboardHook;
 
@@ -274,6 +274,10 @@ pub fn remove_window_frame(_handle: isize) {}
 /// No taskbar to give back here: the guard has nothing to wait for.
 pub fn wait_for_process_exit(_pid: u32) -> bool {
     false
+}
+
+pub fn window_screen(_handle: isize) -> Option<ScreenRect> {
+    None
 }
 
 pub fn cursor_position() -> Option<(i32, i32)> {

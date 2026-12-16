@@ -136,10 +136,12 @@ and from two to ten if you change it.
   <img src="docs/screenshots/dock-start.png" alt="L8's Start panel: a greeting, the focus timer, the PC at a glance, the current desktop and the pinned and frequent apps, with the music beside it" width="900" />
 </p>
 
-The Start button opens L8's Start panel over a dimmed, softly blurred screen: search, your pinned
-and frequent apps, a focus timer, the PC at a glance, the current virtual desktop and what is
-playing. Its right-click menu has Windows' Win+X links. Prefer Windows' own Start menu? One setting
-switches back to it.
+The Start button, or the Windows key alone, opens L8's Start panel over a dimmed, softly blurred
+screen: search, your pinned and frequent apps, a focus timer, the PC at a glance, the current virtual
+desktop and what is playing. Its right-click menu has Windows' Win+X links. Prefer Windows' own Start
+menu? One setting switches back to it, and another leaves it the Windows key only. Shortcuts such as
+Win+E are untouched. While an app run as administrator is in front, Windows hides the keyboard from
+L8 Toolkit: the key opens Windows' own menu there.
 
 ---
 

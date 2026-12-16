@@ -43,6 +43,27 @@ pub fn wanted_labels(all_screens: bool, secondary_count: usize) -> Vec<String> {
     labels
 }
 
+/// The dock whose Start panel the Windows key opens: on the screen of the
+/// window the user works in, else (the desktop is in front) on the pointer's.
+/// A screen without a dock leaves it to the primary one.
+pub fn dock_in_use(
+    docks: &[(String, ScreenRect)],
+    focused: Option<ScreenRect>,
+    pointer: Option<(i32, i32)>,
+) -> Option<String> {
+    let holds = |screen: &ScreenRect, (x, y): (i32, i32)| {
+        x >= screen.0 && x < screen.2 && y >= screen.1 && y < screen.3
+    };
+    let in_use = docks.iter().find(|(_, screen)| match focused {
+        Some(focused) => *screen == focused,
+        None => pointer.is_some_and(|point| holds(screen, point)),
+    });
+    in_use
+        .or_else(|| docks.iter().find(|(label, _)| label == PRIMARY_LABEL))
+        .or_else(|| docks.first())
+        .map(|(label, _)| label.clone())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -78,6 +99,19 @@ mod tests {
     #[test]
     fn a_screen_listed_twice_gets_one_dock() {
         assert_eq!(secondary_screens(&[RIGHT, PRIMARY, RIGHT], PRIMARY), vec![RIGHT]);
+    }
+
+    #[test]
+    fn the_windows_key_opens_start_where_the_user_works() {
+        let docks = [("dock".to_string(), PRIMARY), ("dock-screen-1".to_string(), RIGHT)];
+        let on_right = Some((3000, 500));
+        let in_use = |focused, pointer| dock_in_use(&docks, focused, pointer);
+        assert_eq!(in_use(Some(RIGHT), Some((10, 10))).as_deref(), Some("dock-screen-1"));
+        assert_eq!(in_use(Some(PRIMARY), on_right).as_deref(), Some("dock"), "the focus wins over the pointer");
+        assert_eq!(in_use(None, on_right).as_deref(), Some("dock-screen-1"), "on the desktop, the pointer decides");
+        assert_eq!(in_use(Some(LEFT), on_right).as_deref(), Some("dock"), "no dock there: the primary one");
+        assert_eq!(in_use(None, None).as_deref(), Some("dock"));
+        assert_eq!(dock_in_use(&[], Some(PRIMARY), None), None);
     }
 
     #[test]

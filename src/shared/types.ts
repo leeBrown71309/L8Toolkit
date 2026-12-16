@@ -141,6 +141,8 @@ export interface DockSettings {
   showSettingsButton: boolean;
   /** What the Start button opens: L8's Start panel or Windows' Start menu. */
   startMenu: StartMenuKind;
+  /** The Windows key alone opens L8's Start panel, not Windows' Start menu. */
+  startWindowsKey: boolean;
   runningIndicator: RunningIndicator;
   /** The Start panel's phone card (Phone Link). */
   startShowPhone: boolean;

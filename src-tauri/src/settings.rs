@@ -282,6 +282,8 @@ pub struct DockSettings {
     /// A button opening L8 Toolkit's settings, next to Start.
     pub show_settings_button: bool,
     pub start_menu: StartMenuKind,
+    /// The Windows key alone opens L8's Start panel, not Windows' Start menu.
+    pub start_windows_key: bool,
     /// The Start panel's phone card (Phone Link), for those who use it.
     pub start_show_phone: bool,
     /// The Start panel dims and lightly blurs the screen behind it.
@@ -310,6 +312,7 @@ impl Default for DockSettings {
             show_desktops: false,
             show_settings_button: true,
             start_menu: StartMenuKind::L8,
+            start_windows_key: true,
             start_show_phone: false,
             start_backdrop: true,
             wheel_volume: true,

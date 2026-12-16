@@ -381,6 +381,9 @@ export const en = {
   "dockSettings.startMenu.description": "Open L8's Start panel, or Windows' own Start menu.",
   "dockSettings.startMenu.l8": "L8",
   "dockSettings.startMenu.windows": "Windows",
+  "dockSettings.startWindowsKey": "Windows key",
+  "dockSettings.startWindowsKey.description":
+    "Pressed alone, it opens L8's Start panel. Over an app run as administrator, Windows' own menu still opens.",
   "dockSettings.startPhone": "Phone card",
   "dockSettings.startPhone.description": "Phone Link in the Start panel, for messages and calls from your phone.",
   "dockSettings.startBackdrop": "Backdrop effect",
@@ -520,7 +523,7 @@ export const en = {
   "general.fullscreen": "Games and fullscreen",
   "general.pauseInFullscreen": "Pause in fullscreen apps",
   "general.pauseInFullscreen.description":
-    "While a game or a video fills the screen, the search shortcut and Quick Accent let every key through to it.",
+    "While a game or a video fills the screen, the search shortcut, the Windows key and Quick Accent let every key through to it.",
   "general.application": "Application",
   "general.version": "Version",
   "general.quit": "Quit",

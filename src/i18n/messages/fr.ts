@@ -382,6 +382,9 @@ export const fr: Record<MessageKey, string> = {
   "dockSettings.startMenu.description": "Ouvre le menu Démarrer de L8, ou celui de Windows.",
   "dockSettings.startMenu.l8": "L8",
   "dockSettings.startMenu.windows": "Windows",
+  "dockSettings.startWindowsKey": "Touche Windows",
+  "dockSettings.startWindowsKey.description":
+    "Seule, elle ouvre le menu Démarrer de L8. Au-dessus d'une app lancée en administrateur, celui de Windows s'ouvre encore.",
   "dockSettings.startPhone": "Carte téléphone",
   "dockSettings.startPhone.description":
     "Lien avec le téléphone dans le menu Démarrer, pour les messages et appels de votre téléphone.",
@@ -530,7 +533,7 @@ export const fr: Record<MessageKey, string> = {
   "general.fullscreen": "Jeux et plein écran",
   "general.pauseInFullscreen": "Pause dans les applis en plein écran",
   "general.pauseInFullscreen.description":
-    "Quand un jeu ou une vidéo occupe tout l'écran, le raccourci de recherche et les accents rapides lui laissent passer toutes les touches.",
+    "Quand un jeu ou une vidéo occupe tout l'écran, le raccourci de recherche, la touche Windows et les accents rapides lui laissent passer toutes les touches.",
   "general.application": "Application",
   "general.version": "Version",
   "general.quit": "Quitter",

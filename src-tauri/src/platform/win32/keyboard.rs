@@ -1,14 +1,16 @@
-//! System-wide keyboard access for Quick Accent: a low-level keyboard hook
-//! (sees every key before applications do, and may hold one back) and typed
-//! text injection.
+//! System-wide keyboard access for Quick Accent and the Windows key: a
+//! low-level keyboard hook (sees every key before applications do, and may
+//! hold one back) and typed text injection.
 //!
-//! The hook runs on its own thread with a message loop, as Windows requires.
+//! One hook serves every handler, on its own thread with a message loop, as
+//! Windows requires; it exists only while somebody listens.
 //! Its callback must stay fast: Windows silently drops hooks that take more
 //! than about a second, so the handler only updates state and queues work.
 
 use std::mem::size_of;
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::mpsc;
-use std::sync::Mutex;
+use std::sync::{Mutex, RwLock};
 use std::thread::{self, JoinHandle};
 
 use windows::Win32::Foundation::{LPARAM, LRESULT, WPARAM};
@@ -24,16 +26,22 @@ use windows::Win32::UI::WindowsAndMessaging::{
     KBDLLHOOKSTRUCT, LLKHF_INJECTED, MSG, WH_KEYBOARD_LL, WM_KEYDOWN, WM_QUIT, WM_SYSKEYDOWN,
 };
 
-use crate::platform::{HookEvent, HookKey, PressedModifiers};
+use crate::platform::{HookEvent, HookKey, KeyStroke, KeyVerdict, PressedModifiers};
 
-/// Returns true to keep the key from reaching applications.
-pub type KeyHandler = Box<dyn Fn(HookEvent) -> bool + Send + Sync>;
+/// Sees every key typed, and says what becomes of it.
+pub type KeyHandler = Box<dyn Fn(KeyStroke) -> KeyVerdict + Send + Sync>;
 
-/// One hook at a time; the callback (a plain function) reaches it here.
-static HANDLER: Mutex<Option<KeyHandler>> = Mutex::new(None);
+/// Who listens, by id; the callback (a plain function) reaches them here.
+static HANDLERS: RwLock<Vec<(u64, KeyHandler)>> = RwLock::new(Vec::new());
+/// The hook's thread while somebody listens. Never taken by the hook itself.
+static HOOK_THREAD: Mutex<Option<HookThread>> = Mutex::new(None);
+static NEXT_HANDLER_ID: AtomicU64 = AtomicU64::new(0);
 
 /// Marks the keys this app types itself, so the hook never reacts to them.
-const OWN_INPUT_MARK: usize = 0x4C38_4143; // "L8AC"
+pub(super) const OWN_INPUT_MARK: usize = 0x4C38_4143; // "L8AC"
+
+/// A key code no keyboard has and Windows gives no meaning to.
+const VK_MASK: VIRTUAL_KEY = VIRTUAL_KEY(0xE8);
 
 /// Development builds can be driven by simulated keys (automated tests) when
 /// L8_ACCEPT_SIMULATED_KEYS is set; real builds only listen to the keyboard.
@@ -41,27 +49,57 @@ fn accepts_simulated_keys() -> bool {
     cfg!(debug_assertions) && std::env::var_os("L8_ACCEPT_SIMULATED_KEYS").is_some()
 }
 
-/// Removes the hook and stops its thread when dropped.
-pub struct KeyboardHook {
+struct HookThread {
     thread_id: u32,
-    thread: Option<JoinHandle<()>>,
+    thread: JoinHandle<()>,
+}
+
+/// Stops listening when dropped; the last one out removes the hook.
+pub struct KeyboardHook {
+    id: u64,
 }
 
 impl Drop for KeyboardHook {
     fn drop(&mut self) {
+        let mut hook_thread = HOOK_THREAD.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
+        if remove_handler(self.id) {
+            return;
+        }
+        let Some(HookThread { thread_id, thread }) = hook_thread.take() else {
+            return;
+        };
         // SAFETY: posting WM_QUIT to the hook thread's own message queue.
-        if let Err(error) = unsafe { PostThreadMessageW(self.thread_id, WM_QUIT, WPARAM(0), LPARAM(0)) } {
+        if let Err(error) = unsafe { PostThreadMessageW(thread_id, WM_QUIT, WPARAM(0), LPARAM(0)) } {
             log::warn!("Cannot stop the keyboard hook: {error}");
         }
-        if let Some(thread) = self.thread.take() {
-            let _ = thread.join();
-        }
-        *HANDLER.lock().unwrap_or_else(|poisoned| poisoned.into_inner()) = None;
+        let _ = thread.join();
     }
 }
 
+/// True when others still listen.
+fn remove_handler(id: u64) -> bool {
+    let mut handlers = HANDLERS.write().unwrap_or_else(|poisoned| poisoned.into_inner());
+    handlers.retain(|(other, _)| *other != id);
+    !handlers.is_empty()
+}
+
 pub fn install_keyboard_hook(handler: KeyHandler) -> Result<KeyboardHook, String> {
-    *HANDLER.lock().unwrap_or_else(|poisoned| poisoned.into_inner()) = Some(handler);
+    let mut hook_thread = HOOK_THREAD.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
+    let id = NEXT_HANDLER_ID.fetch_add(1, Ordering::Relaxed);
+    HANDLERS.write().unwrap_or_else(|poisoned| poisoned.into_inner()).push((id, handler));
+    if hook_thread.is_none() {
+        match start_hook_thread() {
+            Ok(started) => *hook_thread = Some(started),
+            Err(error) => {
+                remove_handler(id);
+                return Err(error);
+            }
+        }
+    }
+    Ok(KeyboardHook { id })
+}
+
+fn start_hook_thread() -> Result<HookThread, String> {
     let (ready, started) = mpsc::channel::<Result<u32, String>>();
     let thread = thread::Builder::new()
         .name("keyboard-hook".into())
@@ -94,10 +132,9 @@ pub fn install_keyboard_hook(handler: KeyHandler) -> Result<KeyboardHook, String
         .map_err(|error| format!("Cannot start the keyboard hook: {error}"))?;
 
     match started.recv() {
-        Ok(Ok(thread_id)) => Ok(KeyboardHook { thread_id, thread: Some(thread) }),
+        Ok(Ok(thread_id)) => Ok(HookThread { thread_id, thread }),
         Ok(Err(error)) => {
             let _ = thread.join();
-            *HANDLER.lock().unwrap_or_else(|poisoned| poisoned.into_inner()) = None;
             Err(error)
         }
         Err(_) => Err("The keyboard hook thread stopped unexpectedly".to_string()),
@@ -109,26 +146,51 @@ unsafe extern "system" fn hook_proc(code: i32, wparam: WPARAM, lparam: LPARAM) -
         // SAFETY: for WH_KEYBOARD_LL with HC_ACTION, lparam points to a KBDLLHOOKSTRUCT.
         let info = unsafe { &*(lparam.0 as *const KBDLLHOOKSTRUCT) };
         // Our own typed text comes back through the hook: let it pass untouched.
-        let own_input = info.dwExtraInfo == OWN_INPUT_MARK;
-        let injected = info.flags.0 & LLKHF_INJECTED.0 != 0;
-        if !own_input && (!injected || accepts_simulated_keys()) {
+        if info.dwExtraInfo != OWN_INPUT_MARK {
             let message = wparam.0 as u32;
-            let event = HookEvent {
-                key: hook_key(info.vkCode),
-                down: message == WM_KEYDOWN || message == WM_SYSKEYDOWN,
+            let stroke = KeyStroke {
+                event: HookEvent {
+                    key: hook_key(info.vkCode),
+                    down: message == WM_KEYDOWN || message == WM_SYSKEYDOWN,
+                },
+                code: info.vkCode,
+                already_down: is_held(VIRTUAL_KEY(info.vkCode as u16)),
+                simulated: info.flags.0 & LLKHF_INJECTED.0 != 0 && !accepts_simulated_keys(),
             };
-            let swallow = HANDLER
-                .lock()
-                .ok()
-                .and_then(|handler| handler.as_ref().map(|handle| handle(event)))
-                .unwrap_or(false);
-            if swallow {
-                return LRESULT(1);
+            match verdict(stroke) {
+                KeyVerdict::Pass => {}
+                // Sent here, out of the handlers' reach: typing calls this
+                // very function again, for the keys typed.
+                KeyVerdict::PassMasked => mask_windows_key(),
+                KeyVerdict::Swallow => return LRESULT(1),
             }
         }
     }
     // SAFETY: forwarding the untouched event down the hook chain.
     unsafe { CallNextHookEx(None, code, wparam, lparam) }
+}
+
+/// Every handler sees the key; the strongest verdict wins.
+fn verdict(stroke: KeyStroke) -> KeyVerdict {
+    let handlers = HANDLERS.read().unwrap_or_else(|poisoned| poisoned.into_inner());
+    handlers.iter().map(|(_, handle)| handle(stroke)).max().unwrap_or(KeyVerdict::Pass)
+}
+
+/// Types the key that does not exist. From inside the hook it lands before
+/// the key being reported, which Windows has not seen yet.
+fn mask_windows_key() {
+    let inputs = [key_input(VK_MASK, 0, KEYBD_EVENT_FLAGS(0)), key_input(VK_MASK, 0, KEYEVENTF_KEYUP)];
+    // SAFETY: well-formed keyboard events, sized as Windows expects.
+    let sent = unsafe { SendInput(&inputs, size_of::<INPUT>() as i32) };
+    if sent as usize != inputs.len() {
+        log::warn!("Windows' Start menu could not be kept closed");
+    }
+}
+
+/// Held right now. Inside the hook: before the key being reported.
+fn is_held(key: VIRTUAL_KEY) -> bool {
+    // SAFETY: plain key state query; a negative value means "held".
+    unsafe { GetAsyncKeyState(i32::from(key.0)) < 0 }
 }
 
 /// Windows virtual-key codes of the keys Quick Accent reacts to.
@@ -150,13 +212,11 @@ fn hook_key(virtual_key: u32) -> HookKey {
 /// Modifiers held right now. Inside the hook this is the state before the
 /// key being reported, which is exactly what decides if a letter is a shortcut.
 pub fn pressed_modifiers() -> PressedModifiers {
-    // SAFETY: plain key state queries; a negative value means "held".
-    let held = |key: VIRTUAL_KEY| unsafe { GetAsyncKeyState(i32::from(key.0)) } < 0;
     PressedModifiers {
-        shift: held(VK_SHIFT),
-        control: held(VK_CONTROL),
-        alt: held(VK_MENU),
-        windows: held(VK_LWIN) || held(VK_RWIN),
+        shift: is_held(VK_SHIFT),
+        control: is_held(VK_CONTROL),
+        alt: is_held(VK_MENU),
+        windows: is_held(VK_LWIN) || is_held(VK_RWIN),
     }
 }
 

@@ -122,6 +122,7 @@ const DEFAULT_SETTINGS: AppSettings = {
     showDesktops: true,
     showSettingsButton: true,
     startMenu: "l8",
+    startWindowsKey: true,
     startShowPhone: false,
     runningIndicator: "dots",
     startBackdrop: true,
