@@ -23,6 +23,7 @@ mod power;
 mod process;
 mod screen;
 mod shell;
+mod sign_in_task;
 mod sound;
 mod system_colors;
 mod system_glance;
@@ -66,6 +67,7 @@ pub use network::{connect_wifi, disconnect_wifi, network_snapshot, set_wifi_radi
 pub use power::{power_status, set_power_mode};
 pub use screen::{capture_screen_rgba, capture_screen_scaled_rgba, desktop_wallpaper_path};
 pub use shell::{lock_workstation, reveal_in_file_manager, shell_open};
+pub use sign_in_task::{disable_sign_in_task, enable_sign_in_task};
 pub use sound::{
     audio_apps, set_app_mute, set_app_volume, set_default_audio_device, set_endpoint_mute, set_endpoint_volume,
     sound_levels, sound_snapshot, watch_sound,
@@ -75,6 +77,7 @@ pub use system_glance::{battery_status, memory_load, uptime_ms, user_display_nam
 pub use taskbar::{
     erase_primary_taskbar, erase_secondary_taskbars, primary_taskbar_erased, primary_taskbar_handle, release_edge,
     reserve_bottom_edge, secondary_taskbars_erased, set_taskbar_auto_hide, taskbar_auto_hides,
+    wait_for_taskbar,
 };
 pub use thumbnails::{place_thumbnail, register_thumbnail, unregister_thumbnail, window_frame_size};
 pub use tray_host::{click_tray_icon, start_tray_host, stop_tray_host};

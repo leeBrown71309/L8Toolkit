@@ -301,6 +301,17 @@ pub fn window_process(_handle: isize) -> u32 {
     0
 }
 
+pub fn wait_for_taskbar(_timeout: std::time::Duration) {}
+
+/// Login items start the app there.
+pub fn enable_sign_in_task(_product_name: &str, _executable: &str, _argument: &str) -> Result<(), String> {
+    unsupported()
+}
+
+pub fn disable_sign_in_task(_product_name: &str) -> Result<(), String> {
+    Ok(())
+}
+
 pub fn primary_taskbar_handle() -> isize {
     0
 }

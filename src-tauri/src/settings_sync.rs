@@ -51,11 +51,23 @@ pub fn apply_on_startup(app: &AppHandle) {
         // A failure is recorded in the hotkey state and shown in Settings.
         let _ = hotkey::register_spotlight(app, &settings.spotlight.hotkey);
     }
-    if let Err(error) = crate::autostart::sync(app, settings.launch_at_startup) {
-        log::warn!("{error}");
-    }
+    spawn_autostart_sync(app, settings.launch_at_startup);
     appearance::apply(app);
     app.state::<QuickAccentService>().configure(app, &settings.quick_accent);
+}
+
+/// Apart from the startup: right after a sign-in the Task Scheduler is busy
+/// and may take its time to answer.
+fn spawn_autostart_sync(app: &AppHandle, enabled: bool) {
+    let app = app.clone();
+    let spawned = std::thread::Builder::new().name("autostart-sync".into()).spawn(move || {
+        if let Err(error) = crate::autostart::sync(&app, enabled) {
+            log::warn!("{error}");
+        }
+    });
+    if let Err(error) = spawned {
+        log::warn!("Cannot check launch at startup: {error}");
+    }
 }
 
 pub fn apply(app: &AppHandle, requested: AppSettings) -> Result<SettingsSnapshot, String> {

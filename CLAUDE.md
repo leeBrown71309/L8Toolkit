@@ -31,7 +31,8 @@ runs the same checks on every pull request into `main`.
 
 - `src-tauri/src/`: Rust core. `notch.rs` (window, hover, fullscreen), `search/` (pure ranking,
   unit tested), `media.rs` (Windows media sessions), `audio/` (loopback capture + FFT for the notch
-  bars), `updates.rs` (in-app updater), `i18n/` (Rust-side texts), `platform/` (all Win32 code;
+  bars), `autostart.rs` (launch at sign-in through a scheduled task: Explorer runs the `Run` registry
+  entries up to a minute late), `updates.rs` (in-app updater), `i18n/` (Rust-side texts), `platform/` (all Win32 code;
   other OSes get stubs in `platform/unsupported.rs`).
 - `src/`: React UI, one bundle for two windows (notch, settings). `widgets/notch`,
   `widgets/spotlight`, `widgets/music`, `settings/`, `shared/` (typed IPC in `backend.ts`, browser

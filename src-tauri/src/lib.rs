@@ -64,6 +64,7 @@ pub fn run() {
     if dock::run_taskbar_guard_if_requested() {
         return;
     }
+    autostart::wait_for_desktop_if_signing_in();
     let app = tauri::Builder::default()
         // Launching the app a second time opens its settings instead of a
         // duplicate process fighting over the same hotkey. `--toggle-search`
@@ -71,6 +72,8 @@ pub fn run() {
         .plugin(tauri_plugin_single_instance::init(|app, args, _cwd| {
             if args.iter().any(|argument| argument == TOGGLE_SEARCH_ARGUMENT) {
                 notch::toggle_from_hotkey(app);
+            } else if args.iter().any(|argument| argument == autostart::AT_SIGN_IN_ARGUMENT) {
+                log::info!("Started again at sign-in: already running");
             } else {
                 settings_window::open(app);
             }
@@ -86,7 +89,10 @@ pub fn run() {
                 .build(),
         )
         .plugin(hotkey::plugin())
-        .plugin(tauri_plugin_autostart::init(tauri_plugin_autostart::MacosLauncher::LaunchAgent, None))
+        .plugin(tauri_plugin_autostart::init(
+            tauri_plugin_autostart::MacosLauncher::LaunchAgent,
+            Some(vec![autostart::AT_SIGN_IN_ARGUMENT]),
+        ))
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_notification::init())
         .plugin(tauri_plugin_updater::Builder::new().build())
