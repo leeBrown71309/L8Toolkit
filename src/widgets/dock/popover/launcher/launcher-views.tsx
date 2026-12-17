@@ -12,7 +12,7 @@ const CLOCK_TICK_MS = 15_000;
 const MORNING_ENDS = 12;
 const AFTERNOON_ENDS = 18;
 
-function useNow(): Date {
+export function useNow(): Date {
   const [now, setNow] = useState(() => new Date());
   useEffect(() => {
     const timer = window.setInterval(() => setNow(new Date()), CLOCK_TICK_MS);
@@ -21,20 +21,27 @@ function useNow(): Date {
   return now;
 }
 
-function Greeting({ name }: { name: string | null }) {
-  const { t, locale } = useI18n();
-  const now = useNow();
+/** "Good morning, Lee". */
+export function useGreeting(name: string | null, now: Date): string {
+  const { t } = useI18n();
   const hour = now.getHours();
   const greetingKey =
     hour < MORNING_ENDS ? "launcher.morning" : hour < AFTERNOON_ENDS ? "launcher.afternoon" : "launcher.evening";
-  const greeting = t(greetingKey);
+  const hello = t(greetingKey);
   const firstName = name?.split(/\s+/)[0];
-  const time = new Intl.DateTimeFormat(locale, { hour: "2-digit", minute: "2-digit" }).format(now);
+  return firstName ? `${hello}, ${firstName}` : hello;
+}
+
+function Greeting({ name }: { name: string | null }) {
+  const { locale } = useI18n();
+  const now = useNow();
+  const greeting = useGreeting(name, now);
   const date = new Intl.DateTimeFormat(locale, { weekday: "long", day: "numeric", month: "long" }).format(now);
+  const time = new Intl.DateTimeFormat(locale, { hour: "2-digit", minute: "2-digit" }).format(now);
   return (
     <header className="launcher-greeting">
       <span className="launcher-greeting__text">
-        <span className="launcher-greeting__hello">{firstName ? `${greeting}, ${firstName}` : greeting}</span>
+        <span className="launcher-greeting__hello">{greeting}</span>
         <span className="launcher-greeting__date">{date}</span>
       </span>
       <time className="launcher-greeting__time">{time}</time>
@@ -42,7 +49,7 @@ function Greeting({ name }: { name: string | null }) {
   );
 }
 
-function AppTile({ result }: { result: SearchResult }) {
+export function AppTile({ result }: { result: SearchResult }) {
   return (
     <button type="button" className="launcher-tile" title={result.title} onClick={() => openResult(result)}>
       <span className="launcher-tile__icon">
@@ -127,7 +134,7 @@ export function AllApps() {
   );
 }
 
-interface ResultsProps {
+export interface ResultsProps {
   results: SearchResult[] | null;
   selected: number;
   query: string;

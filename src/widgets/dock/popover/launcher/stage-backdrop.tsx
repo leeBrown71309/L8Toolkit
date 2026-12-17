@@ -1,7 +1,8 @@
 import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from "react";
 
 /** The glass that shows the frosted screen behind it (Mica, Acrylic). */
-const GLASS_SELECTOR = ".launcher-panel, .launcher-bar, .launcher-orb:not(.launcher-orb--avatar), .launcher-satellite";
+const GLASS_SELECTOR =
+  ".launcher-panel, .launcher-bar, .launcher-glass, .launcher-orb:not(.launcher-orb--avatar), .launcher-satellite";
 
 /**
  * The screen behind the stage, lightly blurred by Rust; fades in once

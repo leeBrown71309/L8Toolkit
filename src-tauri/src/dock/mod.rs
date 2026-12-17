@@ -16,6 +16,7 @@ mod menu;
 mod popover;
 mod screens;
 mod stacks;
+mod recent_apps;
 mod start_menu;
 mod takeover;
 mod windows_key;
@@ -36,7 +37,9 @@ pub use apps::DockApp;
 use geometry::{bar_height, window_height, DockGeometry};
 pub use menu::MenuAction;
 pub use popover::{ItemAction, PreviewSlot, POPOVER_WINDOW_LABEL};
-pub use stacks::StackEntry;
+pub use recent_apps::RecentApp;
+use recent_apps::RecentApps;
+pub use stacks::{is_hidden, StackEntry};
 pub use screens::{is_dock_label, PRIMARY_LABEL as DOCK_WINDOW_LABEL};
 pub use start_menu::StartAction;
 use takeover::Takeover;
@@ -169,7 +172,7 @@ fn window_handle(window: &WebviewWindow) -> isize {
 }
 
 /// The native handles of every dock window (to raise them above a popover).
-fn dock_handles(app: &AppHandle) -> Vec<isize> {
+pub fn dock_handles(app: &AppHandle) -> Vec<isize> {
     dock_labels(app).iter().filter_map(|label| dock_window(app, label)).map(|window| window_handle(&window)).collect()
 }
 
@@ -193,6 +196,7 @@ fn emit_to_docks<S: Serialize + Clone>(app: &AppHandle, action: &str, event: &st
 /// Gives the taskbar back if a previous run died holding it, then applies
 /// the settings. Called once at startup.
 pub fn initialize(app: &AppHandle, data_dir: PathBuf) {
+    app.manage(RecentApps::load(&data_dir));
     let takeover = Takeover::new(data_dir);
     takeover.recover();
     takeover::install_panic_restore();
@@ -237,14 +241,14 @@ pub fn shutdown(app: &AppHandle) {
     app.state::<Takeover>().give_back();
 }
 
-fn monitor_rect(monitor: &Monitor) -> ScreenRect {
+pub fn monitor_rect(monitor: &Monitor) -> ScreenRect {
     let position = monitor.position();
     let size = monitor.size();
     (position.x, position.y, position.x + size.width as i32, position.y + size.height as i32)
 }
 
 /// The screens other than the primary one, in the order their docks are named.
-fn secondary_monitors(app: &AppHandle) -> Vec<Monitor> {
+pub fn secondary_monitors(app: &AppHandle) -> Vec<Monitor> {
     let Ok(Some(primary)) = app.primary_monitor() else {
         return Vec::new();
     };
@@ -794,6 +798,30 @@ pub fn change_volume(app: &AppHandle, steps: i32) -> Result<Option<VolumeState>,
     Ok(Some(state))
 }
 
+/// The apps the user worked in last, for the Start panel.
+pub fn recent_apps(app: &AppHandle, limit: usize) -> Vec<RecentApp> {
+    let open = app.state::<DockController>().shared().apps.clone();
+    app.state::<RecentApps>().list(&open, limit)
+}
+
+/// An app of the Start panel's recent row: its window comes forward, or it
+/// starts again. Unlike a click in the dock, it never minimises the window.
+pub fn open_recent_app(app: &AppHandle, id: &str) {
+    popover::close(app, false);
+    let window = {
+        let controller = app.state::<DockController>();
+        let state = controller.shared();
+        state.apps.iter().find(|entry| entry.id == id).and_then(|entry| entry.windows.first()).map(|window| window.handle)
+    };
+    if let Some(window) = window {
+        return window_effects::activate(app, window);
+    }
+    match app.state::<RecentApps>().executable_of(id) {
+        Some(executable) => launch(&executable),
+        None => log::warn!("Unknown recent app: {id}"),
+    }
+}
+
 /// Windows' Task View (all windows and desktops).
 pub fn open_task_view(app: &AppHandle) {
     popover::close(app, false);
@@ -1316,7 +1344,8 @@ fn refresh_apps(app: &AppHandle) {
     let windows = platform::list_app_windows(own_process, &own_shown);
     let foreground = platform::foreground_window();
     let pinned = settings(app).pinned;
-    let changed = {
+    let own_id = own_app_id();
+    let (changed, in_use) = {
         let controller = app.state::<DockController>();
         let mut state = controller.shared();
         // Our own windows (the dock, the notch, Settings) keep the app that
@@ -1327,12 +1356,16 @@ fn refresh_apps(app: &AppHandle) {
         }
         let mut running = apps::group_windows(&windows, state.active_window, &state.order);
         name_own_entry(app, &mut running);
+        let in_use = running.iter().find(|entry| entry.active && Some(&entry.id) != own_id.as_ref()).cloned();
         state.order = running.iter().map(|entry| entry.id.clone()).collect();
         let apps = apps::dock_entries(&pinned, running);
         let changed = apps != state.apps;
         state.apps = apps;
-        changed.then(|| state.apps.clone())
+        (changed.then(|| state.apps.clone()), in_use)
     };
+    if let Some(entry) = in_use {
+        app.state::<RecentApps>().used(&entry);
+    }
     if let Some(apps) = changed {
         let active_window = app.state::<DockController>().shared().active_window;
         popover::sync_previews(app, &apps, active_window);
@@ -1340,10 +1373,15 @@ fn refresh_apps(app: &AppHandle) {
     }
 }
 
+/// L8 Toolkit's own id among the apps.
+fn own_app_id() -> Option<String> {
+    std::env::current_exe().ok().map(|path| apps::executable_id(&path.to_string_lossy()))
+}
+
 /// L8 Toolkit's own entry (its Settings window) shows the product's name,
 /// not its executable's ("l8-tools-kits").
 fn name_own_entry(app: &AppHandle, running: &mut [DockApp]) {
-    let Some(own_id) = std::env::current_exe().ok().map(|path| apps::executable_id(&path.to_string_lossy())) else {
+    let Some(own_id) = own_app_id() else {
         return;
     };
     let product = app.config().product_name.clone().unwrap_or_else(|| app.package_info().name.clone());

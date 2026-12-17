@@ -438,6 +438,59 @@
   color: var(--text-3);
 }
 
+/* ---------- Slider ---------- */
+.slider {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.slider__input {
+  width: 180px;
+  height: 22px;
+  margin: 0;
+  appearance: none;
+  background: none;
+  cursor: pointer;
+}
+
+.slider__input::-webkit-slider-runnable-track {
+  height: 5px;
+  border-radius: 999px;
+  background: linear-gradient(to right, var(--accent) var(--level), var(--fill-4) var(--level));
+}
+
+.slider__input::-webkit-slider-thumb {
+  width: 17px;
+  height: 17px;
+  margin-top: -6px;
+  appearance: none;
+  border-radius: 999px;
+  background: var(--toggle-thumb);
+  box-shadow: 0 1px 4px rgb(0 0 0 / 0.4);
+  transition: transform 140ms var(--ease-out);
+}
+
+.slider__input:active::-webkit-slider-thumb {
+  transform: scale(1.12);
+}
+
+.slider__input:focus-visible {
+  outline: none;
+}
+
+.slider__input:focus-visible::-webkit-slider-thumb {
+  box-shadow: 0 0 0 3px var(--accent-line);
+}
+
+.slider__value {
+  min-width: 48px;
+  font-size: 12.5px;
+  font-weight: 600;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
 /* Drop-down and time field: the same well as the stepper. */
 .select {
   height: 32px;

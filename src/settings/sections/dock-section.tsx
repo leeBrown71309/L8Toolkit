@@ -7,6 +7,7 @@ import type { DockIconSize, DockMode, DockSettings, PinnedApp, SettingsSnapshot 
 import { useShellIcon } from "../../shared/use-shell-icon";
 import { SectionHeader, Segmented, SettingRow, SettingsGroup, Stepper, Toggle } from "../components/controls";
 import type { SettingsController } from "../use-settings-controller";
+import { StartPanelGroup } from "./start-panel-group";
 
 interface DockSectionProps {
   snapshot: SettingsSnapshot;
@@ -176,62 +177,7 @@ export function DockSection({ snapshot, controller }: DockSectionProps) {
         />
       </SettingsGroup>
 
-      <SettingsGroup title={t("dockSettings.start")}>
-        <SettingRow
-          label={t("dockSettings.startMenu")}
-          description={t("dockSettings.startMenu.description")}
-          control={
-            <Segmented
-              label={t("dockSettings.startMenu")}
-              value={dock.startMenu}
-              options={[
-                { value: "l8", label: t("dockSettings.startMenu.l8") },
-                { value: "windows", label: t("dockSettings.startMenu.windows") },
-              ]}
-              onChange={(startMenu) => update({ startMenu })}
-            />
-          }
-        />
-        <SettingRow
-          label={t("dockSettings.startWindowsKey")}
-          description={t("dockSettings.startWindowsKey.description")}
-          disabled={dock.startMenu !== "l8"}
-          control={
-            <Toggle
-              label={t("dockSettings.startWindowsKey")}
-              checked={dock.startWindowsKey}
-              disabled={dock.startMenu !== "l8"}
-              onChange={(startWindowsKey) => update({ startWindowsKey })}
-            />
-          }
-        />
-        <SettingRow
-          label={t("dockSettings.startPhone")}
-          description={t("dockSettings.startPhone.description")}
-          disabled={dock.startMenu !== "l8"}
-          control={
-            <Toggle
-              label={t("dockSettings.startPhone")}
-              checked={dock.startShowPhone}
-              disabled={dock.startMenu !== "l8"}
-              onChange={(startShowPhone) => update({ startShowPhone })}
-            />
-          }
-        />
-        <SettingRow
-          label={t("dockSettings.startBackdrop")}
-          description={t("dockSettings.startBackdrop.description")}
-          disabled={dock.startMenu !== "l8"}
-          control={
-            <Toggle
-              label={t("dockSettings.startBackdrop")}
-              checked={dock.startBackdrop}
-              disabled={dock.startMenu !== "l8"}
-              onChange={(startBackdrop) => update({ startBackdrop })}
-            />
-          }
-        />
-      </SettingsGroup>
+      <StartPanelGroup dock={dock} controller={controller} onUpdate={update} />
 
       <SettingsGroup title={t("dockSettings.buttons")}>
         <SettingRow

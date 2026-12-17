@@ -23,7 +23,7 @@ pub struct StackEntry {
 
 /// Windows' "hidden" and "system" attributes: such entries are not shown.
 #[cfg(windows)]
-fn is_hidden(metadata: &fs::Metadata) -> bool {
+pub fn is_hidden(metadata: &fs::Metadata) -> bool {
     use std::os::windows::fs::MetadataExt;
     const HIDDEN: u32 = 0x2;
     const SYSTEM: u32 = 0x4;
@@ -31,7 +31,7 @@ fn is_hidden(metadata: &fs::Metadata) -> bool {
 }
 
 #[cfg(not(windows))]
-fn is_hidden(_metadata: &fs::Metadata) -> bool {
+pub fn is_hidden(_metadata: &fs::Metadata) -> bool {
     false
 }
 

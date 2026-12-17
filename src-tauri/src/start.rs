@@ -5,6 +5,7 @@
 use serde::Serialize;
 use tauri::{AppHandle, Manager};
 
+use crate::dock::{self, RecentApp};
 use crate::platform::{self, BatteryStatus};
 use crate::search::{SearchResult, SearchService};
 use crate::settings::SettingsStore;
@@ -12,6 +13,8 @@ use crate::usage::UsageStore;
 
 /// Two rows of six.
 const FREQUENT_LIMIT: usize = 12;
+/// One row, as wide as the dashboard.
+const RECENT_LIMIT: usize = 7;
 
 /// The PC at a glance, read when the panel opens.
 #[derive(Debug, Clone, PartialEq, Serialize)]
@@ -39,6 +42,8 @@ pub struct DesktopsGlance {
 pub struct StartOverview {
     pub user_name: Option<String>,
     pub frequent: Vec<SearchResult>,
+    /// The apps worked in last, most recent first.
+    pub recent: Vec<RecentApp>,
     pub system: SystemGlance,
     pub desktops: DesktopsGlance,
 }
@@ -58,6 +63,7 @@ pub fn overview(app: &AppHandle) -> StartOverview {
     StartOverview {
         user_name: platform::user_display_name(),
         frequent: app.state::<UsageStore>().frequent(FREQUENT_LIMIT),
+        recent: dock::recent_apps(app, RECENT_LIMIT),
         system: SystemGlance {
             battery: platform::battery_status(),
             memory_percent: platform::memory_load(),
