@@ -435,6 +435,8 @@ turn them on in Settings.
 
 ## Development
 
+Want to help? Start with [CONTRIBUTING.md](CONTRIBUTING.md).
+
 Requirements: Windows 10/11 with WebView2 (preinstalled on Windows 11), [Rust](https://rustup.rs)
 1.90+ with the MSVC toolchain, [Bun](https://bun.sh), and the [GitHub CLI](https://cli.github.com)
 for the release scripts.
@@ -494,6 +496,14 @@ src-tauri/src/            Rust core
   displays/               screens: DDC/CI capabilities, probe guard, paced writes
   timer/                  timer and Pomodoro: pure logic, deadline watcher, notification
   updates.rs              in-app updates: periodic check, notification, signed install
+  start.rs, start_image.rs  the Start panel's apps, glance at the PC and picture
+  desktop/                desktop widgets: windows per screen, layouts, desktop level, system readings
+  weather.rs, lyrics.rs   the widgets' Open-Meteo weather and LRCLIB lyrics (opt-in translation)
+  window_effects/         genie (and the held-back wobble): pure mesh maths, trial of the Windows function
+  brightness_bar.rs       the built-in screen's brightness, shown in the notch when it changes
+  admin_helper/           optional elevated helper for administrator windows: setup, pipes protocol
+  webview_memory.rs       WebView2 switches shared by every window, memory given back when hidden
+  autostart.rs            launch at sign-in through a scheduled task
   i18n/                   Rust-side texts in English and French
   settings*.rs, usage.rs  persisted settings, launch history and pins (JSON)
 src/                      React UI (one bundle for every window)
@@ -504,8 +514,10 @@ src/                      React UI (one bundle for every window)
   widgets/timer/          timer panel, live activity and bubble
   widgets/recents/        Recents cards, drag out, drop zone, screenshot peek
   widgets/displays/       Displays rows, level sliders, input source choice
+  widgets/accent/         Quick Accent's bar; widgets/brightness/ the brightness bar
   widgets/status-area/    the status pill, its hover tongues and panels
-  widgets/dock/           the dock, its popover (menus, previews, Start panel)
+  widgets/dock/           the dock, its popover (menus, previews, Start panel and its layouts)
+  widgets/desktop/        desktop widgets: cards, designs, gallery, edit mode, motions
   settings/               settings window
   shared/                 typed IPC layer, browser preview backend
 ```
@@ -526,11 +538,17 @@ shapes, so the materials are drawn by the app itself (`src-tauri/src/backdrop.rs
 bun run typecheck
 bun run test
 bun run build
-cd src-tauri; cargo test; cargo clippy --all-targets -- -D warnings
+cd src-tauri; cargo fmt --check; cargo test; cargo clippy --all-targets -- -D warnings
 ```
 
-Pull requests into `main` run the same checks on GitHub (`.github/workflows/ci.yml`); merging
-publishes a release when the version was bumped (see [docs/releasing.md](docs/releasing.md)).
+Pull requests into `dev` and `main` run the same checks on GitHub (`.github/workflows/ci.yml`).
+Merging into `main` publishes a release when the version was bumped (see
+[docs/releasing.md](docs/releasing.md)).
+
+### Contributing
+
+Contributions are welcome: read [CONTRIBUTING.md](CONTRIBUTING.md) first (branch from `dev`, both
+languages, the browser preview, the checks). Security issues go through [SECURITY.md](SECURITY.md).
 
 ### Data
 

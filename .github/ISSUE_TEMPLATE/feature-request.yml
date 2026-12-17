@@ -1,0 +1,35 @@
+name: Feature idea
+description: Something L8 Toolkit could do.
+labels: [enhancement]
+body:
+  - type: textarea
+    id: need
+    attributes:
+      label: What you would like to do
+      description: The need first, then the solution you picture if you have one.
+    validations:
+      required: true
+  - type: dropdown
+    id: area
+    attributes:
+      label: Part of the app
+      options:
+        - Notch
+        - Dock and Start panel
+        - Status area
+        - Desktop widgets
+        - Settings
+        - Something new
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: How you do it today
+      description: Another app, a Windows feature, a workaround.
+  - type: checkboxes
+    id: contribute
+    attributes:
+      label: Contributing
+      options:
+        - label: I would like to build it myself (see CONTRIBUTING.md).
