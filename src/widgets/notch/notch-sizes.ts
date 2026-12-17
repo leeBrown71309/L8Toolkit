@@ -10,8 +10,8 @@ import type { WidgetTab } from "../../shared/types";
 export const OPEN_PANEL_WIDTHS: Record<WidgetTab, number> = {
   // Room for names and paths, yet under half of a 13-inch laptop's screen; still wide enough for labelled tabs.
   search: 560,
-  // The shelf shows several thumbnails side by side.
-  recents: 680,
+  // A carousel: the front card and three more on each side (carousel-motion.ts).
+  recents: 560,
   // Name, slider and value per screen.
   displays: 620,
   // A ring and the presets beside it (the eight default presets on one line).

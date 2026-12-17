@@ -1,15 +1,26 @@
 /*
- * The Recents tab: a row of cards, newest on the left, like things laid on a
- * shelf. Cards are physical objects: they lift on hover and can be picked up
- * (dragged) into another app.
+ * The Recents tab: a carousel. One card stands in front, lit and full size;
+ * the others recede on both sides over a glossy floor that mirrors them.
+ * Cards are physical objects: they can be picked up (dragged) into another app.
  */
 .recents {
+  /* The light around the front card. */
+  --recent-halo: rgb(255 255 255 / 0.3);
+
   position: relative;
   padding: 0 0 14px;
   outline: none;
 }
 
+/* White light does not show on porcelain: a shadow lifts the card instead. */
+html[data-theme="light"] .recents {
+  --recent-halo: var(--drop-shadow);
+}
+
 .recents__bar {
+  position: relative;
+  /* Above the stage, which runs under it. */
+  z-index: 1;
   display: flex;
   align-items: center;
   justify-content: flex-end;
@@ -42,91 +53,119 @@
   transform: scale(0.96);
 }
 
-/* ---------- Strip ---------- */
+/* ---------- Carousel ---------- */
 
-.recents__strip {
-  display: flex;
-  gap: 10px;
-  /* Room for the hover lift and the selection ring. */
-  padding: 8px 20px 4px;
-  overflow-x: auto;
-  scroll-padding-inline: 20px;
-  scrollbar-width: none;
-  mask-image: linear-gradient(to right, transparent 0, black 14px, black calc(100% - 22px), transparent);
-}
+.recents__stage {
+  --card-w: 216px;
+  --card-h: 122px;
+  /* Room for the halo above the front card, and for the reflections below. */
+  --stage-top: 18px;
+  --stage-floor: 32px;
 
-/* Sets the pinned cards apart from the others. */
-.recents__divider {
-  flex: none;
-  align-self: stretch;
-  width: 1px;
-  margin: 14px 1px;
-  border-radius: 1px;
-  background: var(--line-2);
-}
-
-.recent-card {
   position: relative;
-  display: flex;
-  flex: none;
-  flex-direction: column;
-  width: 128px;
-  height: 108px;
+  isolation: isolate;
+  height: calc(var(--stage-top) + var(--card-h) + var(--stage-floor));
+  margin-top: -12px;
   overflow: hidden;
-  border-radius: 12px;
-  background: var(--fill-2);
-  box-shadow:
-    inset 0 1px 0 var(--highlight),
-    inset 0 0 0 1px var(--line-1);
-  cursor: grab;
-  user-select: none;
-  touch-action: none;
-  transition:
-    transform 220ms var(--ease-out),
-    box-shadow 220ms var(--ease-out),
-    background-color 150ms ease;
-  animation: recent-card-in 320ms var(--ease-out) backwards;
-}
-
-@media (hover: hover) and (pointer: fine) {
-  .recent-card:hover {
-    transform: translateY(-2px);
-    background: var(--fill-3);
-    box-shadow:
-      inset 0 1px 0 var(--highlight),
-      inset 0 0 0 1px var(--line-2),
-      0 10px 22px -12px var(--drop-shadow);
-  }
-}
-
-.recent-card:active {
-  cursor: grabbing;
-  transform: scale(0.97);
-  transition-duration: 120ms;
+  mask-image: linear-gradient(to right, transparent 0, black 30px, black calc(100% - 30px), transparent);
 }
 
 /*
- * Selection ring: drawn on a layer above the content, so a screenshot that
- * fills its card shows it as clearly as a text or a file does.
+ * transform, opacity and z-index are written frame by frame by
+ * use-carousel.ts: no transition here may touch them.
  */
-.recent-card::before {
-  content: "";
+.recent-card {
+  position: absolute;
+  top: var(--stage-top);
+  left: calc(50% - var(--card-w) / 2);
+  width: var(--card-w);
+  height: var(--card-h);
+  border-radius: 15px;
+  /* Just under the middle: the side cards stand a little lower, on the floor. */
+  transform-origin: 50% 56%;
+  will-change: transform, opacity;
+  cursor: pointer;
+  user-select: none;
+  touch-action: none;
+}
+
+.recent-card[aria-selected="true"] {
+  cursor: grab;
+}
+
+.recent-card[aria-selected="true"]:active {
+  cursor: grabbing;
+}
+
+.recent-card[data-leaving="true"] {
+  pointer-events: none;
+}
+
+/* Opaque, unlike the other surfaces: cards overlap. */
+.recent-card__face {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border-radius: inherit;
+  background: var(--ink-3);
+  box-shadow:
+    inset 0 1px 0 var(--highlight),
+    inset 0 0 0 1px var(--line-2);
+  -webkit-box-reflect: below 4px linear-gradient(transparent 70%, rgb(0 0 0 / 0.26));
+  transition: transform 160ms var(--ease-out);
+  animation: recent-card-in 260ms var(--ease-out) backwards;
+}
+
+html[data-theme="light"] .recent-card__face {
+  background: var(--ink-2);
+}
+
+.recent-card:active .recent-card__face {
+  transform: scale(0.98);
+}
+
+/* Dims the cards with their distance (opacity set by use-carousel.ts). */
+.recent-card__shade {
   position: absolute;
   inset: 0;
   z-index: 2;
-  border-radius: inherit;
-  box-shadow: inset 0 0 0 2px var(--accent);
+  background: var(--ink-1);
   opacity: 0;
   pointer-events: none;
-  transition: opacity 120ms ease;
 }
 
-.recent-card[aria-selected="true"]::before {
+/* The front card's light: a halo behind it, an accent frame over it. */
+.recent-card::before,
+.recent-card::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 220ms var(--ease-out);
+}
+
+.recent-card::before {
+  box-shadow: 0 0 17px 1px var(--recent-halo);
+}
+
+.recent-card::after {
+  z-index: 2;
+  box-shadow:
+    inset 0 0 0 2px var(--accent),
+    0 0 0 0.5px var(--accent);
+}
+
+.recent-card[aria-selected="true"]::before,
+.recent-card[aria-selected="true"]::after {
   opacity: 1;
 }
 
-.recent-card[data-missing="true"] {
-  cursor: default;
+.recent-card[data-missing="true"] .recent-card__body,
+.recent-card[data-missing="true"] .recent-card__meta {
   opacity: 0.55;
 }
 
@@ -154,11 +193,11 @@
   pointer-events: none;
 }
 
-.recent-card[data-preview="true"]::after {
+.recent-card[data-preview="true"] .recent-card__face::after {
   content: "";
   position: absolute;
   inset: auto 0 0;
-  height: 40px;
+  height: 48px;
   background: linear-gradient(to top, rgb(0 0 0 / 0.6), transparent);
   pointer-events: none;
 }
@@ -168,9 +207,9 @@
   align-self: start;
   justify-self: stretch;
   margin: 0;
-  padding: 10px 11px 0;
+  padding: 12px 14px 0;
   overflow: hidden;
-  font-size: 12px;
+  font-size: 12.5px;
   line-height: 1.4;
   color: var(--text-1);
   overflow-wrap: anywhere;
@@ -187,13 +226,13 @@
 }
 
 .recent-card__mask {
-  font-size: 14px;
+  font-size: 15px;
   letter-spacing: 0.08em;
   color: var(--text-2);
 }
 
 .recent-card__secret-label {
-  font-size: 10.5px;
+  font-size: 11px;
 }
 
 /* Files read like the text cards: icon on top, the start of the name below. */
@@ -205,7 +244,7 @@
   justify-self: stretch;
   gap: 7px;
   min-width: 0;
-  padding: 11px 11px 0;
+  padding: 12px 14px 0;
 }
 
 .recent-card__file-icon {
@@ -213,8 +252,8 @@
   display: grid;
   flex: none;
   place-items: center;
-  width: 30px;
-  height: 30px;
+  width: 32px;
+  height: 32px;
 }
 
 .recent-card__file-icon img {
@@ -239,7 +278,7 @@
   display: -webkit-box;
   max-width: 100%;
   overflow: hidden;
-  font-size: 11.5px;
+  font-size: 12.5px;
   font-weight: 500;
   line-height: 1.35;
   color: var(--text-1);
@@ -254,8 +293,9 @@
   display: flex;
   align-items: center;
   gap: 5px;
-  padding: 0 10px 8px;
-  font-size: 10.5px;
+  /* The check badge sits on the right. */
+  padding: 0 44px 11px 13px;
+  font-size: 11px;
   color: var(--text-3);
 }
 
@@ -279,32 +319,41 @@
   text-overflow: ellipsis;
 }
 
-/* Open / remove: small round buttons that appear on hover. */
+/* Pin / open / remove: small round buttons, on the front card only. */
 .recent-card__actions {
   position: absolute;
-  top: 6px;
-  right: 6px;
+  top: 8px;
+  right: 8px;
   z-index: 3;
   display: flex;
-  gap: 4px;
+  gap: 5px;
   opacity: 0;
+  visibility: hidden;
   transform: translateY(-2px);
   transition:
     opacity 150ms ease,
+    visibility 150ms,
     transform 180ms var(--ease-out);
 }
 
-.recent-card:hover .recent-card__actions,
-.recent-card:focus-within .recent-card__actions {
+.recent-card[aria-selected="true"]:hover .recent-card__actions,
+.recent-card[aria-selected="true"]:focus-within .recent-card__actions {
   opacity: 1;
+  visibility: visible;
   transform: none;
+}
+
+/* The start of a long text makes room for the buttons instead of running under them. */
+.recent-card[aria-selected="true"]:hover .recent-card__text,
+.recent-card[aria-selected="true"]:focus-within .recent-card__text {
+  mask-image: radial-gradient(108px 50px at 100% 0, transparent 74%, black);
 }
 
 .recent-card__action {
   display: grid;
   place-items: center;
-  width: 22px;
-  height: 22px;
+  width: 24px;
+  height: 24px;
   border-radius: 999px;
   color: #f3f2ef;
   background: rgb(0 0 0 / 0.55);
@@ -325,37 +374,59 @@
   transform: scale(0.9);
 }
 
-/* "Copied": a quick confirmation over the card. */
+/* The check badge of the front card: click to copy. */
+.recent-card__check,
 .recent-card__copied {
   position: absolute;
-  inset: 0;
+  right: 9px;
+  bottom: 9px;
+  height: 24px;
+  border-radius: 999px;
+  color: var(--accent-ink, #ffffff);
+  background: var(--accent);
+}
+
+.recent-card__check {
   z-index: 4;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 4px;
+  display: grid;
+  place-items: center;
+  width: 24px;
+  opacity: 0;
+  transform: scale(0.7);
+  transition:
+    opacity 160ms ease,
+    transform 260ms var(--ease-liquid);
+}
+
+.recent-card[aria-selected="true"] .recent-card__check {
+  opacity: 1;
+  transform: none;
+}
+
+.recent-card[aria-selected="true"]:active .recent-card__check {
+  transform: scale(0.9);
+}
+
+/* "Copied" unrolls from behind the badge, so the card stays in sight. */
+.recent-card__copied {
+  z-index: 3;
+  padding: 0 30px 0 11px;
   font-size: 11.5px;
   font-weight: 600;
-  color: var(--accent-ink, #ffffff);
-  background: color-mix(in srgb, var(--accent) 88%, transparent);
+  line-height: 24px;
+  white-space: nowrap;
+  clip-path: inset(0 0 0 calc(100% - 24px) round 999px);
   opacity: 0;
   pointer-events: none;
-  transition: opacity 220ms var(--ease-out);
+  transition:
+    clip-path 240ms var(--ease-out),
+    opacity 120ms ease 120ms;
 }
 
 .recent-card__copied[data-visible="true"] {
+  clip-path: inset(0 round 999px);
   opacity: 1;
-  transition-duration: 120ms;
-}
-
-.recent-card__copied svg {
-  transform: scale(0.8);
-  transition: transform 260ms var(--ease-liquid);
-}
-
-.recent-card__copied[data-visible="true"] svg {
-  transform: none;
+  transition-delay: 0ms;
 }
 
 /* ---------- Drop zone (files dragged onto the notch) ---------- */
@@ -375,6 +446,7 @@
   opacity: 0;
   transform: scale(0.98);
   pointer-events: none;
+  z-index: 2;
   transition:
     opacity 160ms var(--ease-out),
     transform 220ms var(--ease-out);
@@ -443,21 +515,28 @@
 @keyframes recent-card-in {
   from {
     opacity: 0;
-    transform: translateX(-8px) scale(0.97);
+    transform: scale(0.94);
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .recent-card,
+  .recent-card__face,
   .recents__error {
     animation: none;
   }
 
-  .recent-card,
+  .recent-card__face,
   .recent-card__actions,
+  .recent-card__check,
   .recents__drop,
-  .recent-card__copied svg {
+  .recent-card:active .recent-card__face,
+  .recent-card[aria-selected="true"]:active .recent-card__check {
     transform: none;
+    transition: opacity 150ms ease;
+  }
+
+  .recent-card__copied {
+    clip-path: none;
     transition: opacity 150ms ease;
   }
 }

@@ -42,9 +42,10 @@ pub const RECENTS_CHANGED_EVENT: &str = "recents:changed";
 pub const RECENTS_SCREENSHOT_EVENT: &str = "recents:screenshot";
 const STORE_FILE: &str = "recents.json";
 const IMAGES_FOLDER: &str = "images";
-const THUMBNAIL_EDGE: u32 = 360;
+/// Sharp on the front card of the carousel (216 px wide), up to a 200 % screen scale.
+const THUMBNAIL_EDGE: u32 = 432;
 /// Thumbnails of copied or dropped files: enough for a card, quick to render.
-const FILE_PREVIEW_EDGE: i32 = 256;
+const FILE_PREVIEW_EDGE: i32 = 432;
 /// Enough text for three lines of preview; the full text stays in Rust.
 const PREVIEW_CHARS: usize = 400;
 /// How long the notch stays up to show a new screenshot (the web layer peeks 4 s).
