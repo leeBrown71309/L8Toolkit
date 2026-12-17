@@ -42,6 +42,18 @@ pub struct MediaSnapshot {
     pub can_next: bool,
     pub can_previous: bool,
     pub can_seek: bool,
+    /// None: the player has no such thing to switch.
+    pub shuffle: Option<bool>,
+    pub repeat: Option<RepeatMode>,
+}
+
+/// What starts again once it is over.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum RepeatMode {
+    Off,
+    Track,
+    List,
 }
 
 /// Cover art bytes as provided by the player, with their MIME type.
@@ -57,6 +69,8 @@ pub enum MediaCommand {
     Next,
     Previous,
     Seek { position_ms: u64 },
+    SetShuffle { active: bool },
+    SetRepeat { mode: RepeatMode },
 }
 
 /// What the clipboard held after a change (Recents).
@@ -200,6 +214,42 @@ pub struct PowerStatus {
     pub saver_on: bool,
     /// None where Windows has no power modes.
     pub mode: Option<PowerMode>,
+}
+
+/// Time spent by every core since the PC started, in 100 ns.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct ProcessorTimes {
+    pub idle: u64,
+    pub total: u64,
+}
+
+/// Physical memory, in bytes.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct MemoryUsage {
+    pub used: u64,
+    pub total: u64,
+}
+
+/// Bytes through the network adapters since they came up.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct NetworkTotals {
+    pub received: u64,
+    pub sent: u64,
+}
+
+/// A drive and what is left on it, in bytes.
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct DriveUsage {
+    /// "C:".
+    pub letter: String,
+    /// Empty when the drive has no name.
+    pub label: String,
+    pub free: u64,
+    pub total: u64,
+    /// The one Windows runs from.
+    pub system: bool,
 }
 
 /// Which way sound goes through a device.

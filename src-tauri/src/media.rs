@@ -19,7 +19,7 @@ use tauri::{AppHandle, Emitter, Manager};
 use crate::backdrop::image_extension_from_signature;
 use crate::i18n::{tr, Language, Text};
 use crate::notch;
-use crate::platform::{MediaArtwork, MediaCommand, MediaSessions, MediaSnapshot};
+use crate::platform::{MediaArtwork, MediaCommand, MediaSessions, MediaSnapshot, RepeatMode};
 use crate::search::SearchService;
 use crate::settings::SettingsStore;
 
@@ -54,6 +54,9 @@ pub struct NowPlaying {
     pub can_next: bool,
     pub can_previous: bool,
     pub can_seek: bool,
+    /// None: the player has no such thing to switch.
+    pub shuffle: Option<bool>,
+    pub repeat: Option<RepeatMode>,
 }
 
 /// Playback commands accepted from the web layer.
@@ -68,6 +71,12 @@ pub enum PlaybackRequest {
     Seek {
         #[serde(deserialize_with = "deserialize_milliseconds")]
         position_ms: u64,
+    },
+    SetShuffle {
+        active: bool,
+    },
+    SetRepeat {
+        mode: RepeatMode,
     },
 }
 
@@ -88,6 +97,8 @@ impl From<PlaybackRequest> for MediaCommand {
             PlaybackRequest::Next => MediaCommand::Next,
             PlaybackRequest::Previous => MediaCommand::Previous,
             PlaybackRequest::Seek { position_ms } => MediaCommand::Seek { position_ms },
+            PlaybackRequest::SetShuffle { active } => MediaCommand::SetShuffle { active },
+            PlaybackRequest::SetRepeat { mode } => MediaCommand::SetRepeat { mode },
         }
     }
 }
@@ -268,6 +279,8 @@ fn build_now_playing(
         can_next: snapshot.can_next,
         can_previous: snapshot.can_previous,
         can_seek: snapshot.can_seek,
+        shuffle: snapshot.shuffle,
+        repeat: snapshot.repeat,
     }
 }
 
@@ -410,6 +423,8 @@ mod tests {
             can_next: true,
             can_previous: true,
             can_seek: true,
+            shuffle: Some(false),
+            repeat: None,
         }
     }
 
@@ -423,6 +438,8 @@ mod tests {
     fn seeks_and_state_changes_are_changes() {
         assert!(is_meaningful_change(&track(10_000, 1_000, true), &track(60_000, 1_500, true)));
         assert!(is_meaningful_change(&track(10_000, 1_000, true), &track(10_500, 1_500, false)));
+        let shuffled = NowPlaying { shuffle: Some(true), ..track(10_500, 1_500, true) };
+        assert!(is_meaningful_change(&track(10_000, 1_000, true), &shuffled));
     }
 
     #[test]
@@ -436,6 +453,10 @@ mod tests {
         assert_eq!(negative, PlaybackRequest::Seek { position_ms: 0 });
         let toggle: PlaybackRequest = serde_json::from_str(r#"{ "type": "togglePlayPause" }"#).unwrap();
         assert_eq!(toggle, PlaybackRequest::TogglePlayPause);
+        let shuffle: PlaybackRequest = serde_json::from_str(r#"{ "type": "setShuffle", "active": true }"#).unwrap();
+        assert_eq!(shuffle, PlaybackRequest::SetShuffle { active: true });
+        let repeat: PlaybackRequest = serde_json::from_str(r#"{ "type": "setRepeat", "mode": "list" }"#).unwrap();
+        assert_eq!(repeat, PlaybackRequest::SetRepeat { mode: RepeatMode::List });
     }
 
     #[test]

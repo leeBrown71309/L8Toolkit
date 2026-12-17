@@ -231,6 +231,7 @@ html[data-theme="light"] .launcher-stage {
 
 .launcher-panel,
 .launcher-bar,
+.launcher-glass,
 .launcher-orb,
 .launcher-satellite,
 .launcher-power__menu {
@@ -264,6 +265,7 @@ html[data-material="acrylic"] .launcher-panel__sheen::after {
 /* The rim: a 1px iridescent line, drawn by masking a gradient to the border. */
 .launcher-panel::before,
 .launcher-bar::before,
+.launcher-glass::before,
 .launcher-orb::before,
 .launcher-satellite::before,
 .launcher-power__menu::before,

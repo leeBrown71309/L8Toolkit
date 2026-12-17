@@ -9,9 +9,10 @@ use windows::Media::Control::{
     GlobalSystemMediaTransportControlsSessionManager as SessionManager,
     GlobalSystemMediaTransportControlsSessionPlaybackStatus as PlaybackStatus,
 };
+use windows::Media::MediaPlaybackAutoRepeatMode as AutoRepeat;
 use windows::Storage::Streams::DataReader;
 
-use crate::platform::{MediaArtwork, MediaCommand, MediaSnapshot};
+use crate::platform::{MediaArtwork, MediaCommand, MediaSnapshot, RepeatMode};
 
 /// 100-nanosecond ticks between 1601-01-01 (Windows epoch) and 1970-01-01.
 const WINDOWS_TO_UNIX_EPOCH_TICKS: i64 = 116_444_736_000_000_000;
@@ -69,6 +70,17 @@ impl MediaSessions {
                 let ticks = start + position_ms as i64 * TICKS_PER_MILLISECOND;
                 session.TryChangePlaybackPositionAsync(ticks).and_then(|operation| operation.join())
             }
+            MediaCommand::SetShuffle { active } => {
+                session.TryChangeShuffleActiveAsync(active).and_then(|operation| operation.join())
+            }
+            MediaCommand::SetRepeat { mode } => {
+                let mode = match mode {
+                    RepeatMode::Off => AutoRepeat::None,
+                    RepeatMode::Track => AutoRepeat::Track,
+                    RepeatMode::List => AutoRepeat::List,
+                };
+                session.TryChangeAutoRepeatModeAsync(mode).and_then(|operation| operation.join())
+            }
         }
         .map_err(|error| format!("The player did not respond: {error}"))?;
         if accepted { Ok(()) } else { Err("The player refused this action".to_string()) }
@@ -81,6 +93,17 @@ fn read_session(session: &Session) -> windows::core::Result<MediaSnapshot> {
     let controls = info.Controls()?;
     let playing = info.PlaybackStatus()? == PlaybackStatus::Playing;
     let (position_ms, duration_ms) = read_timeline(session, playing);
+    // A player can allow the switch without telling where it stands: off, then.
+    let shuffle = controls.IsShuffleEnabled().unwrap_or(false).then(|| {
+        info.IsShuffleActive().and_then(|active| active.Value()).unwrap_or(false)
+    });
+    let repeat = controls.IsRepeatEnabled().unwrap_or(false).then(|| {
+        match info.AutoRepeatMode().and_then(|mode| mode.Value()) {
+            Ok(AutoRepeat::Track) => RepeatMode::Track,
+            Ok(AutoRepeat::List) => RepeatMode::List,
+            _ => RepeatMode::Off,
+        }
+    });
 
     Ok(MediaSnapshot {
         source_app_id: session.SourceAppUserModelId()?.to_string(),
@@ -94,6 +117,8 @@ fn read_session(session: &Session) -> windows::core::Result<MediaSnapshot> {
         can_next: controls.IsNextEnabled().unwrap_or(false),
         can_previous: controls.IsPreviousEnabled().unwrap_or(false),
         can_seek: controls.IsPlaybackPositionEnabled().unwrap_or(false),
+        shuffle,
+        repeat,
     })
 }
 

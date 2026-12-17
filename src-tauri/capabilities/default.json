@@ -1,7 +1,7 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "default",
-  "description": "Permissions for the notch, settings, dock and status area windows",
-  "windows": ["notch", "settings", "dock", "dock-screen-*", "dock-popover", "status-area"],
+  "description": "Permissions for the notch, settings, dock, status area and desktop windows",
+  "windows": ["notch", "settings", "dock", "dock-screen-*", "dock-popover", "status-area", "desktop", "desktop-screen-*"],
   "permissions": ["core:default", "dialog:allow-open"]
 }

@@ -1,9 +1,9 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState, type CSSProperties } from "react";
 
 import type { MessageKey } from "../i18n/messages/en";
 import { backend, BACKEND_EVENTS } from "./backend";
 import { isLightColor, luminance, normalizeHex, SURFACE_TOKEN_NAMES, surfaceTokens } from "./color";
-import type { AccentColor, AppearanceSettings, SettingsSnapshot } from "./types";
+import type { AccentColor, AppearanceSettings, Material, SettingsSnapshot } from "./types";
 import { useBackendEvent } from "./use-backend-event";
 
 type PresetAccent = Exclude<AccentColor, "system" | "custom">;
@@ -51,6 +51,34 @@ function usePrefersLight(): boolean {
   return prefersLight;
 }
 
+/** What an appearance writes on the element it applies to, read by the tokens (tokens.css). */
+interface Look {
+  theme: "light" | "dark";
+  material: Material;
+  /** Read only with the light theme: folded shapes stay black otherwise. */
+  compact: "follow" | "black";
+  variables: Record<string, string>;
+}
+
+function lookOf(appearance: AppearanceSettings, systemAccent: string | null, prefersLight: boolean): Look {
+  // A body color of the user's own decides the theme by its brightness.
+  const surface = appearance.surfaceColor ? normalizeHex(appearance.surfaceColor) : null;
+  const light = surface
+    ? isLightColor(surface)
+    : appearance.theme === "light" || (appearance.theme === "system" && prefersLight);
+  const accent = resolveAccent(appearance.accent, systemAccent, appearance.customAccent);
+  return {
+    theme: light ? "light" : "dark",
+    material: appearance.material,
+    compact: appearance.compactFollowsTheme ? "follow" : "black",
+    variables: {
+      ...(surface ? surfaceTokens(surface) : {}),
+      "--accent": accent,
+      "--accent-ink": inkForAccent(accent),
+    },
+  };
+}
+
 /** Reflects the appearance settings on <html> for the CSS tokens. */
 export function useApplyAppearance(appearance: AppearanceSettings | undefined, systemAccent: string | null): void {
   const prefersLight = usePrefersLight();
@@ -58,23 +86,29 @@ export function useApplyAppearance(appearance: AppearanceSettings | undefined, s
   useEffect(() => {
     if (!appearance) return;
     const root = document.documentElement;
-    // A body color of the user's own decides the theme by its brightness.
-    const surface = appearance.surfaceColor ? normalizeHex(appearance.surfaceColor) : null;
-    const light = surface
-      ? isLightColor(surface)
-      : appearance.theme === "light" || (appearance.theme === "system" && prefersLight);
-    root.dataset.theme = light ? "light" : "dark";
-    if (surface) {
-      for (const [name, value] of Object.entries(surfaceTokens(surface))) root.style.setProperty(name, value);
-    } else {
-      for (const name of SURFACE_TOKEN_NAMES) root.style.removeProperty(name);
-    }
-    root.dataset.material = appearance.material;
-    // Read only with the light theme (tokens.css): folded shapes stay black otherwise.
-    root.dataset.compact = appearance.compactFollowsTheme ? "follow" : "black";
-    const accent = resolveAccent(appearance.accent, systemAccent, appearance.customAccent);
-    root.style.setProperty("--accent", accent);
-    root.style.setProperty("--accent-ink", inkForAccent(accent));
+    const look = lookOf(appearance, systemAccent, prefersLight);
+    root.dataset.theme = look.theme;
+    root.dataset.material = look.material;
+    root.dataset.compact = look.compact;
+    for (const name of SURFACE_TOKEN_NAMES) root.style.removeProperty(name);
+    for (const [name, value] of Object.entries(look.variables)) root.style.setProperty(name, value);
+  }, [appearance, systemAccent, prefersLight]);
+}
+
+/** Attributes that give an element, and all it holds, another appearance than the page's. */
+export interface LookProps {
+  "data-look": true;
+  "data-theme": string;
+  "data-material": string;
+  style: CSSProperties;
+}
+
+export function useLook(appearance: AppearanceSettings | undefined, systemAccent: string | null): LookProps | null {
+  const prefersLight = usePrefersLight();
+  return useMemo(() => {
+    if (!appearance) return null;
+    const { theme, material, variables } = lookOf(appearance, systemAccent, prefersLight);
+    return { "data-look": true, "data-theme": theme, "data-material": material, style: variables as CSSProperties };
   }, [appearance, systemAccent, prefersLight]);
 }
 

@@ -1,0 +1,84 @@
+/* The dock's material, under the panels that add and edit the widgets (see dock.css for the dock itself). */
+.desk-surface {
+  --corner: 18px;
+  --fillet: 12px;
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+}
+
+.desk-surface[data-hidden] {
+  opacity: 0;
+}
+
+.desk-surface__body {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  border-radius: inherit;
+}
+
+.desk-surface__wall {
+  position: absolute;
+  inset: 0;
+  background-repeat: no-repeat;
+  background-size: 100vw 100vh;
+  filter: saturate(var(--backdrop-saturation, 1.4));
+}
+
+.desk-surface__tint {
+  position: absolute;
+  inset: 0;
+  background: var(--notch-surface);
+}
+
+.desk-surface__tint::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  opacity: var(--grain-opacity);
+  mix-blend-mode: screen;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+
+/* Wider than its panel by the two fillets. */
+.desk-surface[data-shape="rising"] {
+  inset: 0 calc(-1 * var(--fillet));
+  border-radius: 0;
+}
+
+.desk-surface[data-shape="rising"] .desk-surface__body,
+.desk-surface__rim {
+  clip-path: shape(
+    from 0 100%,
+    arc to var(--fillet) calc(100% - var(--fillet)) of var(--fillet) ccw,
+    line to var(--fillet) var(--corner),
+    arc to calc(var(--fillet) + var(--corner)) 0 of var(--corner) cw,
+    line to calc(100% - var(--fillet) - var(--corner)) 0,
+    arc to calc(100% - var(--fillet)) var(--corner) of var(--corner) cw,
+    line to calc(100% - var(--fillet)) calc(100% - var(--fillet)),
+    arc to 100% 100% of var(--fillet) ccw,
+    close
+  );
+}
+
+/* The light on the upper edge, as on the dock. */
+.desk-surface__rim {
+  position: absolute;
+  inset: -1px -1px 0;
+  background: linear-gradient(to bottom, var(--notch-rim) 0, transparent 70%);
+}
+
+/* Older engines: the panel without its fillets. */
+@supports not (clip-path: shape(from 0 0, line to 1px 1px)) {
+  .desk-surface[data-shape="rising"] .desk-surface__body {
+    inset: 0 var(--fillet);
+    border-radius: var(--corner) var(--corner) 0 0;
+  }
+
+  .desk-surface__rim {
+    display: none;
+  }
+}

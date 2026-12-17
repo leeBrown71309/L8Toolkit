@@ -108,6 +108,7 @@ texts! {
 
     TrayOpenSearch,
     TraySettings,
+    TrayEditWidgets,
     TrayInstallUpdate,
     TrayQuit,
 

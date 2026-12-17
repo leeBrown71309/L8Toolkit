@@ -27,6 +27,17 @@ export function StatusGlyph({ size = 16 }: GlyphProps) {
   );
 }
 
+/** A screen with widgets of several sizes on it. */
+export function DesktopGlyph({ size = 16 }: GlyphProps) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 256 256" fill="none" aria-hidden="true">
+      <rect x="32" y="48" width="192" height="160" rx="16" stroke="currentColor" strokeWidth="16" strokeLinejoin="round" />
+      <rect x="64" y="80" width="60" height="96" rx="12" fill="currentColor" />
+      <rect x="140" y="80" width="52" height="40" rx="12" fill="currentColor" />
+    </svg>
+  );
+}
+
 /** A screen with a dock of app icons resting on its bottom edge. */
 export function DockGlyph({ size = 16 }: GlyphProps) {
   return (

@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import type { CSSProperties, ReactNode } from "react";
 
 interface ToggleProps {
   checked: boolean;
@@ -95,6 +95,46 @@ export function Stepper({ label, value, min, max, unit, disabled = false, decrea
         +
       </button>
     </div>
+  );
+}
+
+interface SliderProps {
+  label: string;
+  value: number;
+  min: number;
+  max: number;
+  step: number;
+  unit: string;
+  disabled?: boolean;
+  /** While it slides, for a live preview. */
+  onSlide: (value: number) => void;
+  /** Once let go: what gets saved. */
+  onChange: (value: number) => void;
+}
+
+/** A value to find by eye, saved once the thumb is let go. */
+export function Slider({ label, value, min, max, step, unit, disabled = false, onSlide, onChange }: SliderProps) {
+  const text = `${value} ${unit}`;
+  const commit = (event: { currentTarget: HTMLInputElement }) => onChange(Number(event.currentTarget.value));
+  return (
+    <span className="slider">
+      <input
+        type="range"
+        className="slider__input"
+        min={min}
+        max={max}
+        step={step}
+        value={value}
+        disabled={disabled}
+        aria-label={label}
+        aria-valuetext={text}
+        style={{ "--level": `${((value - min) / (max - min)) * 100}%` } as CSSProperties}
+        onChange={(event) => onSlide(Number(event.target.value))}
+        onPointerUp={commit}
+        onKeyUp={commit}
+      />
+      <span className="slider__value">{text}</span>
+    </span>
   );
 }
 

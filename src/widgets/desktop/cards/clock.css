@@ -1,0 +1,522 @@
+/* The clock's designs. "digits" and the dial's hands are in desktop-cards.css. */
+.desk,
+.dash-grid {
+  --font-display: "Big Shoulders Variable", "Bahnschrift Condensed", var(--font-sans);
+  --font-stencil: "Big Shoulders Stencil Variable", var(--font-display);
+}
+
+.desk-clock-dial {
+  position: absolute;
+  inset: 12px;
+}
+
+.desk-clock-dial .desk-dial,
+.desk-duo__dial .desk-dial {
+  inset: 0;
+}
+
+.desk-dial__tick--minute {
+  stroke-width: 0.8;
+}
+
+.desk-dial[data-detailed] .desk-dial__tick:not(.desk-dial__tick--minute) {
+  stroke: var(--text-2);
+  stroke-width: 1.6;
+}
+
+.desk-dial[data-detailed] .desk-dial__hand--hours {
+  stroke-width: 4;
+}
+
+.desk-dial[data-detailed] .desk-dial__hand--minutes {
+  stroke-width: 2.8;
+}
+
+.desk-dial[data-detailed] .desk-dial__hand--seconds {
+  stroke-width: 1;
+}
+
+.desk-dial__number {
+  font-size: 8px;
+  font-weight: 500;
+  fill: var(--text-1);
+  text-anchor: middle;
+  dominant-baseline: central;
+}
+
+.desk-dial__date {
+  font-size: 9px;
+  font-weight: 600;
+  fill: var(--text-2);
+  text-anchor: middle;
+  dominant-baseline: central;
+}
+
+.desk-dial[data-detailed] .desk-dial__date {
+  font-size: 5.4px;
+}
+
+/* ---------- The time ---------- */
+/* Cut to the digits, top and bottom: fonts leave very different room around them. */
+.desk-time {
+  display: block;
+  width: max-content;
+  font-variant-numeric: tabular-nums lining-nums;
+  line-height: 1;
+  white-space: nowrap;
+  text-box: trim-both cap alphabetic;
+}
+
+.desk-time__colon {
+  display: inline-block;
+}
+
+.desk-time__seconds {
+  color: var(--text-3);
+}
+
+.desk-time__seconds > span {
+  display: inline-block;
+  text-align: center;
+}
+
+.desk-time__period {
+  margin-left: 0.3em;
+  font-size: 0.28em;
+  letter-spacing: 0;
+  color: var(--text-3);
+}
+
+/* ---------- Poster ---------- */
+.desk-poster {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+}
+
+.desk-poster__sheet {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+}
+
+.desk-poster__date {
+  margin-bottom: 0.62em;
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: 0.01em;
+}
+
+.desk-poster__foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  align-self: stretch;
+  margin-top: 16px;
+}
+
+.desk-poster[data-size="huge"] .desk-poster__foot {
+  margin-top: 22px;
+}
+
+.desk-poster__foot[data-alone] {
+  justify-content: center;
+}
+
+.desk-poster__weather {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  text-align: left;
+}
+
+.desk-poster__weather b,
+.desk-poster__weather small {
+  display: block;
+  line-height: 1.15;
+}
+
+.desk-poster__weather b {
+  font-size: 17px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+}
+
+.desk-poster__weather small {
+  font-size: 12px;
+  color: var(--text-2);
+}
+
+.desk-poster__gauges {
+  display: flex;
+  gap: 12px;
+}
+
+.desk-poster__gauge {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  align-items: center;
+}
+
+/* Part of the poster: they take its ink, not the accent. */
+.desk-poster__gauge .desk-ring {
+  width: 32px;
+}
+
+.desk-poster__gauge .desk-ring:not([data-alert]) .desk-ring__level {
+  stroke: var(--text-1);
+}
+
+.desk-poster__gauge .desk-ring__center {
+  font-size: 11px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.desk-poster__gauge small {
+  font-size: 10.5px;
+  font-weight: 500;
+  line-height: 1;
+  color: var(--text-2);
+}
+
+.desk-poster[data-size="huge"] .desk-poster__gauge .desk-ring {
+  width: 38px;
+}
+
+.desk-poster[data-size="huge"] .desk-poster__gauge .desk-ring__center {
+  font-size: 12.5px;
+}
+
+.desk-poster[data-size="huge"] .desk-poster__weather b {
+  font-size: 21px;
+}
+
+.desk-poster[data-size="huge"] .desk-poster__weather small {
+  font-size: 12.5px;
+}
+
+/* ---------- Clock and month ---------- */
+.desk-duo {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  grid-template-columns: 120px 1fr;
+  gap: 18px;
+  align-items: center;
+  padding: 0 16px 0 14px;
+}
+
+.desk-duo__dial {
+  position: relative;
+  aspect-ratio: 1;
+}
+
+.desk-duo__month b {
+  display: block;
+  margin: 0 0 3px 5px;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.2;
+  color: var(--accent-strong);
+}
+
+.desk-duo__month b::first-letter {
+  text-transform: uppercase;
+}
+
+.desk-duo__days {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  justify-items: center;
+}
+
+.desk-duo__days > * {
+  display: grid;
+  place-items: center;
+  width: 19px;
+  height: 16px;
+  font-size: 10.5px;
+  font-style: normal;
+  font-variant-numeric: tabular-nums;
+}
+
+.desk-duo__days i {
+  font-weight: 600;
+  color: var(--text-3);
+}
+
+.desk-duo__days [data-today] {
+  border-radius: 6px;
+  font-weight: 650;
+  color: var(--accent-ink);
+  text-shadow: none;
+  background: var(--accent);
+}
+
+.desk-duo[data-size="large"] {
+  grid-template-columns: 184px 1fr;
+  gap: 28px;
+  padding: 0 24px 0 22px;
+}
+
+.desk-duo[data-size="large"] .desk-duo__month b {
+  margin: 0 0 7px 8px;
+  font-size: 15px;
+}
+
+.desk-duo[data-size="large"] .desk-duo__days > * {
+  width: 27px;
+  height: 25px;
+  font-size: 13px;
+}
+
+.desk-duo[data-size="large"] .desk-duo__days [data-today] {
+  border-radius: 8px;
+}
+
+/* ---------- Flaps ---------- */
+.desk-flip {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  align-items: center;
+  justify-content: center;
+}
+
+.desk-flip__leaves {
+  display: flex;
+  gap: 8px;
+}
+
+.desk-flip__leaf {
+  position: relative;
+  width: calc(var(--leaf) * 1.16);
+  height: var(--leaf);
+  perspective: 420px;
+}
+
+.desk-flip__spoken {
+  position: absolute;
+  opacity: 0;
+}
+
+.desk-flip__half {
+  position: absolute;
+  right: 0;
+  left: 0;
+  height: calc(50% - 0.75px);
+  overflow: hidden;
+  font-variant-numeric: tabular-nums lining-nums;
+  text-shadow: none;
+  color: var(--text-1);
+  background: var(--leaf-top, #232328);
+  backface-visibility: hidden;
+}
+
+.desk-flip__half > span {
+  position: absolute;
+  right: 0;
+  left: 0;
+  display: grid;
+  place-items: center;
+  height: var(--leaf);
+}
+
+.desk-flip__half b {
+  font-weight: inherit;
+  line-height: 1;
+  text-box: trim-both cap alphabetic;
+}
+
+.desk-flip__half[data-side="top"] {
+  top: 0;
+  border-radius: 14px 14px 0 0;
+  transform-origin: 50% 100%;
+}
+
+.desk-flip__half[data-side="bottom"] {
+  bottom: 0;
+  border-radius: 0 0 14px 14px;
+  background: var(--leaf-bottom, #1b1b1f);
+  transform-origin: 50% 0;
+}
+
+.desk-flip__half[data-side="bottom"] > span {
+  bottom: 0;
+}
+
+html[data-theme="light"] .desk-flip__half {
+  --leaf-top: #ffffff;
+  --leaf-bottom: #f1f1ef;
+}
+
+.desk-card[data-bare="true"] .desk-flip__half,
+.gallery-card[data-bare="true"] .desk-flip__half {
+  --text-1: #f3f2ef;
+  --leaf-top: #232328;
+  --leaf-bottom: #1b1b1f;
+}
+
+.desk-flip__half[data-flap][data-side="top"] {
+  animation: desk-flap-down 240ms cubic-bezier(0.55, 0, 0.8, 0.45) forwards;
+}
+
+.desk-flip__half[data-flap][data-side="bottom"] {
+  animation: desk-flap-land 260ms cubic-bezier(0.2, 0.6, 0.35, 1) 240ms backwards;
+}
+
+@keyframes desk-flap-down {
+  to {
+    transform: rotateX(-90deg);
+  }
+}
+
+@keyframes desk-flap-land {
+  from {
+    transform: rotateX(90deg);
+  }
+}
+
+.desk-flip__leaf em {
+  position: absolute;
+  top: 8px;
+  left: 10px;
+  font-size: 11px;
+  font-style: normal;
+  font-weight: 600;
+  color: var(--text-3);
+}
+
+.desk-flip__date {
+  font-size: 14px;
+  color: var(--text-2);
+}
+
+.desk-flip__date::first-letter,
+.desk-stack__date b::first-letter,
+.desk-seconds__date::first-letter {
+  text-transform: uppercase;
+}
+
+/* ---------- Hours over minutes ---------- */
+.desk-stack {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: stretch;
+  justify-content: space-between;
+}
+
+.desk-stack[data-alone] {
+  justify-content: center;
+}
+
+.desk-stack__time {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  text-align: center;
+}
+
+.desk-stack__time span {
+  display: block;
+  font-variant-numeric: tabular-nums lining-nums;
+  line-height: 1;
+  text-box: trim-both cap alphabetic;
+}
+
+.desk-stack__time span + span {
+  color: var(--accent);
+}
+
+.desk-stack__side {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  justify-content: space-between;
+}
+
+.desk-stack__seconds {
+  font-variant-numeric: tabular-nums lining-nums;
+  line-height: 1;
+  text-box: trim-start cap alphabetic;
+}
+
+.desk-stack__date {
+  font-size: 12px;
+  line-height: 1.35;
+  text-align: right;
+  color: var(--text-2);
+}
+
+.desk-stack__date b {
+  display: block;
+  font-weight: 600;
+  color: var(--text-1);
+}
+
+.desk-stack[data-size="large"] .desk-stack__date {
+  font-size: 15px;
+}
+
+/* ---------- Seconds ---------- */
+.desk-seconds {
+  position: absolute;
+  inset: 11px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+}
+
+.desk-seconds svg {
+  position: absolute;
+  inset: 0;
+}
+
+.desk-seconds line {
+  stroke: var(--fill-4);
+  stroke-width: 1.7;
+  stroke-linecap: round;
+  transition: stroke 200ms ease;
+}
+
+.desk-seconds line[data-lit] {
+  stroke: var(--accent);
+}
+
+.desk-seconds__date {
+  margin-top: 9px;
+  font-size: 11px;
+  line-height: 1.1;
+  color: var(--text-2);
+}
+
+.desk-seconds[data-size="large"] {
+  inset: 20px;
+}
+
+.desk-seconds[data-size="large"] line {
+  stroke-width: 1.3;
+}
+
+.desk-seconds[data-size="large"] .desk-seconds__date {
+  margin-top: 20px;
+  font-size: 15px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .desk-flip__half[data-flap][data-side="top"] {
+    display: none;
+  }
+
+  .desk-flip__half[data-flap][data-side="bottom"] {
+    animation: none;
+  }
+}

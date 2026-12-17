@@ -27,7 +27,9 @@ html[data-window="notch"] body,
 html[data-window="dock"],
 html[data-window="dock"] body,
 html[data-window="dock-popover"],
-html[data-window="dock-popover"] body {
+html[data-window="dock-popover"] body,
+html[data-window="desktop"],
+html[data-window="desktop"] body {
   background: transparent;
   overflow: hidden;
 }

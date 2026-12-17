@@ -1,0 +1,58 @@
+/*
+ * The user's picture in the Start panel, and in the small panel of the
+ * settings. The frame it stands in gives its measures:
+ *   --picture-pop     how far it comes out of the frame, by the top
+ *   --picture-frame   the frame's height
+ *   --picture-width   its width at 100 %, at most
+ *   --picture-radius  the frame's lower corners
+ *
+ * At 100 % it is as tall as the frame plus what comes out of it. Larger, its
+ * top stays there and its bottom goes down behind the frame's edge: the head
+ * never runs over the search bar, however large the figure. Smaller, it
+ * stands on the edge.
+ */
+
+.start-picture {
+  position: absolute;
+  z-index: -1;
+  inset: calc(var(--picture-pop) * -1) 0 0;
+  /* Open at the top, cut by the frame elsewhere. */
+  overflow: clip;
+  border-radius: 0 0 var(--picture-radius) var(--picture-radius);
+  pointer-events: none;
+}
+
+.start-picture__image {
+  --fitting: min(var(--picture-frame) + var(--picture-pop), var(--picture-width) / var(--picture-ratio));
+  --height: calc(var(--fitting) * var(--picture-scale));
+
+  position: absolute;
+  top: max(0px, 100% - var(--height));
+  left: 50%;
+  width: calc(var(--height) * var(--picture-ratio));
+  max-width: none;
+  height: var(--height);
+  translate: -50% 0;
+  user-select: none;
+  /* Lifts it off the panel. */
+  filter: drop-shadow(0 10px 22px rgb(0 0 0 / 0.38));
+  animation: start-picture-in 420ms var(--ease-out);
+}
+
+/* A shadow would be computed again at every frame. */
+.start-picture[data-animated] .start-picture__image {
+  filter: none;
+}
+
+@keyframes start-picture-in {
+  from {
+    opacity: 0;
+    transform: translateY(18px) scale(0.985);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .start-picture__image {
+    animation: none;
+  }
+}

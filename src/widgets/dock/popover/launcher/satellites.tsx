@@ -42,7 +42,7 @@ export function Floating({ order, className = "", children }: FloatingProps) {
   );
 }
 
-const QUICK_ACCESS: { action: StartAction; labelKey: MessageKey; icon: Icon }[] = [
+export const QUICK_ACCESS: { action: StartAction; labelKey: MessageKey; icon: Icon }[] = [
   { action: "settings", labelKey: "launcher.settings", icon: GearSix },
   { action: "documents", labelKey: "launcher.documents", icon: FileText },
   { action: "pictures", labelKey: "launcher.pictures", icon: Image },
@@ -157,27 +157,33 @@ interface PowerOrbProps {
   onToggle: () => void;
 }
 
+/** Lock, sleep, sign out, restart, shut down. */
+export function PowerMenu() {
+  const { t } = useI18n();
+  return (
+    <div className="launcher-power__menu" role="menu" aria-label={t("launcher.power")}>
+      {POWER_ACTIONS.map(({ action, labelKey, icon: Glyph }) => (
+        <button
+          key={action}
+          type="button"
+          role="menuitem"
+          className="launcher-power__item"
+          onClick={() => runAction(action)}
+        >
+          <Glyph size={16} />
+          {t(labelKey)}
+        </button>
+      ))}
+    </div>
+  );
+}
+
 /** The power orb, and its choices rising above it when open. */
 export function PowerOrb({ open, onToggle }: PowerOrbProps) {
   const { t } = useI18n();
   return (
     <div className="launcher-power">
-      {open && (
-        <div className="launcher-power__menu" role="menu" aria-label={t("launcher.power")}>
-          {POWER_ACTIONS.map(({ action, labelKey, icon: Glyph }) => (
-            <button
-              key={action}
-              type="button"
-              role="menuitem"
-              className="launcher-power__item"
-              onClick={() => runAction(action)}
-            >
-              <Glyph size={16} />
-              {t(labelKey)}
-            </button>
-          ))}
-        </div>
-      )}
+      {open && <PowerMenu />}
       <button
         type="button"
         className="launcher-orb launcher-orb--power"

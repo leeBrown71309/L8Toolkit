@@ -3,39 +3,50 @@ import { getCurrentWebviewWindow } from "@tauri-apps/api/webviewWindow";
 
 import { createPreviewBackend } from "./preview-backend";
 import type {
-  DockIcon,
-  ItemAction,
-  StackEntry,
-  AppAudio,
-  AudioFlow,
   AccentLanguage,
   AccentPreviewRow,
   ActionOutcome,
+  AppAudio,
   AppSettings,
+  AudioFlow,
+  DesktopItem,
+  DesktopSnapshot,
+  DesktopWidget,
   DisplayControl,
   DisplayView,
+  DockIcon,
   DockMenuAction,
   DockSnapshot,
   DrawnRect,
+  DriveUsage,
   ExecuteAction,
+  Forecast,
+  ItemAction,
+  Lyrics,
   NotchSnapshot,
   NowPlaying,
   PlaybackRequest,
   PowerMode,
+  PowerStatus,
   PreviewSlot,
   RecentView,
   SearchResult,
   SearchSection,
   SettingsSnapshot,
+  StackEntry,
   StartAction,
+  StartImageFile,
   StatusAreaSnapshot,
   StatusItem,
   SystemPage,
   TimerRequest,
   TimerSnapshot,
+  TrackQuery,
   TrayClick,
   UpdateState,
+  Vitals,
   VolumeState,
+  WeatherPlace,
   WifiScan,
 } from "./types";
 
@@ -98,6 +109,14 @@ export const BACKEND_EVENTS = {
   statusTray: "status-area:tray",
   /** The Bluetooth radio or a paired device changed (BluetoothSnapshot). */
   statusBluetooth: "status-area:bluetooth",
+  /** Where the desktop widgets should be now (DesktopStage). */
+  desktopStage: "desktop:stage",
+  /** A press beside the widgets: the open menu or group folds. */
+  desktopDismiss: "desktop:dismiss",
+  /** The pointer left the widgets: names shown on hover go away. */
+  desktopPointerLeft: "desktop:pointer-left",
+  /** The notch swells (true) while the desktop widgets come out of it or go back in. */
+  notchSwell: "notch:swell",
 } as const;
 
 export type Unlisten = () => void;
@@ -142,6 +161,12 @@ export interface Backend {
   dockOpenStart(anchorX: number): Promise<void>;
   /** Every installed app, by name. */
   startAllApps(): Promise<SearchResult[]>;
+  /** Brings an app of the Start panel's recent row forward, or starts it again. */
+  startOpenRecent(id: string): Promise<void>;
+  /** The picture of the Start panel, read from this file. */
+  startImage(path: string): Promise<StartImageFile>;
+  /** Opens Settings where the Start panel's picture is chosen. */
+  startOpenSettings(): Promise<void>;
   /** The dock's page has drawn itself: Rust can show its window. */
   dockReady(): Promise<void>;
   /** Right-click on an app of the dock, or beside it (null); `anchorX`: the icon's centre (CSS px). */
@@ -245,6 +270,39 @@ export interface Backend {
   statusAreaConnectWifi(adapter: string | null, ssid: string): Promise<void>;
   statusAreaDisconnectWifi(adapter: string | null): Promise<void>;
   statusAreaSetWifi(adapter: string | null, on: boolean): Promise<void>;
+  desktopState(): Promise<DesktopSnapshot>;
+  /** The widgets' page has drawn itself: Rust can show its window. */
+  desktopReady(): Promise<void>;
+  /** The widgets finished leaving: their window goes back down, or away. */
+  desktopSettled(): Promise<void>;
+  /**
+   * Where the widgets are: at the desktop's level the pointer goes through
+   * everywhere else. `dismissable`: a press elsewhere must fold a menu or a group.
+   */
+  desktopHitArea(rects: DrawnRect[], dismissable: boolean): Promise<void>;
+  desktopSaveLayout(widgets: DesktopWidget[]): Promise<void>;
+  /** Starts or ends the arranging of the widgets, always in front of the windows. */
+  desktopSetEditing(editing: boolean): Promise<void>;
+  /** Widgets brought in front go back where they came from. */
+  desktopSendBack(): Promise<void>;
+  /** What lies on the user's Desktop. */
+  desktopItems(): Promise<DesktopItem[]>;
+  /** Opens something one of the groups holds. */
+  desktopOpenItem(target: string): Promise<void>;
+  desktopOpenSettings(): Promise<void>;
+  desktopSwellNotch(swollen: boolean): Promise<void>;
+  /** How busy the PC is; a rate needs two readings, so the first one takes a moment. */
+  desktopVitals(): Promise<Vitals>;
+  desktopDrives(): Promise<DriveUsage[]>;
+  desktopPower(): Promise<PowerStatus | null>;
+  /** The lyrics of a track; null when nobody wrote them down. */
+  lyricsFor(track: TrackQuery): Promise<Lyrics | null>;
+  /** The same lines in another language; null when they are in it already. */
+  lyricsTranslate(lines: string[], language: string): Promise<string[] | null>;
+  /** The weather of the city in the settings; null until one is chosen. */
+  weatherForecast(): Promise<Forecast | null>;
+  /** Cities of that name, described in `language` ("fr"). */
+  weatherSearch(query: string, language: string): Promise<WeatherPlace[]>;
   /** Files are dragged onto the idle notch: open it to receive them. */
   recentsList(): Promise<RecentView[]>;
   displaysList(): Promise<DisplayView[]>;
@@ -306,6 +364,9 @@ const tauriBackend: Backend = {
   dockState: () => invoke("dock_state"),
   dockActivate: (id) => invoke("dock_activate", { id }),
   dockOpenStart: (anchorX) => invoke("dock_open_start", { anchorX }),
+  startOpenRecent: (id) => invoke("start_open_recent", { id }),
+  startImage: (path) => invoke("start_image", { path }),
+  startOpenSettings: () => invoke("start_open_settings"),
   startAllApps: () => invoke("start_all_apps"),
   dockReady: () => invoke("dock_ready"),
   dockContextMenu: (id, anchorX) => invoke("dock_context_menu", { id, anchorX }),
@@ -365,6 +426,24 @@ const tauriBackend: Backend = {
   statusAreaConnectWifi: (adapter, ssid) => invoke("status_area_connect_wifi", { adapter, ssid }),
   statusAreaDisconnectWifi: (adapter) => invoke("status_area_disconnect_wifi", { adapter }),
   statusAreaSetWifi: (adapter, on) => invoke("status_area_set_wifi", { adapter, on }),
+  desktopState: () => invoke("desktop_state"),
+  desktopReady: () => invoke("desktop_ready"),
+  desktopSettled: () => invoke("desktop_settled"),
+  desktopHitArea: (rects, dismissable) => invoke("desktop_hit_area", { rects, dismissable }),
+  desktopSaveLayout: (widgets) => invoke("desktop_save_layout", { widgets }),
+  desktopSetEditing: (editing) => invoke("desktop_set_editing", { editing }),
+  desktopSendBack: () => invoke("desktop_send_back"),
+  desktopItems: () => invoke("desktop_items"),
+  desktopOpenItem: (target) => invoke("desktop_open_item", { target }),
+  desktopOpenSettings: () => invoke("desktop_open_settings"),
+  desktopSwellNotch: (swollen) => invoke("desktop_swell_notch", { swollen }),
+  desktopVitals: () => invoke("desktop_vitals"),
+  desktopDrives: () => invoke("desktop_drives"),
+  desktopPower: () => invoke("desktop_power"),
+  lyricsFor: (track) => invoke("lyrics_for", { track }),
+  lyricsTranslate: (lines, language) => invoke("lyrics_translate", { lines, language }),
+  weatherForecast: () => invoke("weather_forecast"),
+  weatherSearch: (query, language) => invoke("weather_search", { query, language }),
   recentsList: () => invoke("recents_list"),
   displaysList: () => invoke("displays_list"),
   displaysRefresh: () => invoke("displays_refresh"),

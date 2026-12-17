@@ -22,6 +22,7 @@ import { DockPreviews, fitPreviews } from "./dock-previews";
 import { GroupDock } from "./group-dock";
 import { ItemMenu } from "./item-menu";
 import { StackGroupDock, StackGroupFloat, useStackPanel } from "./stack-group-dock";
+import { loadStartImage } from "./launcher/dashboard/start-image";
 import { Launcher } from "./launcher/launcher";
 import { StackFan } from "./stack-fan";
 import { DesktopsMenu, StartMenu } from "./system-menus";
@@ -30,8 +31,6 @@ import "./popover.css";
 
 /** Room around the card for its shadow, in CSS px (the window is that much larger). */
 const WINDOW_PADDING = 16;
-/** The timer's default focus period, until the settings arrive. */
-const DEFAULT_FOCUS_MINUTES = 25;
 /** The previews' card grows, shrinks and moves to the next app's previews. */
 const MORPH_MS = 260;
 const MORPH_EASING = "cubic-bezier(0.23, 1, 0.32, 1)";
@@ -186,6 +185,12 @@ export function DockPopover() {
     setClosing(generation);
   });
 
+  // The Start panel's picture is read ahead: it opens with the panel, not after it.
+  const startImage = settings?.settings.dock.startCenter === "image" ? settings.settings.dock.startImage : null;
+  useEffect(() => {
+    if (startImage) loadStartImage(startImage).catch((error: unknown) => console.warn("No Start picture", error));
+  }, [startImage]);
+
   useEffect(() => {
     backend.dockPopoverReady().catch((error: unknown) => console.error("Cannot start the dock popover", error));
     const block = (event: Event) => event.preventDefault();
@@ -332,7 +337,7 @@ export function DockPopover() {
         backdrop={content.value.backdrop}
         dockHeight={content.value.dockHeight}
         leaving={closing === content.generation}
-        focusMinutes={settings?.settings.timer.focusMinutes ?? DEFAULT_FOCUS_MINUTES}
+        settings={settings?.settings ?? null}
         shown={isShown}
         onClose={close}
       />

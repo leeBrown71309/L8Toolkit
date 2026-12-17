@@ -31,11 +31,6 @@
 
   /* Overridden at runtime from the settings (see use-appearance.ts). */
   --accent: #ec9a55;
-  --accent-soft: color-mix(in srgb, var(--accent) 15%, transparent);
-  --accent-line: color-mix(in srgb, var(--accent) 34%, transparent);
-  --accent-glow: color-mix(in srgb, var(--accent) 55%, transparent);
-  --accent-strong: color-mix(in oklab, var(--accent), white 18%);
-  --accent-warmth: color-mix(in srgb, var(--accent) 7%, transparent);
 
   /* The idle notch is black: it stands for the camera housing (unless the
      user lets the folded shapes follow the light theme, see below). */
@@ -48,6 +43,20 @@
   --idle-ink-dim: rgb(243 242 239 / 0.7);
   --idle-ink-faint: rgb(243 242 239 / 0.58);
   --idle-edge-light: rgb(255 255 255 / 0.22);
+}
+
+/*
+ * A part of a page can have an appearance of its own (`data-look`, see
+ * useLook): whatever derives from another token is declared again there, or
+ * it would keep the value computed on <html>.
+ */
+:root,
+[data-look] {
+  --accent-soft: color-mix(in srgb, var(--accent) 15%, transparent);
+  --accent-line: color-mix(in srgb, var(--accent) 34%, transparent);
+  --accent-glow: color-mix(in srgb, var(--accent) 55%, transparent);
+  --accent-strong: color-mix(in oklab, var(--accent), white 18%);
+  --accent-warmth: color-mix(in srgb, var(--accent) 7%, transparent);
 }
 
 /* Light theme with "folded shape follows the theme": the idle notch and the
@@ -63,7 +72,8 @@ html[data-theme="light"][data-compact="follow"] {
 
 /* ---------- Dark: Obsidian ---------- */
 :root,
-html[data-theme="dark"] {
+html[data-theme="dark"],
+[data-look][data-theme="dark"] {
   color-scheme: dark;
 
   --ink-1: #0b0b0d;
@@ -101,7 +111,8 @@ html[data-theme="dark"] {
 }
 
 /* ---------- Light: Porcelain ---------- */
-html[data-theme="light"] {
+html[data-theme="light"],
+[data-look][data-theme="light"] {
   color-scheme: light;
 
   --ink-1: #f6f6f4;
@@ -141,14 +152,16 @@ html[data-theme="light"] {
 }
 
 /* ---------- Materials (open panel only) ---------- */
-html[data-material="translucent"] {
+html[data-material="translucent"],
+[data-look][data-material="translucent"] {
   --notch-surface-top: color-mix(in srgb, var(--ink-1) 76%, transparent);
   --notch-surface: var(--notch-surface-top);
   --grain-opacity: 0;
 }
 
 /* Mica: the wallpaper heavily blurred under a strong tint, calm and opaque. */
-html[data-material="mica"] {
+html[data-material="mica"],
+[data-look][data-material="mica"] {
   --notch-surface-top: color-mix(in srgb, var(--ink-1) 66%, transparent);
   --notch-surface: var(--notch-surface-top);
   --backdrop-blur: 70px;
@@ -157,7 +170,8 @@ html[data-material="mica"] {
 }
 
 /* Acrylic: what is behind, frosted, with its characteristic fine noise. */
-html[data-material="acrylic"] {
+html[data-material="acrylic"],
+[data-look][data-material="acrylic"] {
   --notch-surface-top: color-mix(in srgb, var(--ink-1) 52%, transparent);
   --notch-surface: var(--notch-surface-top);
   --backdrop-blur: 26px;

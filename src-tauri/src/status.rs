@@ -3,7 +3,7 @@
 use serde::Serialize;
 use tauri::{AppHandle, Manager};
 
-use crate::hotkey::HotkeyState;
+use crate::hotkey::{HotkeyAction, HotkeyState};
 use crate::search::SearchService;
 use crate::window_effects;
 
@@ -11,6 +11,8 @@ use crate::window_effects;
 #[serde(rename_all = "camelCase")]
 pub struct AppStatus {
     pub hotkey_error: Option<String>,
+    /// Same for the desktop widgets' shortcut.
+    pub desktop_hotkey_error: Option<String>,
     pub apps_indexed: usize,
     pub files_indexed: usize,
     pub indexing_files: bool,
@@ -24,7 +26,8 @@ pub struct AppStatus {
 pub fn current(app: &AppHandle) -> AppStatus {
     let search = app.state::<SearchService>();
     AppStatus {
-        hotkey_error: app.state::<HotkeyState>().last_error(),
+        hotkey_error: app.state::<HotkeyState>().last_error(HotkeyAction::Spotlight),
+        desktop_hotkey_error: app.state::<HotkeyState>().last_error(HotkeyAction::DesktopWidgets),
         apps_indexed: search.app_count(),
         files_indexed: search.file_count(),
         indexing_files: search.is_indexing_files(),

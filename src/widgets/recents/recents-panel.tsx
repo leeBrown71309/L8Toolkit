@@ -12,18 +12,28 @@ import {
   Tray,
   X,
 } from "@phosphor-icons/react";
-import { Fragment, useCallback, useEffect, useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type KeyboardEvent,
+  type PointerEvent,
+  type Ref,
+} from "react";
 
 import { useI18n } from "../../i18n/i18n-context";
 import { backend, describeError } from "../../shared/backend";
 import type { RecentView } from "../../shared/types";
 import { useShellIcon } from "../../shared/use-shell-icon";
 import { isDragGesture, relativeAge } from "./recents-time";
+import { useCarousel } from "./use-carousel";
 
 import "./recents-panel.css";
 
 const COPIED_FEEDBACK_MS = 1100;
-/** One row of cards: up/down move like left/right. */
+/** One line of cards: up/down move like left/right. */
 const STEP_KEYS: Record<string, number> = { ArrowLeft: -1, ArrowUp: -1, ArrowRight: 1, ArrowDown: 1 };
 const ERROR_DURATION_MS = 3200;
 /** Fake password length: the real length is never hinted. */
@@ -40,13 +50,15 @@ interface RecentsPanelProps {
 
 /**
  * The Recents tab: what was copied, captured or dropped on the notch lately.
- * Click copies an item again, dragging it drops it into any app. Pinned
- * items lead the strip, set apart by a thin divider.
+ * A carousel: the selected card stands in front, the others recede on both
+ * sides. Clicking a side card brings it to the front, clicking the front card
+ * copies it again, dragging any card drops it into an app. Pinned items come
+ * first, on the left.
  */
 export function RecentsPanel({ items, isActive, dropActive, onClose, onEngaged }: RecentsPanelProps) {
   const { t } = useI18n();
   const rootRef = useRef<HTMLDivElement>(null);
-  const stripRef = useRef<HTMLDivElement>(null);
+  const stageRef = useRef<HTMLDivElement>(null);
   const [selectedIndex, setSelected] = useState(0);
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -61,15 +73,16 @@ export function RecentsPanel({ items, isActive, dropActive, onClose, onEngaged }
   }, [isActive]);
 
   // A new item arrives right after the pinned ones: the selection goes there.
+  // Before the paint, so the carousel only ever heads for one place.
   const newestId = items.find((item) => !item.pinned)?.id;
-  useEffect(() => {
+  useLayoutEffect(() => {
     setSelected(pinnedCount);
     // Only the arrival matters here, not every pin change.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [newestId]);
 
   // Declared after the effect above so it wins when a pin moves a card.
-  useEffect(() => {
+  useLayoutEffect(() => {
     const followed = followRef.current;
     if (!followed) return;
     const index = items.findIndex((item) => item.id === followed);
@@ -79,29 +92,14 @@ export function RecentsPanel({ items, isActive, dropActive, onClose, onEngaged }
     }
   }, [items]);
 
-  // The selected card stays in view, whether it moved by key or by click.
-  const selectedId = items[selected]?.id;
-  useEffect(() => {
-    if (!selectedId) return;
-    stripRef.current
-      ?.querySelector(`#recent-${CSS.escape(selectedId)}`)
-      ?.scrollIntoView({ block: "nearest", inline: "nearest" });
-  }, [selectedId]);
+  // From the latest value: key repeat can fire twice before a render.
+  const last = items.length - 1;
+  const step = useCallback(
+    (by: number) => setSelected((index) => Math.max(0, Math.min(last, Math.min(index, last) + by))),
+    [last],
+  );
 
-  // The strip only scrolls sideways: a plain mouse wheel scrolls it too
-  // (no Shift needed). Native listener, React's wheel events are passive.
-  const hasItems = items.length > 0;
-  useEffect(() => {
-    const strip = stripRef.current;
-    if (!strip) return;
-    const handleWheel = (event: WheelEvent) => {
-      if (Math.abs(event.deltaY) <= Math.abs(event.deltaX)) return;
-      event.preventDefault();
-      strip.scrollBy({ left: event.deltaY });
-    };
-    strip.addEventListener("wheel", handleWheel, { passive: false });
-    return () => strip.removeEventListener("wheel", handleWheel);
-  }, [hasItems]);
+  const cardRef = useCarousel(stageRef, { ids: items.map((item) => item.id), selected, isActive, onStep: step });
 
   useEffect(() => {
     if (!copiedId) return;
@@ -145,15 +143,13 @@ export function RecentsPanel({ items, isActive, dropActive, onClose, onEngaged }
     const current = items[selected];
     // Alt+arrows and Alt+digits switch widgets.
     if (event.altKey || !current) return;
-    const step = STEP_KEYS[event.key];
-    if (step !== undefined) {
+    const direction = STEP_KEYS[event.key];
+    if (direction !== undefined) {
       event.preventDefault();
-      // From the latest value: key repeat can fire twice before a render.
-      const last = items.length - 1;
-      setSelected((index) => Math.max(0, Math.min(last, Math.min(index, last) + step)));
+      step(direction);
     } else if (event.key === "Home" || event.key === "End") {
       event.preventDefault();
-      setSelected(event.key === "Home" ? 0 : items.length - 1);
+      setSelected(event.key === "Home" ? 0 : last);
     } else if (event.key === "Enter") {
       event.preventDefault();
       if (event.ctrlKey) {
@@ -193,29 +189,29 @@ export function RecentsPanel({ items, isActive, dropActive, onClose, onEngaged }
         <EmptyState />
       ) : (
         <div
-          ref={stripRef}
-          className="recents__strip"
+          ref={stageRef}
+          className="recents__stage"
           role="listbox"
           aria-label={t("recents.list")}
           aria-activedescendant={items[selected] ? `recent-${items[selected].id}` : undefined}
         >
           {items.map((item, index) => (
-            <Fragment key={item.id}>
-              {index === pinnedCount && pinnedCount > 0 && <span className="recents__divider" aria-hidden="true" />}
-              <RecentCard
-                item={item}
-                selected={index === selected}
-                copied={copiedId === item.id}
-                onCopy={() => {
-                  setSelected(index);
-                  copy(item.id);
-                }}
-                onOpen={() => open(item.id)}
-                onRemove={() => remove(item.id)}
-                onTogglePin={() => togglePin(item)}
-                onDragStart={() => startDrag(item.id)}
-              />
-            </Fragment>
+            <RecentCard
+              key={item.id}
+              cardRef={cardRef(item.id)}
+              item={item}
+              selected={index === selected}
+              copied={copiedId === item.id}
+              onSelect={() => {
+                onEngaged();
+                setSelected(index);
+              }}
+              onCopy={() => copy(item.id)}
+              onOpen={() => open(item.id)}
+              onRemove={() => remove(item.id)}
+              onTogglePin={() => togglePin(item)}
+              onDragStart={() => startDrag(item.id)}
+            />
           ))}
         </div>
       )}
@@ -236,9 +232,11 @@ export function RecentsPanel({ items, isActive, dropActive, onClose, onEngaged }
 }
 
 interface RecentCardProps {
+  cardRef: Ref<HTMLDivElement>;
   item: RecentView;
   selected: boolean;
   copied: boolean;
+  onSelect: () => void;
   onCopy: () => void;
   onOpen: () => void;
   onRemove: () => void;
@@ -246,7 +244,18 @@ interface RecentCardProps {
   onDragStart: () => void;
 }
 
-function RecentCard({ item, selected, copied, onCopy, onOpen, onRemove, onTogglePin, onDragStart }: RecentCardProps) {
+function RecentCard({
+  cardRef,
+  item,
+  selected,
+  copied,
+  onSelect,
+  onCopy,
+  onOpen,
+  onRemove,
+  onTogglePin,
+  onDragStart,
+}: RecentCardProps) {
   const { t } = useI18n();
   const press = useRef<{ x: number; y: number; dragged: boolean } | null>(null);
   const age = relativeAge(item.createdAtMs);
@@ -256,7 +265,8 @@ function RecentCard({ item, selected, copied, onCopy, onOpen, onRemove, onToggle
   const preview = item.kind === "image" || filePreview;
 
   // Pressing and moving a few pixels hands the item to a Windows drag, so it
-  // can be dropped into any app; a press without movement is a click (copy).
+  // can be dropped into any app; a press without movement is a click:
+  // a side card comes to the front, the front card is copied.
   const handlePointerDown = (event: PointerEvent<HTMLDivElement>) => {
     if (event.button !== 0 || (event.target as HTMLElement).closest(".recent-card__action")) return;
     press.current = { x: event.clientX, y: event.clientY, dragged: false };
@@ -272,18 +282,21 @@ function RecentCard({ item, selected, copied, onCopy, onOpen, onRemove, onToggle
   const handlePointerUp = () => {
     const start = press.current;
     press.current = null;
-    if (start && !start.dragged) onCopy();
+    if (!start || start.dragged) return;
+    if (selected) onCopy();
+    else onSelect();
   };
 
   const label = cardLabel(item, t);
   return (
     <div
+      ref={cardRef}
       id={`recent-${item.id}`}
       className="recent-card"
       role="option"
       aria-selected={selected}
       aria-label={label}
-      title={t("recents.cardHint")}
+      title={t(selected ? "recents.cardHint" : "recents.sideCardHint")}
       data-kind={item.kind}
       data-preview={preview}
       data-pinned={item.pinned}
@@ -295,23 +308,26 @@ function RecentCard({ item, selected, copied, onCopy, onOpen, onRemove, onToggle
         press.current = null;
       }}
     >
-      <div className="recent-card__body">
-        <CardContent item={item} />
-      </div>
-      <div className="recent-card__meta">
-        {item.pinned && (
-          <span className="recent-card__pin-mark" aria-label={t("recents.pinned")}>
-            <PushPin size={11} weight="fill" />
+      <div className="recent-card__face">
+        <div className="recent-card__body">
+          <CardContent item={item} />
+        </div>
+        <div className="recent-card__meta">
+          {item.pinned && (
+            <span className="recent-card__pin-mark" aria-label={t("recents.pinned")}>
+              <PushPin size={11} weight="fill" />
+            </span>
+          )}
+          <OriginIcon item={item} />
+          <span className="recent-card__meta-text">
+            {item.sensitive && item.sourceApp
+              ? item.sourceApp
+              : filePreview
+                ? filesLabel(item)
+                : t(age.key, { count: String(age.count) })}
           </span>
-        )}
-        <OriginIcon item={item} />
-        <span className="recent-card__meta-text">
-          {item.sensitive && item.sourceApp
-            ? item.sourceApp
-            : filePreview
-              ? filesLabel(item)
-              : t(age.key, { count: String(age.count) })}
-        </span>
+        </div>
+        <div className="recent-card__shade" />
       </div>
       <div className="recent-card__actions">
         <button
@@ -333,10 +349,15 @@ function RecentCard({ item, selected, copied, onCopy, onOpen, onRemove, onToggle
           <X size={13} weight="bold" />
         </button>
       </div>
+      {/* The whole front card copies: the badge shows it, then unrolls "Copied". */}
       <div className="recent-card__copied" data-visible={copied} aria-hidden={!copied}>
-        <Check size={18} weight="bold" />
         {t("recents.copied")}
       </div>
+      {!missing && (
+        <span className="recent-card__check" aria-hidden="true">
+          <Check size={13} weight="bold" />
+        </span>
+      )}
     </div>
   );
 }

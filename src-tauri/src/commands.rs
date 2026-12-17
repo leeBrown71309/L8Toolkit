@@ -7,23 +7,27 @@ use crate::actions::{self, ActionOutcome, ExecuteAction};
 use crate::audio::{self, AudioVisualizer};
 use crate::backdrop::WallpaperCache;
 use crate::displays::{self, Control, DisplayView, DisplaysService};
+use crate::desktop::{self, DesktopItem, DesktopSnapshot, DesktopWidget, Vitals};
 use crate::dock;
 use crate::i18n::{tr, Text};
 use crate::icons::IconService;
 use crate::indexer;
+use crate::lyrics::{self, Lyrics, TrackQuery};
 use crate::media::{MediaService, NowPlaying, PlaybackRequest};
 use crate::notch::{self, NotchController, NotchSnapshot};
-use crate::platform::{self, ShellVerb};
+use crate::platform::{self, DriveUsage, PowerStatus, ShellVerb};
 use crate::quick_accent::{self, AccentLanguage, AccentPreviewRow};
 use crate::recents::{self, RecentView, RecentsService};
 use crate::search::{SearchResult, SearchSection, SearchService};
-use crate::settings::{AppSettings, SettingsStore};
+use crate::settings::{AppSettings, SettingsStore, WeatherPlace};
 use crate::settings_sync::{self, SettingsSnapshot};
-use crate::settings_window;
+use crate::settings_window::{self, SettingsSection};
+use crate::start_image::{self, StartImage};
 use crate::status_area::{self, bluetooth, network, sound, tray, DrawnRect, StatusAreaSnapshot, SystemPage};
 use crate::timer::{self, TimerRequest, TimerService, TimerSnapshot};
 use crate::updates::{self, UpdateService, UpdateState};
 use crate::usage::UsageStore;
+use crate::weather::{self, Forecast};
 
 const FREQUENT_ITEMS_LIMIT: usize = 6;
 
@@ -235,6 +239,29 @@ pub async fn dock_open_start(app: AppHandle, window: tauri::WebviewWindow, ancho
 #[tauri::command]
 pub fn start_all_apps(app: AppHandle) -> Vec<crate::search::SearchResult> {
     crate::start::all_apps(&app)
+}
+
+/// An app of the Start panel's recent row.
+#[tauri::command]
+pub fn start_open_recent(app: AppHandle, id: String) {
+    dock::open_recent_app(&app, &id);
+}
+
+/// The picture of the Start panel's dashboard. The page names the file: one
+/// just picked in the settings is shown before that choice is saved.
+#[tauri::command]
+pub async fn start_image(path: String) -> Result<StartImage, String> {
+    tauri::async_runtime::spawn_blocking(move || start_image::read(std::path::Path::new(&path)))
+        .await
+        .map_err(|error| format!("Image task failed: {error}"))?
+}
+
+/// The Start panel asks for its own settings (no picture chosen yet).
+#[tauri::command]
+pub async fn start_open_settings(app: AppHandle) -> Result<(), String> {
+    dock::close_popover(&app, false);
+    settings_window::open_section(&app, SettingsSection::Dock);
+    Ok(())
 }
 
 /// Right-click on an app of the dock (`id`), or beside the apps (None);
@@ -711,4 +738,127 @@ pub fn recents_pin(app: AppHandle, id: String, pinned: bool) {
 #[tauri::command]
 pub fn recents_clear(app: AppHandle) {
     recents::clear(&app);
+}
+
+#[tauri::command]
+pub fn desktop_state(app: AppHandle, window: tauri::WebviewWindow) -> DesktopSnapshot {
+    desktop::snapshot(&app, window.label())
+}
+
+/// The widgets' page drew itself: its window can be shown.
+#[tauri::command]
+pub async fn desktop_ready(app: AppHandle, window: tauri::WebviewWindow) -> Result<(), String> {
+    desktop::page_ready(&app, window.label());
+    Ok(())
+}
+
+/// The widgets finished leaving the screen.
+#[tauri::command]
+pub async fn desktop_settled(app: AppHandle, window: tauri::WebviewWindow) -> Result<(), String> {
+    desktop::settled(&app, window.label());
+    Ok(())
+}
+
+#[tauri::command]
+pub fn desktop_hit_area(app: AppHandle, window: tauri::WebviewWindow, rects: Vec<DrawnRect>, dismissable: bool) {
+    desktop::set_hit_area(&app, window.label(), rects, dismissable);
+}
+
+#[tauri::command]
+pub async fn desktop_save_layout(
+    app: AppHandle,
+    window: tauri::WebviewWindow,
+    widgets: Vec<DesktopWidget>,
+) -> Result<(), String> {
+    desktop::save_layout(&app, window.label(), widgets)
+}
+
+#[tauri::command]
+pub async fn desktop_set_editing(app: AppHandle, editing: bool) -> Result<(), String> {
+    desktop::set_editing(&app, editing);
+    Ok(())
+}
+
+#[tauri::command]
+pub async fn desktop_send_back(app: AppHandle) -> Result<(), String> {
+    desktop::send_back(&app);
+    Ok(())
+}
+
+/// What lies on the user's Desktop (reads folders).
+#[tauri::command]
+pub async fn desktop_items(app: AppHandle) -> Result<Vec<DesktopItem>, String> {
+    tauri::async_runtime::spawn_blocking(move || desktop::desktop_items(&app))
+        .await
+        .map_err(|error| format!("Desktop task failed: {error}"))
+}
+
+/// Starts an app or opens a file of a desktop group.
+#[tauri::command]
+pub async fn desktop_open_item(app: AppHandle, target: String) -> Result<(), String> {
+    tauri::async_runtime::spawn_blocking(move || desktop::open_item(&app, &target))
+        .await
+        .map_err(|error| format!("Open task failed: {error}"))?
+}
+
+#[tauri::command]
+pub async fn desktop_open_settings(app: AppHandle) -> Result<(), String> {
+    desktop::send_back(&app);
+    settings_window::open_section(&app, SettingsSection::Desktop);
+    Ok(())
+}
+
+#[tauri::command]
+pub fn desktop_swell_notch(app: AppHandle, swollen: bool) {
+    desktop::swell_notch(&app, swollen);
+}
+
+/// How busy the PC is (the first reading takes a moment).
+#[tauri::command]
+pub async fn desktop_vitals(app: AppHandle) -> Result<Vitals, String> {
+    tauri::async_runtime::spawn_blocking(move || desktop::vitals(&app))
+        .await
+        .map_err(|error| format!("Vitals task failed: {error}"))
+}
+
+/// How full the drives are (a sleeping one takes a while to answer).
+#[tauri::command]
+pub async fn desktop_drives() -> Result<Vec<DriveUsage>, String> {
+    tauri::async_runtime::spawn_blocking(platform::drives)
+        .await
+        .map_err(|error| format!("Drives task failed: {error}"))
+}
+
+#[tauri::command]
+pub fn desktop_power() -> Option<PowerStatus> {
+    platform::power_status()
+}
+
+/// The lyrics of a song, or None when nobody wrote them down.
+#[tauri::command]
+pub async fn lyrics_for(app: AppHandle, track: TrackQuery) -> Result<Option<Lyrics>, String> {
+    lyrics::find(&app, track).await
+}
+
+/// The same lines in another language, or None when they are in it already.
+#[tauri::command]
+pub async fn lyrics_translate(
+    app: AppHandle,
+    lines: Vec<String>,
+    language: String,
+) -> Result<Option<Vec<String>>, String> {
+    lyrics::translate(&app, lines, &language).await
+}
+
+/// The weather of the city in the settings, or None until one is chosen.
+#[tauri::command]
+pub async fn weather_forecast(app: AppHandle) -> Result<Option<Forecast>, String> {
+    weather::forecast(&app).await
+}
+
+/// Cities of that name, described in `language` ("fr").
+#[tauri::command]
+pub async fn weather_search(query: String, language: String) -> Result<Vec<WeatherPlace>, String> {
+    let language = language.get(..2).filter(|code| code.bytes().all(|byte| byte.is_ascii_lowercase())).unwrap_or("en");
+    weather::search_places(&query, language).await
 }

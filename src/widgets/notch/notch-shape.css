@@ -75,6 +75,17 @@
   --shoulder: 0px;
 }
 
+/* The desktop widgets come out of the notch, or go back into it. */
+.notch-canvas[data-swell="true"][data-mode="idle"]:not([data-absent="true"]) {
+  --notch-w: calc(var(--notch-idle-w) + 34px);
+  --notch-h: calc(var(--notch-idle-h) + 5px);
+  --notch-r: 14px;
+  transition:
+    --notch-w 200ms var(--ease-out),
+    --notch-h 200ms var(--ease-out),
+    --notch-r 200ms var(--ease-out);
+}
+
 /* Folded away, the 1px rim would linger as a line on the screen. */
 .notch-canvas[data-absent="true"][data-mode="idle"] .notch-rim {
   opacity: 0;

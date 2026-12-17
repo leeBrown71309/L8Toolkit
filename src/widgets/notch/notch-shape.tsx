@@ -1,4 +1,7 @@
-import { useEffect, useRef, type CSSProperties, type PointerEvent, type ReactNode } from "react";
+import { useEffect, useRef, useState, type CSSProperties, type PointerEvent, type ReactNode } from "react";
+
+import { BACKEND_EVENTS } from "../../shared/backend";
+import { useBackendEvent } from "../../shared/use-backend-event";
 
 import "./notch-shape.css";
 
@@ -187,6 +190,8 @@ export function NotchShape({
 }: NotchShapeProps) {
   const canvasRef = useRef<HTMLDivElement>(null);
   useProgressLight(canvasRef, live);
+  const [swollen, setSwollen] = useState(false);
+  useBackendEvent<boolean>(BACKEND_EVENTS.notchSwell, setSwollen);
   // Kept after it ends so the bubble can fold back into the notch.
   const lastBubbleRef = useRef<NotchBubble | null>(null);
   if (bubble) lastBubbleRef.current = bubble;
@@ -210,6 +215,7 @@ export function NotchShape({
       className="notch-canvas"
       data-mode={mode}
       data-absent={absent}
+      data-swell={swollen}
       data-live={Boolean(live)}
       data-playing={Boolean(live?.playing)}
       style={style}
