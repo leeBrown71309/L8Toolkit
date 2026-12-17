@@ -927,6 +927,8 @@ export interface AppSettings {
   launchAtStartup: boolean;
   /** While a fullscreen app has the focus, the search shortcut and Quick Accent let every key through. */
   pauseInFullscreen: boolean;
+  /** L8 also works over apps running as administrator, through a helper Windows asks about. */
+  adminHelper: boolean;
   /** A newer version found in the background installs by itself. */
   autoUpdate: boolean;
   appearance: AppearanceSettings;

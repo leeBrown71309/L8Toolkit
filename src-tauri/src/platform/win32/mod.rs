@@ -1,5 +1,6 @@
 //! Windows implementation of the platform layer.
 
+mod admin_task;
 mod alert_sound;
 mod app_windows;
 mod apps;
@@ -9,6 +10,7 @@ mod com;
 mod desktop_level;
 mod displays;
 mod drop_zone;
+mod elevation;
 mod file_actions;
 mod flash_watch;
 mod folder_watch;
@@ -69,11 +71,20 @@ pub use jump_lists::{
     known_folder_roots, launch_shell_target, process_package_app_id, read_custom_destinations, read_dest_list,
     window_app_id,
 };
-pub use keyboard::{caps_lock_on, install_keyboard_hook, pressed_modifiers, type_replacing, KeyHandler, KeyboardHook};
+pub use keyboard::{
+    caps_lock_on, delegate_elevated_keys, install_keyboard_hook, judge_forwarded, pressed_modifiers, type_replacing,
+    KeyHandler, KeyboardHook,
+};
 pub use locale::system_primary_language;
 pub use loopback::LoopbackCapture;
 pub use media::MediaSessions;
 pub use network::{connect_wifi, disconnect_wifi, network_snapshot, set_wifi_radio, watch_network, wifi_networks};
+pub use admin_task::{admin_task_runs, register_admin_task, remove_admin_task, run_admin_task};
+pub use elevation::{
+    foreground_is_elevated, free_console, run_elevated_and_wait, running_elevated, user_sid, window_is_elevated,
+};
+pub use packages::package_location;
+pub use pipes::{create_pipe, open_pipe, pipe_peer_path, wait_for_peer};
 pub use power::{power_status, set_power_mode};
 pub use screen::{capture_screen_rgba, capture_screen_scaled_rgba, desktop_wallpaper_path};
 pub use shell::{lock_workstation, reveal_in_file_manager, shell_open};

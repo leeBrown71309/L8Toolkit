@@ -9,8 +9,8 @@ use windows::Win32::Graphics::Dwm::{DwmGetWindowAttribute, DWMWA_CLOAKED};
 use windows::core::w;
 use windows::Win32::UI::WindowsAndMessaging::{
     EnumWindows, FindWindowExW, GetWindow, GetWindowLongPtrW, GetWindowTextLengthW, GetWindowTextW, IsIconic, IsWindow,
-    IsWindowVisible, PostMessageW, ShowWindow, GWL_EXSTYLE, GW_OWNER, SW_MINIMIZE, SW_RESTORE, WM_CLOSE,
-    WS_EX_APPWINDOW, WS_EX_NOACTIVATE, WS_EX_TOOLWINDOW,
+    IsWindowVisible, PostMessageW, ShowWindow, GWL_EXSTYLE, GW_OWNER, SC_MINIMIZE, SC_RESTORE, SW_MINIMIZE, SW_RESTORE,
+    WM_CLOSE, WM_SYSCOMMAND, WS_EX_APPWINDOW, WS_EX_NOACTIVATE, WS_EX_TOOLWINDOW,
 };
 
 use super::jump_lists::{process_package_app_id, window_app_id};
@@ -131,9 +131,36 @@ pub fn activate_window(handle: isize) {
         }
         if IsIconic(hwnd).as_bool() {
             let _ = ShowWindow(hwnd, SW_RESTORE);
+            if IsIconic(hwnd).as_bool() {
+                post_system_command(hwnd, SC_RESTORE);
+            }
         }
     }
     force_foreground(handle);
+}
+
+/// Windows refuses `ShowWindow` on an app running as administrator (Task Manager,
+/// WinDirStat...) when it comes from one that does not: the window stays as it
+/// was. Its window menu's commands do get through, as the taskbar's own do.
+fn post_system_command(hwnd: HWND, command: u32) {
+    // SAFETY: posting a message to a window checked with IsWindow by the caller.
+    if let Err(error) = unsafe {
+        PostMessageW(
+            Some(hwnd),
+            WM_SYSCOMMAND,
+            WPARAM(command as usize),
+            LPARAM(0),
+        )
+    } {
+        log::warn!(
+            "Cannot ask a window to {}: {error}",
+            if command == SC_RESTORE {
+                "restore"
+            } else {
+                "minimize"
+            }
+        );
+    }
 }
 
 /// Asks a window to close, as its close button would (the app may ask to save).
@@ -160,6 +187,9 @@ pub fn minimize_window(handle: isize) {
     unsafe {
         if IsWindow(Some(hwnd)).as_bool() {
             let _ = ShowWindow(hwnd, SW_MINIMIZE);
+            if !IsIconic(hwnd).as_bool() {
+                post_system_command(hwnd, SC_MINIMIZE);
+            }
         }
     }
 }

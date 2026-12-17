@@ -98,9 +98,10 @@ const DEFAULT_SETTINGS: AppSettings = {
   appTheme: "dark",
   launchAtStartup: false,
   pauseInFullscreen: true,
+  adminHelper: false,
   autoUpdate: false,
   appearance: { theme: "dark", material: "solid", accent: "ember", customAccent: null, surfaceColor: null, compactFollowsTheme: false },
-  notch: { idleDisplay: "visible", hoverToOpen: true, openFromTopEdge: true },
+  notch: { idleDisplay: "visible", hoverToOpen: true, openFromTopEdge: true, brightnessBar: true },
   spotlight: {
     enabled: true,
     hotkey: "Alt+Space",

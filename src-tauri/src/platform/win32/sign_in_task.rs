@@ -20,7 +20,7 @@ use super::com::enter_com;
 const ROOT_FOLDER: &str = "\\";
 
 /// The signed-in account as `DOMAIN\user`.
-fn account_name() -> Result<String, String> {
+pub(super) fn account_name() -> Result<String, String> {
     let mut buffer = [0u16; 512];
     let mut size = buffer.len() as u32;
     // SAFETY: writes at most `size` units into the local buffer.
@@ -34,12 +34,12 @@ fn account_name() -> Result<String, String> {
 /// Task names are shared by every account of the PC, hence the user's name.
 /// The uninstaller rebuilds this name (`windows/installer-hooks.nsh`), and so
 /// does `scripts/remove-dev-app.ps1`: keep the three in step.
-fn task_name(product_name: &str, account: &str) -> String {
+pub(super) fn task_name(product_name: &str, account: &str) -> String {
     let user = account.rsplit('\\').next().unwrap_or(account);
     format!("{product_name} - {user}")
 }
 
-fn escape_xml(value: &str) -> String {
+pub(super) fn escape_xml(value: &str) -> String {
     value.replace('&', "&amp;").replace('<', "&lt;").replace('>', "&gt;")
 }
 
@@ -79,17 +79,17 @@ fn task_xml(account: &str, executable: &str, argument: &str) -> String {
 
 /// True when a registered definition already runs this command. Windows lays
 /// the definition out its own way: the spaces between the tags do not count.
-fn runs_command(registered_xml: &str, executable: &str, argument: &str) -> bool {
+pub(super) fn runs_command(registered_xml: &str, executable: &str, argument: &str) -> bool {
     let compact: String = registered_xml.lines().map(str::trim).collect();
     compact.contains(&action_xml(executable, argument))
 }
 
-fn is_missing(error: &windows::core::Error) -> bool {
+pub(super) fn is_missing(error: &windows::core::Error) -> bool {
     error.code() == HRESULT::from_win32(ERROR_FILE_NOT_FOUND.0)
 }
 
 /// The caller must have entered a COM apartment.
-fn root_folder() -> windows::core::Result<ITaskFolder> {
+pub(super) fn root_folder() -> windows::core::Result<ITaskFolder> {
     let none = VARIANT::default();
     // SAFETY: plain COM calls; the empty variants mean "this PC, this user".
     unsafe {

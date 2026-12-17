@@ -593,6 +593,10 @@ export const fr: Record<MessageKey, string> = {
   "general.pauseInFullscreen": "Pause dans les applis en plein écran",
   "general.pauseInFullscreen.description":
     "Quand un jeu ou une vidéo occupe tout l'écran, le raccourci de recherche, la touche Windows et les accents rapides lui laissent passer toutes les touches.",
+  "general.adminApps": "Applis lancées en administrateur",
+  "general.adminHelper": "Agir sur les applis administrateur",
+  "general.adminHelper.description":
+    "Windows tient les applis lancées en administrateur (Gestionnaire des tâches, installateurs) hors de portée de L8 : la touche Windows y ouvre le menu Démarrer de Windows, et leurs fenêtres échappent aux animations du dock. Un petit assistant doté des droits administrateur prend le relais pour elles. Windows vous demande l'autorisation quand vous l'activez, puis après chaque mise à jour.",
   "general.application": "Application",
   "general.version": "Version",
   "general.quit": "Quitter",

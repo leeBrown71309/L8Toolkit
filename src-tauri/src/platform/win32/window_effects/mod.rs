@@ -4,11 +4,13 @@
 //!
 //! Windows tells about a minimise once it is done: by then the window is
 //! gone, and Windows' own animation already plays. So the effect gets ready
-//! earlier, when the Minimise button is pressed: the picture waits behind the
-//! window, and Windows' animation is off for this one. A window minimised or
-//! restored in any other way keeps Windows' animation.
+//! earlier, when the Minimise button is pressed (seen by a mouse hook, see
+//! `presses`): the picture waits behind the window, and Windows' animation is
+//! off for this one. A window minimised or restored in any other way keeps
+//! Windows' animation.
 
 mod foreign;
+mod presses;
 mod stage;
 
 use std::cell::RefCell;
@@ -23,13 +25,14 @@ use windows::Win32::System::Threading::{GetCurrentThreadId, INFINITE};
 use windows::Win32::UI::Accessibility::{SetWinEventHook, UnhookWinEvent, HWINEVENTHOOK};
 use windows::Win32::UI::WindowsAndMessaging::{
     DispatchMessageW, GetCursorPos, GetShellWindow, GetWindow, IsWindow, MsgWaitForMultipleObjects, PeekMessageW,
-    PostThreadMessageW, EVENT_SYSTEM_CAPTUREEND, EVENT_SYSTEM_CAPTURESTART, EVENT_SYSTEM_MINIMIZESTART,
+    PostThreadMessageW, WindowFromPoint, EVENT_SYSTEM_CAPTUREEND, EVENT_SYSTEM_CAPTURESTART, EVENT_SYSTEM_MINIMIZESTART,
     EVENT_SYSTEM_MOVESIZEEND, EVENT_SYSTEM_MOVESIZESTART, GW_HWNDPREV, HWND_TOP, MSG, OBJID_WINDOW, PM_NOREMOVE,
     PM_REMOVE, QS_ALLINPUT, WINEVENT_OUTOFCONTEXT, WM_APP, WM_QUIT,
 };
 
 pub use foreign::recover_windows;
 use foreign::{Hidden, Quiet};
+use presses::Presses;
 use stage::Stage;
 
 use super::app_windows::{activate_window, minimize_window};
@@ -188,6 +191,8 @@ struct Engine {
     options: EffectOptions,
     requests: Receiver<Request>,
     listeners: Vec<Listener>,
+    /// Every press of the mouse, while the genie is on.
+    presses: Option<Presses>,
     armed: Option<Armed>,
     quitting: bool,
 }
@@ -238,6 +243,7 @@ impl Engine {
             options,
             requests,
             listeners: Vec::new(),
+            presses: None,
             armed: None,
             quitting: false,
         };
@@ -248,8 +254,19 @@ impl Engine {
     /// Only to what the effects that are on need.
     fn listen(&mut self) {
         self.listeners.clear();
-        if self.options.genie {
-            self.listeners.extend(Listener::new(EVENT_SYSTEM_CAPTURESTART, EVENT_SYSTEM_CAPTUREEND));
+        if !self.options.genie {
+            self.presses = None;
+        } else {
+            if self.presses.is_none() {
+                // SAFETY: plain query.
+                self.presses = Presses::start(unsafe { GetCurrentThreadId() })
+                    .map_err(|error| log::warn!("The genie falls back on capture events: {error}"))
+                    .ok();
+            }
+            // Fewer windows seen, but better than none.
+            if self.presses.is_none() {
+                self.listeners.extend(Listener::new(EVENT_SYSTEM_CAPTURESTART, EVENT_SYSTEM_CAPTUREEND));
+            }
             self.listeners.extend(Listener::new(EVENT_SYSTEM_MINIMIZESTART, EVENT_SYSTEM_MINIMIZESTART));
         }
         if self.options.wobble {
@@ -291,8 +308,27 @@ impl Engine {
         let mut message = MSG::default();
         // SAFETY: this thread's own queue.
         while unsafe { PeekMessageW(&mut message, None, 0, 0, PM_REMOVE) }.as_bool() {
-            if message.message == WM_QUIT {
-                self.quitting = true;
+            match message.message {
+                WM_QUIT => self.quitting = true,
+                // Told by the mouse hook: queued with Windows' own events.
+                presses::PRESSED => {
+                    let point = presses::point_of(message.wParam, message.lParam);
+                    // SAFETY: read-only query.
+                    let under = unsafe { WindowFromPoint(point) };
+                    if !under.is_invalid() {
+                        EVENTS.with_borrow_mut(|events| {
+                            events.push_back((EVENT_SYSTEM_CAPTURESTART, foreign::root_of(under)))
+                        });
+                    }
+                    continue;
+                }
+                presses::RELEASED => {
+                    EVENTS.with_borrow_mut(|events| {
+                        events.push_back((EVENT_SYSTEM_CAPTUREEND, HWND::default()))
+                    });
+                    continue;
+                }
+                _ => {}
             }
             // SAFETY: the message just taken; events come through here.
             unsafe { DispatchMessageW(&message) };
@@ -352,14 +388,18 @@ impl Engine {
             return;
         }
         self.disarm();
-        if !foreign::is_animatable(hwnd) || foreign::is_minimized(hwnd) {
+        if !(self.host.owns)(hwnd.0 as isize) || !foreign::is_animatable(hwnd) || foreign::is_minimized(hwnd) {
             return;
         }
         let Some(frame) = foreign::visible_frame(hwnd) else { return };
         let point = pointer();
         let at = (point.x as f32, point.y as f32);
+        let scale = foreign::scale_of(hwnd);
+        if !minimize_button::may_be_pressed(at, frame, scale) {
+            return;
+        }
         let area = foreign::area_at(hwnd, point);
-        if !minimize_button::is_pressed(area, at, frame, foreign::scale_of(hwnd)) {
+        if !minimize_button::is_pressed(area, at, frame, scale) {
             return;
         }
         if let Some(armed) = self.prepare(hwnd) {
@@ -377,7 +417,11 @@ impl Engine {
 
     /// The picture of a window, exactly over it, not shown yet.
     fn prepare(&mut self, hwnd: HWND) -> Option<Armed> {
-        if (self.host.paused)() || !foreign::is_animatable(hwnd) || foreign::is_minimized(hwnd) {
+        if !(self.host.owns)(hwnd.0 as isize)
+            || (self.host.paused)()
+            || !foreign::is_animatable(hwnd)
+            || foreign::is_minimized(hwnd)
+        {
             return None;
         }
         let target = (self.host.icon_of)(hwnd.0 as isize)?;
@@ -426,7 +470,11 @@ impl Engine {
     /// the picture is live, and would show it being resized. Then its picture
     /// comes out, and the window appears in its place. False: nothing was done.
     fn restore(&mut self, hwnd: HWND) -> bool {
-        if (self.host.paused)() || !foreign::is_minimized(hwnd) || !foreign::is_animatable(hwnd) {
+        if !(self.host.owns)(hwnd.0 as isize)
+            || (self.host.paused)()
+            || !foreign::is_minimized(hwnd)
+            || !foreign::is_animatable(hwnd)
+        {
             return false;
         }
         let Some(target) = (self.host.icon_of)(hwnd.0 as isize) else { return false };
@@ -466,7 +514,8 @@ impl Engine {
     /// A window is being dragged: its picture wobbles in its place until the
     /// user lets go and it has settled.
     fn wobble(&mut self, hwnd: HWND) {
-        if (self.host.paused)() || !foreign::is_animatable(hwnd) || foreign::is_minimized(hwnd) {
+        let owned = (self.host.owns)(hwnd.0 as isize);
+        if !owned || (self.host.paused)() || !foreign::is_animatable(hwnd) || foreign::is_minimized(hwnd) {
             return;
         }
         let hand = pointer();

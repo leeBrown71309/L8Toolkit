@@ -22,6 +22,7 @@ use std::time::Duration;
 
 use tauri::{AppHandle, Manager};
 
+use crate::admin_helper;
 use crate::dock;
 use crate::json_file;
 use crate::notch;
@@ -46,7 +47,8 @@ pub struct Frame {
 }
 
 /// Where a window goes when minimised.
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, Copy, PartialEq, serde::Serialize, serde::Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct IconTarget {
     pub neck: genie::Neck,
     /// The dock's window: the effect passes under it.
@@ -66,6 +68,9 @@ pub struct EffectsHost {
     pub icon_of: Box<dyn Fn(isize) -> Option<IconTarget> + Send>,
     /// A fullscreen app is in front: windows are left alone.
     pub paused: Box<dyn Fn() -> bool + Send>,
+    /// The windows these effects animate: the app leaves administrators'
+    /// windows to its helper while it runs, and the helper takes only those.
+    pub owns: Box<dyn Fn(isize) -> bool + Send>,
 }
 
 pub struct WindowEffectsService {
@@ -99,10 +104,11 @@ impl WindowEffectsService {
         if plan == Plan::GiveUp || (plan == Plan::Try && !self.note(&build, Outcome::Trying)) {
             return Err(format!("they did not work on this Windows build ({build})"));
         }
-        let (for_icons, for_pause) = (app.clone(), app.clone());
+        let (for_icons, for_pause, for_owner) = (app.clone(), app.clone(), app.clone());
         let host = EffectsHost {
             icon_of: Box::new(move |window| dock::icon_of_window(&for_icons, window)),
             paused: Box::new(move || notch::is_fullscreen_app_focused(&for_pause)),
+            owns: Box::new(move |window| !admin_helper::takes_window(&for_owner, window)),
         };
         let started = WindowEffects::start(host, options);
         if plan == Plan::Try {
@@ -125,6 +131,12 @@ fn options_of(settings: &AppSettings) -> EffectOptions {
     }
 }
 
+/// What the administrator helper plays on administrators' windows: the same.
+pub fn helper_options(settings: &AppSettings) -> Option<EffectOptions> {
+    let options = options_of(settings);
+    (options.genie || options.wobble).then_some(options)
+}
+
 /// Once at startup: gives back the windows a crash left hidden, then starts.
 pub fn initialize(app: &AppHandle, data_dir: PathBuf, settings: &AppSettings) {
     platform::recover_windows();
@@ -135,6 +147,7 @@ pub fn initialize(app: &AppHandle, data_dir: PathBuf, settings: &AppSettings) {
 /// Applies the settings: starts, changes or stops the effects. `asked`: the
 /// user just turned one on.
 pub fn configure(app: &AppHandle, settings: &AppSettings, asked: bool) {
+    admin_helper::send_effects(app, helper_options(settings));
     let service = app.state::<WindowEffectsService>();
     let options = options_of(settings);
     let mut engine = service.engine();
@@ -175,6 +188,9 @@ pub fn shutdown(app: &AppHandle) {
 
 /// Minimises a window from the dock, into its icon when the genie is on.
 pub fn minimize(app: &AppHandle, window: isize) {
+    if admin_helper::takes_window(app, window) && admin_helper::minimize(app, window) {
+        return;
+    }
     match app.state::<WindowEffectsService>().engine().as_ref() {
         Some(engine) => engine.minimize(window),
         None => platform::minimize_window(window),
@@ -183,6 +199,9 @@ pub fn minimize(app: &AppHandle, window: isize) {
 
 /// Brings a window to the front from the dock, out of its icon when it was minimised.
 pub fn activate(app: &AppHandle, window: isize) {
+    if admin_helper::takes_window(app, window) && admin_helper::restore(app, window) {
+        return;
+    }
     match app.state::<WindowEffectsService>().engine().as_ref() {
         Some(engine) if platform::is_minimized(window) => engine.restore(window),
         _ => platform::activate_window(window),

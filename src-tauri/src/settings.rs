@@ -649,6 +649,9 @@ pub struct AppSettings {
     pub status_area: StatusAreaSettings,
     pub desktop: DesktopSettings,
     pub window_effects: WindowEffectsSettings,
+    /// L8 also works over the windows of apps running as administrator,
+    /// through a helper Windows lets run with those rights (see `admin_helper`).
+    pub admin_helper: bool,
 }
 
 /// How the widgets live with the windows of the other apps.
@@ -963,6 +966,7 @@ impl Default for AppSettings {
             status_area: StatusAreaSettings::default(),
             desktop: DesktopSettings::default(),
             window_effects: WindowEffectsSettings::default(),
+            admin_helper: false,
         }
     }
 }

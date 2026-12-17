@@ -8,7 +8,8 @@ use super::Frame;
 pub const ROWS: usize = 40;
 
 /// The neck the window goes through: its icon in the dock, physical px.
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, Copy, PartialEq, serde::Serialize, serde::Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct Neck {
     pub center: f32,
     pub half_width: f32,

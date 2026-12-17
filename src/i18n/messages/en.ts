@@ -582,6 +582,10 @@ export const en = {
   "general.pauseInFullscreen": "Pause in fullscreen apps",
   "general.pauseInFullscreen.description":
     "While a game or a video fills the screen, the search shortcut, the Windows key and Quick Accent let every key through to it.",
+  "general.adminApps": "Apps run as administrator",
+  "general.adminHelper": "Work over administrator apps",
+  "general.adminHelper.description":
+    "Windows keeps apps run as administrator (Task Manager, installers) out of L8's reach: the Windows key opens Windows' Start menu there, and their windows skip the dock's animations. A small helper with administrator rights takes over for them. Windows asks for your permission when you turn this on, and again after each update.",
   "general.application": "Application",
   "general.version": "Version",
   "general.quit": "Quit",

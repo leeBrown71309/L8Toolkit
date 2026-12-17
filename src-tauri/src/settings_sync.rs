@@ -150,6 +150,10 @@ pub fn apply(app: &AppHandle, requested: AppSettings) -> Result<SettingsSnapshot
         window_effects::configure(app, &next, asked);
     }
 
+    if next.admin_helper != previous.admin_helper {
+        crate::admin_helper::setting_changed(app, next.admin_helper);
+    }
+
     let index_changed = next.spotlight.index_files != previous.spotlight.index_files
         || next.spotlight.extra_folders != previous.spotlight.extra_folders;
     if index_changed {
