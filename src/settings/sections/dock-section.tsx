@@ -163,14 +163,27 @@ export function DockSection({ snapshot, controller }: DockSectionProps) {
           }
         />
         <SettingRow
+          label={t("dockSettings.keyVolume")}
+          description={t("dockSettings.keyVolume.description")}
+          disabled={!dock.enabled}
+          control={
+            <Toggle
+              label={t("dockSettings.keyVolume")}
+              checked={dock.keyVolume}
+              disabled={!dock.enabled}
+              onChange={(keyVolume) => update({ keyVolume })}
+            />
+          }
+        />
+        <SettingRow
           label={t("dockSettings.volumePercent")}
           description={t("dockSettings.volumePercent.description")}
-          disabled={!dock.wheelVolume}
+          disabled={!dock.wheelVolume && !dock.keyVolume}
           control={
             <Toggle
               label={t("dockSettings.volumePercent")}
               checked={dock.volumePercent}
-              disabled={!dock.wheelVolume}
+              disabled={!dock.wheelVolume && !dock.keyVolume}
               onChange={(volumePercent) => update({ volumePercent })}
             />
           }

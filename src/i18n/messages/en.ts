@@ -348,6 +348,9 @@ export const en = {
   "dockSettings.settingsButton.description": "A button next to Start that opens L8 Toolkit's settings.",
   "dockSettings.wheelVolume": "Volume with the wheel",
   "dockSettings.wheelVolume.description": "Turn the mouse wheel over the dock to raise or lower the volume.",
+  "dockSettings.keyVolume": "Volume keys",
+  "dockSettings.keyVolume.description":
+    "The keyboard's volume keys show the dock's volume bar instead of Windows' own.",
   "dockSettings.volumePercent": "Volume percentage",
   "dockSettings.volumePercent.description": "The level in numbers inside the volume bar that rises from the dock.",
   "launcher.label": "Start",
@@ -392,6 +395,13 @@ export const en = {
   "launcher.image.none": "Your picture goes here: a PNG without a background looks best.",
   "launcher.image.failed": "This picture can't be read anymore. Was it moved or deleted?",
   "launcher.image.choose": "Choose a picture",
+  "launcher.widgets.choose": "Widget for this place",
+  "launcher.widgets.reset": "Back to the usual one",
+  "launcher.widgets.add": "Add a widget here",
+  "launcher.widgets.remove": "Remove from the panel",
+  "launcher.widgets.addHint": "The free places show with a +: pick one to put a widget there.",
+  "launcher.widgets.full":
+    "Every place is taken. Right-click a widget to change it or remove it, and make room.",
   "launcher.close": "Close Start",
   "dockSettings.start": "Start",
   "dockSettings.startMenu": "Start button",
@@ -415,6 +425,13 @@ export const en = {
   "dockSettings.startImage.choose": "Choose…",
   "dockSettings.startImage.change": "Change…",
   "dockSettings.startImage.remove": "Remove the picture",
+  "dockSettings.startImageSlides": "Slide the picture aside in All apps",
+  "dockSettings.startImageSlides.description":
+    "Opening All apps, the picture glides to the left and the list takes the right side.",
+  "dockSettings.startWidgets": "Start panel widgets",
+  "dockSettings.startWidgets.description":
+    "Right-click a widget in the Start panel to change or remove it, or beside the widgets to add one.",
+  "dockSettings.startWidgets.reset": "Restore all",
   "dockSettings.startImage.pickerTitle": "Choose a picture for the Start panel",
   "dockSettings.startImage.pickerFilter": "Pictures",
   "dockSettings.startImage.pickerFailed": "The picture could not be chosen: {reason}",

@@ -38,6 +38,16 @@ pub fn master_volume() -> Result<VolumeState, String> {
     with_endpoint_volume(read)
 }
 
+/// Mutes, or unmutes, as the keyboard's mute key does.
+pub fn toggle_master_mute() -> Result<VolumeState, String> {
+    with_endpoint_volume(|volume| {
+        let current = read(volume)?;
+        // SAFETY: setter on a live endpoint volume; no event context.
+        unsafe { volume.SetMute(!current.muted, std::ptr::null())? };
+        read(volume)
+    })
+}
+
 /// Moves the volume by `delta` (-1 to 1); raising it also unmutes, as the
 /// keyboard's volume keys do.
 pub fn change_master_volume(delta: f32) -> Result<VolumeState, String> {

@@ -1,11 +1,12 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent } from "react";
 
 import { useI18n } from "../../../../i18n/i18n-context";
-import type { AppSettings, LauncherBackdrop, StartOverview } from "../../../../shared/types";
+import { backend } from "../../../../shared/backend";
+import type { AppSettings, LauncherBackdrop, StartOverview, StartWidget } from "../../../../shared/types";
 import { useNowPlaying } from "../../../music/use-now-playing";
 import { DashboardScene } from "./dashboard/dashboard-scene";
 import { FloatingScene } from "./floating-scene";
-import { openResult, properName } from "./launcher-actions";
+import { failed, openResult, properName } from "./launcher-actions";
 import { useSearch, type LauncherNavigation, type LauncherTab, type LauncherView } from "./launcher-search";
 import { StageBackdrop, useFrostAlignment } from "./stage-backdrop";
 
@@ -49,6 +50,17 @@ export function Launcher(props: LauncherProps) {
   const [selected, setSelected] = useState(0);
   const [powerOpen, setPowerOpen] = useState(false);
   const results = useSearch(query);
+  const slides = settings?.dock.startImageSlides ?? true;
+  // Shown at once; the settings follow once saved.
+  const saved = settings?.dock.startWidgets;
+  const [chosen, setChosen] = useState<readonly StartWidget[] | null>(null);
+  useEffect(() => setChosen(null), [saved]);
+  const chooseWidgets = (next: StartWidget[]) => {
+    setChosen(next);
+    if (!settings) return;
+    const dock = { ...settings.dock, startWidgets: next };
+    backend.updateSettings({ ...settings, dock }).catch(failed("save the Start panel's widgets"));
+  };
   const view: LauncherView = query.trim() ? "results" : tab;
   const inputRef = useRef<HTMLInputElement>(null);
   const stageRef = useRef<HTMLDivElement>(null);
@@ -129,6 +141,7 @@ export function Launcher(props: LauncherProps) {
         data-layout={layout}
         data-center={center}
         data-view={view}
+        data-slides={slides}
         style={{ "--dock-height": `${dockHeight}px` } as CSSProperties}
       >
         {layout === "floating" ? (
@@ -139,6 +152,9 @@ export function Launcher(props: LauncherProps) {
             center={center}
             imagePath={settings?.dock.startImage ?? null}
             imageScale={settings?.dock.startImageScale ?? 100}
+            imageSlides={slides}
+            chosen={chosen ?? saved ?? []}
+            onChoose={chooseWidgets}
             weather={settings?.desktop.weather}
           />
         )}

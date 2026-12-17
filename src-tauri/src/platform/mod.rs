@@ -491,6 +491,10 @@ pub enum HookKey {
     /// Alt, and AltGr (which Windows reports as Ctrl+Alt).
     Alt,
     Windows,
+    /// The keyboard's volume keys (often Fn + a key on laptops).
+    VolumeUp,
+    VolumeDown,
+    VolumeMute,
     Other,
 }
 

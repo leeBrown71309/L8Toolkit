@@ -205,6 +205,9 @@ fn hook_key(virtual_key: u32) -> HookKey {
         0x11 | 0xA2 | 0xA3 => HookKey::Control,
         0x12 | 0xA4 | 0xA5 => HookKey::Alt,
         0x5B | 0x5C => HookKey::Windows,
+        0xAF => HookKey::VolumeUp,
+        0xAE => HookKey::VolumeDown,
+        0xAD => HookKey::VolumeMute,
         _ => HookKey::Other,
     }
 }

@@ -119,6 +119,19 @@ export interface StackEntry {
   isDir: boolean;
 }
 
+/** What a place of the Start panel holds: a desktop widget, the pinned apps or the focus timer. */
+export type StartSlotKind = WidgetKind | "apps" | "focus";
+
+/** A place of the Start panel the user changed (start-slots.ts names them). */
+export interface StartWidget {
+  slot: string;
+  kind: StartSlotKind;
+  /** One of the kind's designs; empty: its first. */
+  design: string;
+  /** Taken away: the place stays empty. */
+  hidden?: boolean;
+}
+
 export interface DockSettings {
   enabled: boolean;
   /** A dock on every screen, not only the primary one. */
@@ -148,6 +161,10 @@ export interface DockSettings {
   startImage: string | null;
   /** Its size, in percent of what fits the panel. */
   startImageScale: number;
+  /** In "All apps", the picture slides to the left and the list takes the right. */
+  startImageSlides: boolean;
+  /** The places of the Start panel whose widget the user changed; the others keep theirs. */
+  startWidgets: StartWidget[];
   /** The Windows key alone opens L8's Start panel, not Windows' Start menu. */
   startWindowsKey: boolean;
   runningIndicator: RunningIndicator;
@@ -157,6 +174,8 @@ export interface DockSettings {
   startBackdrop: boolean;
   /** The mouse wheel over the dock turns the volume up and down. */
   wheelVolume: boolean;
+  /** The keyboard's volume keys show the dock's volume bar, not Windows' own. */
+  keyVolume: boolean;
   /** The level in numbers inside the dock's volume bar. */
   volumePercent: boolean;
   animation: DockAnimation;

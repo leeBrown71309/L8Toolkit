@@ -258,6 +258,42 @@ pub enum StartMenuKind {
 const START_IMAGE_MIN_SCALE: u16 = 50;
 const START_IMAGE_MAX_SCALE: u16 = 200;
 const START_IMAGE_DEFAULT_SCALE: u16 = 100;
+/// More places than the Start panel has.
+const START_WIDGETS_MAX: usize = 16;
+/// A place, a kind or a design, as the page names them.
+const START_WIDGET_NAME_MAX: usize = 24;
+
+/// One of the Start panel's places the user changed: another widget there, or none.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct StartWidget {
+    /// The place, as the page names it.
+    pub slot: String,
+    /// A desktop widget's kind and design (`widget-kinds.ts`), or one of the panel's own cards.
+    pub kind: String,
+    #[serde(default)]
+    pub design: String,
+    /// Taken away: the place stays empty.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub hidden: bool,
+}
+
+impl StartWidget {
+    /// Short names in plain lowercase letters: the page knows what they mean.
+    fn is_valid(&self) -> bool {
+        let is_name = |name: &str| {
+            name.len() <= START_WIDGET_NAME_MAX
+                && name
+                    .bytes()
+                    .all(|byte| byte.is_ascii_lowercase() || byte == b'-')
+        };
+        !self.slot.is_empty()
+            && !self.kind.is_empty()
+            && is_name(&self.slot)
+            && is_name(&self.kind)
+            && is_name(&self.design)
+    }
+}
 
 /// How L8's Start panel is laid out.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
@@ -315,6 +351,10 @@ pub struct DockSettings {
     pub start_image: Option<String>,
     /// Its size, in percent of what fits the panel.
     pub start_image_scale: u16,
+    /// In "All apps", the picture slides to the left and the list takes the right.
+    pub start_image_slides: bool,
+    /// The places of the Start panel whose widget the user changed; the others keep theirs.
+    pub start_widgets: Vec<StartWidget>,
     /// The Windows key alone opens L8's Start panel, not Windows' Start menu.
     pub start_windows_key: bool,
     /// The Start panel's phone card (Phone Link), for those who use it.
@@ -323,6 +363,8 @@ pub struct DockSettings {
     pub start_backdrop: bool,
     /// The mouse wheel over the dock turns the volume up and down.
     pub wheel_volume: bool,
+    /// The keyboard's volume keys show the dock's volume bar, not Windows' own.
+    pub key_volume: bool,
     /// The level in numbers inside the dock's volume bar.
     pub volume_percent: bool,
     pub animation: DockAnimation,
@@ -349,10 +391,13 @@ impl Default for DockSettings {
             start_center: StartCenter::default(),
             start_image: None,
             start_image_scale: START_IMAGE_DEFAULT_SCALE,
+            start_image_slides: true,
+            start_widgets: Vec::new(),
             start_windows_key: true,
             start_show_phone: false,
             start_backdrop: true,
             wheel_volume: true,
+            key_volume: true,
             volume_percent: true,
             animation: DockAnimation::default(),
         }
@@ -364,6 +409,9 @@ impl DockSettings {
         self.animation.hide_delay_ms =
             self.animation.hide_delay_ms.clamp(DOCK_MIN_HIDE_DELAY_MS, DOCK_MAX_HIDE_DELAY_MS);
         self.start_image_scale = self.start_image_scale.clamp(START_IMAGE_MIN_SCALE, START_IMAGE_MAX_SCALE);
+        let mut slots = std::collections::HashSet::new();
+        self.start_widgets.retain(|widget| widget.is_valid() && slots.insert(widget.slot.clone()));
+        self.start_widgets.truncate(START_WIDGETS_MAX);
         self.group_size = self.group_size.clamp(DOCK_MIN_GROUP_SIZE, DOCK_MAX_GROUP_SIZE);
         let mut seen = std::collections::HashSet::new();
         self.pinned.retain(|app| !app.path.trim().is_empty() && seen.insert(app.path.to_lowercase()));
@@ -1115,8 +1163,24 @@ mod tests {
         };
         dock.animation.hide_delay_ms = 60_000;
         dock.start_image_scale = 900;
+        let widget = |slot: &str, kind: &str| StartWidget {
+            slot: slot.into(),
+            kind: kind.into(),
+            design: String::new(),
+            hidden: false,
+        };
+        dock.start_widgets = vec![
+            widget("clock", "weather"),
+            widget("clock", "music"),
+            widget("x", "<script>"),
+        ];
         let dock = dock.sanitized();
         assert_eq!(dock.start_image_scale, START_IMAGE_MAX_SCALE);
+        assert_eq!(
+            dock.start_widgets,
+            vec![widget("clock", "weather")],
+            "one per place, plain names only"
+        );
         assert_eq!(dock.pinned.len(), 1, "duplicates and blanks go");
         assert_eq!(dock.animation.hide_delay_ms, DOCK_MAX_HIDE_DELAY_MS);
     }
@@ -1127,6 +1191,7 @@ mod tests {
         assert_eq!(parsed.dock.start_layout, StartLayout::Dashboard);
         assert_eq!(parsed.dock.start_center, StartCenter::Widgets);
         assert_eq!(parsed.dock.start_image_scale, START_IMAGE_DEFAULT_SCALE);
+        assert!(parsed.dock.start_image_slides && parsed.dock.start_widgets.is_empty());
         let chosen: AppSettings =
             serde_json::from_str(r#"{"dock":{"startLayout":"floating","startCenter":"image","startImage":"C:\\a.png"}}"#)
                 .unwrap();

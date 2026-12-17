@@ -348,6 +348,9 @@ export const fr: Record<MessageKey, string> = {
   "dockSettings.settingsButton.description": "Un bouton à côté de Démarrer qui ouvre les paramètres de L8 Toolkit.",
   "dockSettings.wheelVolume": "Volume à la molette",
   "dockSettings.wheelVolume.description": "Tournez la molette de la souris sur le dock pour monter ou baisser le volume.",
+  "dockSettings.keyVolume": "Touches de volume",
+  "dockSettings.keyVolume.description":
+    "Les touches de volume du clavier affichent la barre de volume du dock au lieu de celle de Windows.",
   "dockSettings.volumePercent": "Pourcentage du volume",
   "dockSettings.volumePercent.description": "Le niveau en chiffres dans la barre de volume qui sort du dock.",
   "launcher.label": "Démarrer",
@@ -393,6 +396,14 @@ export const fr: Record<MessageKey, string> = {
   "launcher.image.none": "Votre image se place ici : un PNG sans arrière-plan rend le mieux.",
   "launcher.image.failed": "Cette image n'est plus lisible. A-t-elle été déplacée ou supprimée ?",
   "launcher.image.choose": "Choisir une image",
+  "launcher.widgets.choose": "Widget pour cet emplacement",
+  "launcher.widgets.reset": "Revenir au widget d'origine",
+  "launcher.widgets.add": "Ajouter un widget ici",
+  "launcher.widgets.remove": "Retirer du panneau",
+  "launcher.widgets.addHint":
+    "Les places libres apparaissent avec un + : choisissez-en une pour y mettre un widget.",
+  "launcher.widgets.full":
+    "Toutes les places sont prises. Faites un clic droit sur un widget pour le changer ou le retirer.",
   "launcher.close": "Fermer Démarrer",
   "dockSettings.start": "Démarrer",
   "dockSettings.startMenu": "Bouton Démarrer",
@@ -416,6 +427,13 @@ export const fr: Record<MessageKey, string> = {
   "dockSettings.startImage.choose": "Choisir…",
   "dockSettings.startImage.change": "Changer…",
   "dockSettings.startImage.remove": "Retirer l'image",
+  "dockSettings.startImageSlides": "Décaler l'image dans Toutes les apps",
+  "dockSettings.startImageSlides.description":
+    "En ouvrant Toutes les apps, l'image glisse vers la gauche et la liste prend la droite.",
+  "dockSettings.startWidgets": "Widgets du menu Démarrer",
+  "dockSettings.startWidgets.description":
+    "Clic droit sur un widget du menu Démarrer pour le changer ou le retirer, à côté pour en ajouter un.",
+  "dockSettings.startWidgets.reset": "Tout rétablir",
   "dockSettings.startImage.pickerTitle": "Choisir une image pour le menu Démarrer",
   "dockSettings.startImage.pickerFilter": "Images",
   "dockSettings.startImage.pickerFailed": "L'image n'a pas pu être choisie : {reason}",

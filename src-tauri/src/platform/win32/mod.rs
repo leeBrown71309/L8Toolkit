@@ -20,6 +20,8 @@ mod locale;
 mod loopback;
 mod media;
 mod network;
+mod packages;
+mod pipes;
 mod power;
 mod process;
 mod screen;
@@ -91,7 +93,7 @@ pub use tray_host::{click_tray_icon, start_tray_host, stop_tray_host};
 pub use version::windows_build;
 pub use virtual_desktops::virtual_desktops;
 pub use vitals::{drives, memory_usage, network_totals, processor_times, GpuMeter};
-pub use volume::{change_master_volume, master_volume};
+pub use volume::{change_master_volume, master_volume, toggle_master_mute};
 pub use window::{
     cursor_position, force_foreground, foreground_window, foreground_window_class, fullscreen_foreground_rect,
     left_button_down, local_minutes_of_day, raise_window, remove_window_frame, restore_foreground, show_without_activation,

@@ -364,6 +364,10 @@ pub fn process_package_app_id(_process_id: u32) -> Option<String> {
     None
 }
 
+pub fn package_location(_family: &str) -> Option<String> {
+    None
+}
+
 pub fn known_folder_roots() -> Vec<(String, String)> {
     Vec::new()
 }
@@ -410,6 +414,10 @@ pub fn master_volume() -> Result<crate::platform::VolumeState, String> {
 }
 
 pub fn change_master_volume(_delta: f32) -> Result<crate::platform::VolumeState, String> {
+    unsupported()
+}
+
+pub fn toggle_master_mute() -> Result<crate::platform::VolumeState, String> {
     unsupported()
 }
 
