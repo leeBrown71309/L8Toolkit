@@ -97,6 +97,9 @@ pub struct DesktopWidget {
     /// One of the page's fonts; empty: the design's own.
     #[serde(default)]
     pub font: String,
+    /// One of the page's colours, or a code of one's own (#rrggbb); empty: the design's own.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub color: String,
     /// What was switched on or off by hand (the date, the seconds...); the rest follows the design.
     #[serde(default)]
     pub parts: BTreeMap<String, bool>,
@@ -110,6 +113,13 @@ pub struct DesktopWidget {
 /// A name of the page's own: short, in plain lowercase letters.
 fn is_page_name(name: &str) -> bool {
     name.len() <= MAX_DESIGN_LENGTH && name.bytes().all(|byte| byte.is_ascii_lowercase() || byte == b'-')
+}
+
+/// A colour typed by the user: `#` and six hexadecimal digits.
+fn is_color_code(color: &str) -> bool {
+    color.len() == 7
+        && color.starts_with('#')
+        && color[1..].bytes().all(|byte| byte.is_ascii_hexdigit())
 }
 
 /// Drops what cannot be shown and keeps the rest within bounds.
@@ -131,6 +141,9 @@ fn sanitized(mut widgets: Vec<DesktopWidget>) -> Vec<DesktopWidget> {
         }
         if !is_page_name(&widget.font) {
             widget.font.clear();
+        }
+        if !is_page_name(&widget.color) && !is_color_code(&widget.color) {
+            widget.color.clear();
         }
         widget.parts.retain(|part, _| !part.is_empty() && is_page_name(part));
         while widget.parts.len() > MAX_PARTS {
@@ -176,6 +189,13 @@ impl LayoutStore {
         json_file::write_atomically(&self.path, &*layouts)
     }
 
+    /// Some widget of this screen is locked (it may stay on the desktop, see `DesktopStage`).
+    pub fn has_locked(&self, screen: &str) -> bool {
+        self.layouts()
+            .get(screen)
+            .is_some_and(|widgets| widgets.iter().any(|widget| widget.locked))
+    }
+
     /// Only what stands in a group can be opened from a desktop page.
     pub fn holds_target(&self, target: &str) -> bool {
         self.layouts().values().flatten().flat_map(|widget| &widget.items).any(|item| item.target == target)
@@ -198,6 +218,7 @@ mod tests {
             bare: false,
             locked: false,
             font: String::new(),
+            color: String::new(),
             parts: BTreeMap::new(),
             name: "  Work  ".to_string(),
             items: targets
@@ -240,6 +261,20 @@ mod tests {
         let odd: DesktopWidget =
             serde_json::from_str(r#"{"id":"c","kind":"clock","column":0,"row":0,"font":"url(x)"}"#).expect("reads");
         assert_eq!(sanitized(vec![odd])[0].font, "");
+        let coloured: DesktopWidget =
+            serde_json::from_str(r#"{"id":"c","kind":"clock","column":0,"row":0,"color":"mint"}"#)
+                .expect("reads");
+        assert_eq!(sanitized(vec![coloured])[0].color, "mint");
+        let own: DesktopWidget = serde_json::from_str(
+            r##"{"id":"c","kind":"clock","column":0,"row":0,"color":"#A1b2C3"}"##,
+        )
+        .expect("reads");
+        assert_eq!(sanitized(vec![own])[0].color, "#A1b2C3");
+        let odd: DesktopWidget = serde_json::from_str(
+            r##"{"id":"c","kind":"clock","column":0,"row":0,"color":"#fff"}"##,
+        )
+        .expect("reads");
+        assert_eq!(sanitized(vec![odd])[0].color, "");
     }
 
     #[test]

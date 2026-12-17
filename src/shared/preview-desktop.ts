@@ -226,7 +226,7 @@ export function createPreviewDesktop(emit: (event: string, payload: unknown) => 
       move({ shown, front: shown && mode() === "onDemand", editing: false });
     },
     setEditing: (editing: boolean) =>
-      move(editing ? { shown: true, front: true, editing } : { shown: true, front: mode() === "onDemand", editing }),
+      move({ shown: true, front: editing || mode() === "onDemand", editing }),
     sendBack: () => {
       if (stage.front) move(resting());
     },

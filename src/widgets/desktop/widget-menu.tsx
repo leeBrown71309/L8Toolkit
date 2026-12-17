@@ -1,5 +1,6 @@
 import {
   CalendarBlank,
+  CaretDown,
   ChartDonut,
   Check,
   Clock,
@@ -14,10 +15,12 @@ import {
   Translate,
   Trash,
 } from "@phosphor-icons/react";
-import { useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 
 import { useI18n } from "../../i18n/i18n-context";
+import { normalizeHex } from "../../shared/color";
 import type { DesktopWidget, GroupItem, WidgetPart, WidgetSize } from "../../shared/types";
+import { colorOf, CUSTOM_COLOR, hasColors, WIDGET_COLORS } from "./layout/colors";
 import { fontOf, WIDGET_FONTS } from "./layout/fonts";
 import { designOf, partsOf, WIDGET_KINDS, type DesignInfo } from "./layout/widget-kinds";
 import { Surface } from "./surface";
@@ -56,6 +59,9 @@ interface WidgetMenuProps {
   onChange: (patch: Partial<DesktopWidget>) => void;
   /** Same, and the menu stays open: what it shows and its font are tried too. */
   onTry: (patch: Partial<DesktopWidget>) => void;
+  /** The page has the keyboard (in front); else typing a code first asks for it. */
+  hasKeyboard: boolean;
+  onNeedKeyboard: () => void;
   onEditGroup: () => void;
   onRemoveItem: (item: GroupItem) => void;
   onArrange: () => void;
@@ -72,6 +78,8 @@ export function WidgetMenu({
   onResize,
   onChange,
   onTry,
+  hasKeyboard,
+  onNeedKeyboard,
   onEditGroup,
   onRemoveItem,
   onArrange,
@@ -81,6 +89,7 @@ export function WidgetMenu({
   const { t } = useI18n();
   const menuRef = useRef<HTMLDivElement>(null);
   const [position, setPosition] = useState<{ left: number; top: number; origin: string } | null>(null);
+  const [designsOpen, setDesignsOpen] = useState(false);
 
   // Opens away from the edges, growing from the pointer.
   useLayoutEffect(() => {
@@ -92,12 +101,14 @@ export function WidgetMenu({
     const top = Math.max(SCREEN_MARGIN, below ? place.y : place.y - height);
     setPosition({ left, top, origin: `${left < place.x ? "100%" : "0"} ${below ? "0" : "100%"}` });
     onPlaced(new DOMRect(left, top, width, height));
-  }, [place.x, place.y, widget.design, widget.size, widget.parts]);
+  }, [place.x, place.y, widget.design, widget.size, widget.parts, designsOpen, widget.color]);
 
   const { item } = place;
   const current = designOf(widget);
   const parts = partsOf(widget);
   const font = current.font && fontOf(widget.font, current.font);
+  const colored = hasColors(widget.kind);
+  const color = colorOf(widget);
   const translated = parts.some(({ part, shown }) => part === "translation" && shown);
   const widest = Math.max(...current.sizes.map(({ cells }) => cells[0]));
   const tallest = Math.max(...current.sizes.map(({ cells }) => cells[1]));
@@ -112,20 +123,16 @@ export function WidgetMenu({
       onContextMenu={(event) => event.preventDefault()}
     >
       <Surface shape="floating" />
-      <div className="desk-menu__designs" role="group" aria-label={t("desktop.design.label")}>
-        {WIDGET_KINDS[widget.kind].designs.map((design) => (
-          <button
-            key={design.id}
-            type="button"
-            role="menuitemradio"
-            aria-checked={design.id === current.id}
-            className="desk-menu__design"
-            onClick={() => onDesign(design)}
-          >
-            {t(design.labelKey)}
-          </button>
-        ))}
-      </div>
+      <DesignSelect
+        designs={WIDGET_KINDS[widget.kind].designs}
+        current={current}
+        open={designsOpen}
+        onToggle={() => setDesignsOpen((open) => !open)}
+        onDesign={(design) => {
+          setDesignsOpen(false);
+          onDesign(design);
+        }}
+      />
       <div className="desk-menu__line" />
       <div className="desk-menu__sizes" role="group" aria-label={t("desktop.size.label")}>
         {current.sizes.map(({ size, cells, labelKey }) => (
@@ -142,7 +149,7 @@ export function WidgetMenu({
           </button>
         ))}
       </div>
-      {(parts.length > 0 || font) && <div className="desk-menu__line" />}
+      {(parts.length > 0 || font || colored) && <div className="desk-menu__line" />}
       {parts.length > 0 && (
         <div className="desk-menu__parts" role="group" aria-label={t("desktop.part.label")}>
           {parts.map(({ part, shown }) => {
@@ -182,6 +189,50 @@ export function WidgetMenu({
             </button>
           ))}
         </div>
+      )}
+      {colored && (
+        <div className="desk-menu__colors" role="group" aria-label={t("desktop.color.label")}>
+          <button
+            type="button"
+            role="menuitemradio"
+            aria-checked={color === undefined}
+            aria-label={t("desktop.color.own")}
+            title={t("desktop.color.own")}
+            className="desk-menu__color desk-menu__color--own"
+            onClick={() => onTry({ color: "" })}
+          />
+          {WIDGET_COLORS.map(({ id, labelKey, value }) => (
+            <button
+              key={id}
+              type="button"
+              role="menuitemradio"
+              aria-checked={id === color?.id}
+              aria-label={t(labelKey)}
+              title={t(labelKey)}
+              className="desk-menu__color"
+              style={{ background: value }}
+              onClick={() => onTry({ color: id })}
+            />
+          ))}
+          <button
+            type="button"
+            role="menuitemradio"
+            aria-checked={color?.id === CUSTOM_COLOR}
+            aria-label={t("desktop.color.custom")}
+            title={t("desktop.color.custom")}
+            className="desk-menu__color desk-menu__color--custom"
+            style={color?.id === CUSTOM_COLOR ? { background: color.value } : undefined}
+            onClick={() => onTry({ color: color?.id === CUSTOM_COLOR ? color.value : (color?.value ?? "#ffffff") })}
+          />
+        </div>
+      )}
+      {color?.id === CUSTOM_COLOR && (
+        <CustomColor
+          value={color.value}
+          hasKeyboard={hasKeyboard}
+          onNeedKeyboard={onNeedKeyboard}
+          onChange={(hex) => onTry({ color: hex })}
+        />
       )}
       <div className="desk-menu__line" />
       {current.bare && (
@@ -240,5 +291,97 @@ function Entry({ icon: EntryIcon, label, checked, danger = false, onClick }: Ent
       <span className="desk-menu__label">{label}</span>
       {checked && <Check size={13} weight="bold" className="desk-menu__tick" />}
     </button>
+  );
+}
+
+interface DesignSelectProps {
+  designs: readonly DesignInfo[];
+  current: DesignInfo;
+  open: boolean;
+  onToggle: () => void;
+  onDesign: (design: DesignInfo) => void;
+}
+
+/** The kind's designs: one line showing the current one, the others unfolded on demand. */
+function DesignSelect({ designs, current, open, onToggle, onDesign }: DesignSelectProps) {
+  const { t } = useI18n();
+  return (
+    <div className="desk-menu__select" data-open={open}>
+      <button
+        type="button"
+        className="desk-menu__select-button"
+        aria-haspopup="listbox"
+        aria-expanded={open}
+        onClick={onToggle}
+      >
+        <span className="desk-menu__select-label">{t("desktop.design.label")}</span>
+        <span className="desk-menu__select-value">{t(current.labelKey)}</span>
+        <CaretDown size={12} weight="bold" className="desk-menu__select-caret" />
+      </button>
+      <div className="desk-menu__select-fold">
+        <div className="desk-menu__select-list" role="listbox" aria-label={t("desktop.design.label")} inert={!open}>
+          {designs.map((design) => (
+            <button
+              key={design.id}
+              type="button"
+              role="option"
+              aria-selected={design.id === current.id}
+              className="desk-menu__option"
+              onClick={() => onDesign(design)}
+            >
+              {t(design.labelKey)}
+              {design.id === current.id && <Check size={12} weight="bold" className="desk-menu__tick" />}
+            </button>
+          ))}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+interface CustomColorProps {
+  value: string;
+  hasKeyboard: boolean;
+  onNeedKeyboard: () => void;
+  onChange: (hex: string) => void;
+}
+
+/** A colour of one's own: picked with the mouse, or typed as its code. */
+function CustomColor({ value, hasKeyboard, onNeedKeyboard, onChange }: CustomColorProps) {
+  const { t } = useI18n();
+  const [text, setText] = useState(value);
+  useEffect(() => setText(value), [value]);
+  const type = (next: string) => {
+    setText(next);
+    const hex = normalizeHex(next);
+    if (hex && next.replace("#", "").length === 6) onChange(hex);
+  };
+  return (
+    <div className="desk-menu__custom">
+      <input
+        type="color"
+        className="desk-menu__custom-picker"
+        aria-label={t("desktop.color.custom")}
+        value={value}
+        onChange={(event) => onChange(event.target.value)}
+      />
+      <input
+        type="text"
+        className="desk-menu__custom-code"
+        aria-label={t("desktop.color.code")}
+        placeholder="#rrggbb"
+        value={text}
+        maxLength={7}
+        spellCheck={false}
+        autoComplete="off"
+        // At the desktop's level the page has no keyboard: it comes in front first.
+        onPointerDown={() => {
+          if (!hasKeyboard) onNeedKeyboard();
+        }}
+        onChange={(event) => type(event.target.value)}
+        onBlur={() => setText(normalizeHex(text) ?? value)}
+      />
+      {!hasKeyboard && <span className="desk-menu__custom-hint">{t("desktop.color.codeHint")}</span>}
+    </div>
   );
 }

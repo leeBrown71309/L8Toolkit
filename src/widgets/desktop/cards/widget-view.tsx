@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 
 import type { DesktopWidget } from "../../../shared/types";
+import { colorLook } from "../layout/colors";
 import { fontOf } from "../layout/fonts";
 import { GAP, PITCH } from "../layout/grid";
 import { cellsOf, designOf } from "../layout/widget-kinds";
@@ -72,9 +73,10 @@ export function WidgetView({ widget, data }: WidgetViewProps) {
 export function SizedView({ widget, data }: WidgetViewProps) {
   const viewKey = `${designOf(widget).id}-${widget.size}`;
   const [columns, rows] = cellsOf(widget);
-  const style = { width: columns * PITCH - GAP, height: rows * PITCH - GAP };
+  const color = colorLook(widget);
+  const style = { width: columns * PITCH - GAP, height: rows * PITCH - GAP, ...color?.style };
   const content = (
-    <div className="desk-view" style={style}>
+    <div className="desk-view" style={style} data-colored={color && (color.exact ? "exact" : "tone")}>
       <WidgetView widget={widget} data={data} />
     </div>
   );

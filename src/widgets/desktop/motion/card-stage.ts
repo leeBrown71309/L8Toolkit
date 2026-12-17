@@ -116,24 +116,31 @@ export class CardStage {
     this.wake();
   }
 
-  /** Every card comes in or goes away; `onSettled` once the last one is there. */
-  send(shown: boolean, transition: DesktopTransition, onSettled: () => void): void {
+  /**
+   * Every card comes in or goes away, but those that `stays` keeps where they
+   * are; `onSettled` once the last one is there.
+   */
+  send(shown: boolean, transition: DesktopTransition, onSettled: () => void, stays = (_id: string) => false): void {
     const style = this.reducedMotion() ? "fade" : transition;
     const { order, stagger } = TRANSITIONS[style];
     const viewport = { width: window.innerWidth, height: window.innerHeight };
     const now = performance.now();
-    const target = shown ? 1 : 0;
-    const movers = [...this.cards.values()]
-      .filter((card) => card.onGone === null)
-      .sort((left, right) => order(boxOf(left), viewport) - order(boxOf(right), viewport));
-    movers.forEach((card, index) => {
+    const targetOf = (id: string) => (shown || stays(id) ? 1 : 0);
+    // Only those that change take a turn: one that stays does not hold the others back.
+    const movers = [...this.cards.entries()]
+      .filter(([id, card]) => card.onGone === null && card.presence.target !== targetOf(id))
+      .sort(([, left], [, right]) => order(boxOf(left), viewport) - order(boxOf(right), viewport));
+    movers.forEach(([id, card], index) => {
       // Leaving, then called back: it returns by the way it was taking.
       if (card.presence.value === 0 || card.presence.value === 1) card.transition = style;
-      card.presence.target = target;
+      card.presence.target = targetOf(id);
       card.startAt = now + (index * stagger) / this.speed;
       this.paint(card);
     });
     this.onSettled = onSettled;
+    // Nothing to move, nothing still moving: settled already, without waiting for a frame.
+    const still = [...this.cards.values()].every(({ presence }) => presence.value === presence.target);
+    if (movers.length === 0 && still) return this.finish();
     this.wake();
     // Hidden, or entirely under another window, the page draws no frame: the
     // end state at once, or the window and the notch would wait for it.

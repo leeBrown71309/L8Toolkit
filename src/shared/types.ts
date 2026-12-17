@@ -272,6 +272,8 @@ export interface DesktopWidget {
   locked: boolean;
   /** One of the fonts of layout/fonts.ts; empty: the design's own. */
   font: string;
+  /** One of the colours of layout/colors.ts; missing or empty: the design's own. */
+  color?: string;
   /** The parts switched on or off by hand; the others follow the design. */
   parts: Partial<Record<WidgetPart, boolean>>;
   /** A group's name. */
