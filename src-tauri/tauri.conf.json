@@ -27,7 +27,8 @@
         "maximizable": false,
         "minimizable": false,
         "visible": false,
-        "focus": false
+        "focus": false,
+        "additionalBrowserArgs": "--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection --autoplay-policy=no-user-gesture-required --enable-features=NetworkServiceInProcess2 --process-per-site --js-flags=--optimize-for-size"
       }
     ],
     "security": {

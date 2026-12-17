@@ -2245,6 +2245,7 @@ dependencies = [
  "tauri-plugin-single-instance",
  "tauri-plugin-updater",
  "walkdir",
+ "webview2-com",
  "windows",
  "windows-collections",
  "windows-core",

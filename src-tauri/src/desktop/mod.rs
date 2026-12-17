@@ -285,6 +285,7 @@ fn create_window(app: &AppHandle, label: String) {
     tauri::async_runtime::spawn(async move {
         let created = WebviewWindowBuilder::new(&app, &label, WebviewUrl::App("index.html".into()))
             .title("L8 Desktop")
+            .additional_browser_args(crate::webview_memory::BROWSER_ARGUMENTS)
             .decorations(false)
             .transparent(true)
             .shadow(false)
@@ -512,6 +513,7 @@ fn raise(app: &AppHandle, label: &str) {
     log_failure("let the widgets take the keyboard", window.set_focusable(true));
     log_failure("raise the widgets", window.set_always_on_top(true));
     log_failure("set the widgets' clicks", window.set_ignore_cursor_events(false));
+    crate::webview_memory::wake(&window);
     log_failure("show the widgets", window.show());
     // The notch, the dock and the status area stay reachable above the veil.
     let above = shell_handles(app);
@@ -573,6 +575,7 @@ fn rest(app: &AppHandle, label: &str) {
         return;
     };
     if !window.is_visible().unwrap_or(false) {
+        crate::webview_memory::wake(&window);
         log_failure("show the widgets", window.show());
     }
     platform::settle_on_desktop(window_handle(&window));

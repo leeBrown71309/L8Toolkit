@@ -324,6 +324,7 @@ fn create_window(app: &AppHandle, label: String) {
     tauri::async_runtime::spawn(async move {
         let created = WebviewWindowBuilder::new(&app, &label, WebviewUrl::App("index.html".into()))
             .title("L8 Dock")
+            .additional_browser_args(crate::webview_memory::BROWSER_ARGUMENTS)
             .inner_size(DEFAULT_BAR_WIDTH, window_height(settings(&app).icon_size))
             .decorations(false)
             .transparent(true)

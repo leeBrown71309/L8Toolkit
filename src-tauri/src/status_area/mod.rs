@@ -238,6 +238,7 @@ fn create_window(app: &AppHandle) {
     tauri::async_runtime::spawn(async move {
         let created = WebviewWindowBuilder::new(&app, WINDOW_LABEL, WebviewUrl::App("index.html".into()))
             .title("L8 Status")
+            .additional_browser_args(crate::webview_memory::BROWSER_ARGUMENTS)
             .inner_size(WINDOW_WIDTH, WINDOW_HEIGHT)
             .decorations(false)
             .transparent(true)

@@ -37,6 +37,7 @@ mod updates;
 mod usage;
 mod weather;
 mod web_client;
+mod webview_memory;
 mod window_effects;
 
 use std::error::Error;

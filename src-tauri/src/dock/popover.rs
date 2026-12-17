@@ -315,6 +315,7 @@ pub fn create_window(app: &AppHandle) {
     tauri::async_runtime::spawn(async move {
         let created = WebviewWindowBuilder::new(&app, POPOVER_WINDOW_LABEL, WebviewUrl::App("index.html".into()))
             .title("L8 Dock menu")
+            .additional_browser_args(crate::webview_memory::BROWSER_ARGUMENTS)
             // Large while hidden, so the page measures its content freely.
             .inner_size(900.0, 640.0)
             .decorations(false)
@@ -562,6 +563,9 @@ pub fn page_ready(app: &AppHandle) {
             "fill the dock popover",
             app.emit_to(POPOVER_WINDOW_LABEL, events::CONTENT, (generation, Some(content))),
         );
+    } else if let Some(window) = popover_window(app) {
+        // Loaded out of sight, it may stay so for long: it keeps little meanwhile.
+        crate::webview_memory::rest_when_idle(&window);
     }
 }
 
@@ -696,6 +700,7 @@ pub fn layout(
     if !window.is_visible().unwrap_or(false) {
         // No Windows 11 border or rounded frame around what the page draws.
         platform::remove_window_frame(window_handle(&window));
+        crate::webview_memory::wake(&window);
         log_failure("show the dock popover", window.show());
     }
     log_failure("keep the dock popover on top", window.set_always_on_top(true));
@@ -785,6 +790,7 @@ pub fn close(app: &AppHandle, restore_focus: bool) {
     }
     let Some(exit) = exit else {
         log_failure("hide the dock popover", window.hide());
+        crate::webview_memory::rest_when_idle(&window);
         clear(app, open.generation);
         return;
     };
@@ -801,6 +807,7 @@ pub fn close(app: &AppHandle, restore_focus: bool) {
             return;
         }
         log_failure("hide the dock popover", window.hide());
+        crate::webview_memory::rest_when_idle(&window);
         *app.state::<PopoverController>().previews_height.lock().unwrap_or_else(|poisoned| poisoned.into_inner()) = 0;
         clear(&app, open.generation);
     });

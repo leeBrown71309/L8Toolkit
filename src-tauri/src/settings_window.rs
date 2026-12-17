@@ -65,6 +65,7 @@ fn show(app: &AppHandle, section: Option<SettingsSection>) {
     tauri::async_runtime::spawn(async move {
         let created = WebviewWindowBuilder::new(&app, SETTINGS_WINDOW_LABEL, WebviewUrl::App(page.into()))
             .title("L8 Toolkit")
+            .additional_browser_args(crate::webview_memory::BROWSER_ARGUMENTS)
             .inner_size(920.0, 660.0)
             .min_inner_size(780.0, 540.0)
             .theme(appearance::window_theme(theme_mode))
