@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 
 import { useI18n } from "../../i18n/i18n-context";
 import { useApplyAppearance, useSettingsSnapshot } from "../../shared/appearance";
@@ -17,6 +17,7 @@ import type {
 import { useBackendEvent } from "../../shared/use-backend-event";
 import { useElementHeight } from "../../shared/use-element-height";
 import { AccentBar, accentBarWidth } from "../accent/accent-bar";
+import { BRIGHTNESS_BAR_WIDTH, BrightnessBar, type BrightnessView } from "../brightness/brightness-bar";
 import { useArtworkGlow } from "../music/artwork-glow";
 import { MusicPanel } from "../music/music-panel";
 import { MusicBubbleContent, NowPlayingLive } from "../music/now-playing-live";
@@ -46,6 +47,8 @@ const HOVER_LEAVE_CLOSE_DELAY_MS = 380;
 const PEEK_DURATION_MS = 3400;
 /** A new track peeks if it is confirmed playing within this delay. */
 const PEEK_CONFIRM_WINDOW_MS = 5000;
+/** The brightness bar stays this long after the last change (the notch stays a bit longer). */
+const BRIGHTNESS_SHOWN_MS = 1500;
 /** Media found during the first seconds after launch does not peek. */
 const STARTUP_QUIET_MS = 6000;
 /** Notch window is 540px tall; keep room for the drop shadow. */
@@ -121,6 +124,9 @@ export function NotchApp() {
   const [panelHeight, setPanelHeight] = useState(INITIAL_PANEL_HEIGHT);
   const [snapshot, setSnapshot] = useState<string | null>(null);
   const [accent, setAccent] = useState<AccentBarState | null>(null);
+  /** The built-in screen's brightness, while it changes. */
+  const [brightness, setBrightness] = useState<BrightnessView | null>(null);
+  const brightnessTimerRef = useRef<number | undefined>(undefined);
   /** Characters of the last open bar: the width to keep while it closes. */
   const accentWidthRef = useRef(1);
   if (accent?.visible && accent.characters.length > 0) accentWidthRef.current = accent.characters.length;
@@ -263,6 +269,15 @@ export function NotchApp() {
 
   useBackendEvent<NotchOpenedPayload>(BACKEND_EVENTS.notchOpened, handleOpened);
   useBackendEvent<AccentBarState>(BACKEND_EVENTS.accentState, setAccent);
+  useBackendEvent<{ level: number }>(BACKEND_EVENTS.notchBrightness, ({ level }) => {
+    setBrightness({ level: level / 100, visible: true });
+    window.clearTimeout(brightnessTimerRef.current);
+    brightnessTimerRef.current = window.setTimeout(
+      () => setBrightness((current) => current && { ...current, visible: false }),
+      BRIGHTNESS_SHOWN_MS,
+    );
+  });
+  useEffect(() => () => window.clearTimeout(brightnessTimerRef.current), []);
   // A screenshot was taken: the notch peeks with its thumbnail.
   useBackendEvent<RecentView>(BACKEND_EVENTS.recentsScreenshot, (view) => {
     setShot(view);
@@ -473,7 +488,14 @@ export function NotchApp() {
     return elapsedRatio(current);
   }, []);
 
-  const liveMode = mode === "open" || mode === "accent" || accent?.visible ? "open" : mode;
+  // The open panel always wins; otherwise an accent bar takes over the idle
+  // notch (or a peek) until it closes.
+  const accentVisible = Boolean(accent?.visible) && mode !== "open";
+  // The brightness bar takes the same room, after Quick Accent's.
+  const brightnessVisible = Boolean(brightness?.visible) && mode !== "open" && !accentVisible;
+  // A bar fills the notch: what it showed (a track, a timer) steps aside, or it shows through.
+  const barShown = accentVisible || brightnessVisible;
+  const liveMode = mode === "open" || mode === "accent" || barShown ? "open" : mode;
   const timerGlow = timerColor(timerAlert && !timerActive ? timerAlert.phase : (timer?.phase ?? null));
   const musicLive: NotchLiveActivity | null =
     media && music?.showInNotch
@@ -495,7 +517,7 @@ export function NotchApp() {
   const activityLive = mainActivity === "music" ? musicLive : mainActivity === "timer" ? timerLive : null;
   // The update notice swells the folded notch and stays; the panel, a
   // screenshot, a timer alert and the accent bar all come before it.
-  const noticeShown = notice !== null && mode === "idle" && !accent?.visible;
+  const noticeShown = notice !== null && mode === "idle" && !barShown;
   const noticeLive: NotchLiveActivity | null =
     notice !== null
       ? {
@@ -515,7 +537,12 @@ export function NotchApp() {
       : null;
   // A new screenshot briefly takes over the notch; the activity comes back after.
   const live: NotchLiveActivity | null = shotShown
-    ? { content: <ScreenshotLive shot={shot} visible={mode === "peek"} />, playing: true, glow: null, readProgress: readNoProgress }
+    ? {
+        content: <ScreenshotLive shot={shot} visible={mode === "peek" && !barShown} />,
+        playing: true,
+        glow: null,
+        readProgress: readNoProgress,
+      }
     : (noticeLive ?? activityLive);
 
   let bubble: NotchBubble | null = null;
@@ -531,17 +558,20 @@ export function NotchApp() {
     };
   }
 
-  // The open panel always wins; otherwise an accent bar takes over the idle
-  // notch (or a peek) until it closes.
-  const accentVisible = Boolean(accent?.visible) && mode !== "open";
-  const shownMode: NotchMode = accentVisible ? "accent" : noticeShown ? "peek" : mode;
-  // Once used, the bar stays mounted so it can fade out with the notch.
-  const overlay = accent
-    ? {
-        content: <AccentBar state={mode === "open" ? null : accent} label={t("accent.barLabel")} />,
-        width: accentBarWidth(Math.max(1, accentWidthRef.current)),
-      }
-    : null;
+  const shownMode: NotchMode = barShown ? "accent" : noticeShown ? "peek" : mode;
+  // Once used, a bar stays mounted so it can fade out with the notch.
+  let overlay: { content: ReactNode; width: number } | null = null;
+  if (accent && !brightnessVisible) {
+    overlay = {
+      content: <AccentBar state={mode === "open" ? null : accent} label={t("accent.barLabel")} />,
+      width: accentBarWidth(Math.max(1, accentWidthRef.current)),
+    };
+  } else if (brightness) {
+    overlay = {
+      content: <BrightnessBar brightness={brightnessVisible ? brightness : null} />,
+      width: BRIGHTNESS_BAR_WIDTH,
+    };
+  }
 
   return (
     <NotchShape

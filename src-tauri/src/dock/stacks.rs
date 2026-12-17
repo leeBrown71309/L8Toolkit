@@ -131,7 +131,10 @@ pub fn group_stacks(stacks: &mut Vec<StackFolder>, source: &str, target: &str, m
     }
     let mut moved = stacks.remove(source_index);
     moved.group = Some(group.clone());
-    let after = stacks.iter().rposition(|stack| stack.group.as_deref() == Some(group.as_str())).map_or(stacks.len(), |at| at + 1);
+    let after = stacks
+        .iter()
+        .rposition(|stack| stack.group.as_deref() == Some(group.as_str()))
+        .map_or(stacks.len(), |at| at + 1);
     stacks.insert(after, moved);
     true
 }

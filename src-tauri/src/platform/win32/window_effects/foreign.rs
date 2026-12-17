@@ -13,10 +13,10 @@ use windows::Win32::Graphics::Dwm::{
 };
 use windows::Win32::UI::HiDpi::GetDpiForWindow;
 use windows::Win32::UI::WindowsAndMessaging::{
-    EnumWindows, GetAncestor, GetLayeredWindowAttributes, GetPropW, GetWindowLongPtrW, IsHungAppWindow,
-    IsIconic, IsWindowVisible, RemovePropW, SendMessageTimeoutW, SetLayeredWindowAttributes,
-    SetPropW, SetWindowLongPtrW, GA_ROOT, GWL_EXSTYLE, GWL_STYLE, HTCAPTION, HTCLIENT, HTMINBUTTON,
-    LAYERED_WINDOW_ATTRIBUTES_FLAGS, LWA_ALPHA, LWA_COLORKEY, SMTO_ABORTIFHUNG, WM_NCHITTEST, WS_CAPTION, WS_EX_LAYERED, WS_EX_TOOLWINDOW, WS_THICKFRAME,
+    EnumWindows, GetAncestor, GetLayeredWindowAttributes, GetPropW, GetWindowLongPtrW, IsHungAppWindow, IsIconic,
+    IsWindowVisible, RemovePropW, SendMessageTimeoutW, SetLayeredWindowAttributes, SetPropW, SetWindowLongPtrW,
+    GA_ROOT, GWL_EXSTYLE, GWL_STYLE, HTCAPTION, HTCLIENT, HTMINBUTTON, LAYERED_WINDOW_ATTRIBUTES_FLAGS, LWA_ALPHA,
+    LWA_COLORKEY, SMTO_ABORTIFHUNG, WM_NCHITTEST, WS_CAPTION, WS_EX_LAYERED, WS_EX_TOOLWINDOW, WS_THICKFRAME,
 };
 
 use crate::window_effects::minimize_button::HitArea;

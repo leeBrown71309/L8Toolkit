@@ -5,7 +5,13 @@ import { createPreviewDock } from "./preview-dock";
 import { previewIcon, previewIconTarget } from "./preview-icons";
 import { createPreviewRecents } from "./preview-recents";
 import { createPreviewStatusArea } from "./preview-status-area";
-import { openPreviewStart, previewStartAppearance, previewStartImage, previewStartSettings } from "./preview-start";
+import {
+  closePreviewStart,
+  openPreviewStart,
+  previewStartAppearance,
+  previewStartImage,
+  previewStartSettings,
+} from "./preview-start";
 import { createPreviewTimer } from "./preview-timer";
 import type { Backend, Unlisten } from "./backend";
 import type {
@@ -17,6 +23,7 @@ import type {
   SettingsSnapshot,
   UpdateState,
   AccentPreviewRow,
+  DesktopTransition,
 } from "./types";
 
 /**
@@ -28,7 +35,16 @@ import type {
  * Shelf drop: `window.l8Preview.emit("notch:file-drag", { type: "enter" })`, then
  * `window.l8Preview.recents.addFiles(["C:\\Docs\\Plan.pdf"])` and `emit("notch:file-drag", { type: "drop" })`.
  * Timer: `window.l8Preview.timer.apply({ type: "startCountdown", durationMs: 60000 })` (`?timerSpeed=40` runs it faster).
+ * Desktop widgets: `&transition=edges`, `cascade` or `fade` changes how they come and go.
  */
+
+const DESKTOP_TRANSITIONS: readonly DesktopTransition[] = ["notch", "edges", "cascade", "fade"];
+
+/** The widgets' way in and out asked for in the address, or the default one. */
+function previewDesktopTransition(): DesktopTransition {
+  const requested = new URLSearchParams(location.search).get("transition");
+  return DESKTOP_TRANSITIONS.find((transition) => transition === requested) ?? "notch";
+}
 
 /** The preview's pretend system volume, for the dock's wheel. */
 let previewVolume = 0.42;
@@ -98,9 +114,10 @@ const DEFAULT_SETTINGS: AppSettings = {
   appTheme: "dark",
   launchAtStartup: false,
   pauseInFullscreen: true,
+  adminHelper: false,
   autoUpdate: false,
   appearance: { theme: "dark", material: "solid", accent: "ember", customAccent: null, surfaceColor: null, compactFollowsTheme: false },
-  notch: { idleDisplay: "visible", hoverToOpen: true, openFromTopEdge: true },
+  notch: { idleDisplay: "visible", hoverToOpen: true, openFromTopEdge: true, brightnessBar: true },
   spotlight: {
     enabled: true,
     hotkey: "Alt+Space",
@@ -140,7 +157,10 @@ const DEFAULT_SETTINGS: AppSettings = {
     startShowPhone: false,
     runningIndicator: "dots",
     startBackdrop: true,
+    startImageSlides: true,
+    startWidgets: [],
     wheelVolume: true,
+    keyVolume: true,
     volumePercent: true,
     animation: { magnification: "medium", wave: true, speed: "normal", bounce: true, hideDelayMs: 500 },
   },
@@ -165,7 +185,7 @@ const DEFAULT_SETTINGS: AppSettings = {
     weather: PREVIEW_WEATHER,
     lyrics: { language: "" },
     appearance: { theme: "dark", material: "solid", accent: "ember", customAccent: null, surfaceColor: null, compactFollowsTheme: false },
-    transition: "notch",
+    transition: previewDesktopTransition(),
     speed: "normal",
   },
   windowEffects: { genie: false, wobble: false },
@@ -280,6 +300,8 @@ export function createPreviewBackend(): Backend {
   const emit = (event: string, payload: unknown) => {
     listeners.get(event)?.forEach((handler) => handler(payload));
   };
+  // Lets the preview be driven from the console: l8PreviewEmit("notch:brightness", { level: 60 }).
+  (window as unknown as { l8PreviewEmit?: typeof emit }).l8PreviewEmit = emit;
   const setMedia = (next: NowPlaying | null) => {
     media = next;
     emit("media:changed", media);
@@ -331,7 +353,9 @@ export function createPreviewBackend(): Backend {
   const desktop = createPreviewDesktop(emit, () => snapshot.settings.desktop.displayMode);
   let eveningActive = false;
 
-  (window as unknown as { l8Preview: unknown }).l8Preview = { emit, setMedia, previewTrack, setRemoteAudio, setUpdateState, timer, recents, displays, dock, status, desktop };
+  const startApps = () => PREVIEW_APPS.map((name) => previewResult("app", name, "Application"));
+  const start = { open: () => openPreviewStart(emit, startApps()), close: () => closePreviewStart(emit) };
+  (window as unknown as { l8Preview: unknown }).l8Preview = { emit, setMedia, previewTrack, setRemoteAudio, setUpdateState, timer, recents, displays, dock, status, desktop, start };
 
   return {
     search: async (query) => previewSearch(query),
@@ -397,7 +421,7 @@ export function createPreviewBackend(): Backend {
     dockContextMenu: async (id) => console.info("[preview] dock menu", id),
     dockShowPreviews: async (id) => console.info("[preview] previews", id),
     dockHidePreviews: async () => console.info("[preview] hide the previews"),
-    dockPopoverReady: async () => openPreviewStart(emit, PREVIEW_APPS.map((name) => previewResult("app", name, "Application"))),
+    dockPopoverReady: async () => start.open(),
     dockPopoverLayout: async () => undefined,
     dockPopoverClose: async () => undefined,
     dockPopoverAction: async (action) => console.info("[preview] menu action", action),

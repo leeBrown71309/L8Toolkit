@@ -228,6 +228,38 @@ export function StartPanelGroup({ dock, controller, onUpdate }: StartPanelGroupP
           onChange={(startImageScale) => onUpdate({ startImageScale })}
         />
       )}
+      {showsImage && (
+        <SettingRow
+          label={t("dockSettings.startImageSlides")}
+          description={t("dockSettings.startImageSlides.description")}
+          disabled={off}
+          control={
+            <Toggle
+              label={t("dockSettings.startImageSlides")}
+              checked={dock.startImageSlides}
+              disabled={off}
+              onChange={(startImageSlides) => onUpdate({ startImageSlides })}
+            />
+          }
+        />
+      )}
+      {isDashboard && (
+        <SettingRow
+          label={t("dockSettings.startWidgets")}
+          description={t("dockSettings.startWidgets.description")}
+          disabled={off}
+          control={
+            <button
+              type="button"
+              className="button"
+              disabled={off || dock.startWidgets.length === 0}
+              onClick={() => onUpdate({ startWidgets: [] })}
+            >
+              {t("dockSettings.startWidgets.reset")}
+            </button>
+          }
+        />
+      )}
       <SettingRow
         label={t("dockSettings.startWindowsKey")}
         description={t("dockSettings.startWindowsKey.description")}

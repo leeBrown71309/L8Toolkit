@@ -66,7 +66,11 @@ impl MediaSessions {
             MediaCommand::Next => session.TrySkipNextAsync().and_then(|operation| operation.join()),
             MediaCommand::Previous => session.TrySkipPreviousAsync().and_then(|operation| operation.join()),
             MediaCommand::Seek { position_ms } => {
-                let start = session.GetTimelineProperties().and_then(|timeline| timeline.StartTime()).map(|time| time.Duration).unwrap_or(0);
+                let start = session
+                    .GetTimelineProperties()
+                    .and_then(|timeline| timeline.StartTime())
+                    .map(|time| time.Duration)
+                    .unwrap_or(0);
                 let ticks = start + position_ms as i64 * TICKS_PER_MILLISECOND;
                 session.TryChangePlaybackPositionAsync(ticks).and_then(|operation| operation.join())
             }
@@ -83,7 +87,11 @@ impl MediaSessions {
             }
         }
         .map_err(|error| format!("The player did not respond: {error}"))?;
-        if accepted { Ok(()) } else { Err("The player refused this action".to_string()) }
+        if accepted {
+            Ok(())
+        } else {
+            Err("The player refused this action".to_string())
+        }
     }
 }
 
@@ -94,9 +102,10 @@ fn read_session(session: &Session) -> windows::core::Result<MediaSnapshot> {
     let playing = info.PlaybackStatus()? == PlaybackStatus::Playing;
     let (position_ms, duration_ms) = read_timeline(session, playing);
     // A player can allow the switch without telling where it stands: off, then.
-    let shuffle = controls.IsShuffleEnabled().unwrap_or(false).then(|| {
-        info.IsShuffleActive().and_then(|active| active.Value()).unwrap_or(false)
-    });
+    let shuffle = controls
+        .IsShuffleEnabled()
+        .unwrap_or(false)
+        .then(|| info.IsShuffleActive().and_then(|active| active.Value()).unwrap_or(false));
     let repeat = controls.IsRepeatEnabled().unwrap_or(false).then(|| {
         match info.AutoRepeatMode().and_then(|mode| mode.Value()) {
             Ok(AutoRepeat::Track) => RepeatMode::Track,
@@ -132,10 +141,7 @@ fn read_timeline(session: &Session, playing: bool) -> (u64, u64) {
     let duration = (end - start).max(0);
 
     let elapsed = if playing {
-        timeline
-            .LastUpdatedTime()
-            .map(|updated| (now_windows_ticks() - updated.UniversalTime).max(0))
-            .unwrap_or(0)
+        timeline.LastUpdatedTime().map(|updated| (now_windows_ticks() - updated.UniversalTime).max(0)).unwrap_or(0)
     } else {
         0
     };
@@ -167,9 +173,7 @@ fn read_artwork(session: &Session) -> windows::core::Result<Option<MediaArtwork>
 }
 
 fn now_windows_ticks() -> i64 {
-    let unix_ticks = SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .map(|duration| (duration.as_nanos() / 100) as i64)
-        .unwrap_or(0);
+    let unix_ticks =
+        SystemTime::now().duration_since(UNIX_EPOCH).map(|duration| (duration.as_nanos() / 100) as i64).unwrap_or(0);
     unix_ticks + WINDOWS_TO_UNIX_EPOCH_TICKS
 }

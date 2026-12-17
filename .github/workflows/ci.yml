@@ -1,9 +1,10 @@
 name: CI
 
-# Runs on every pull request targeting main. Its two jobs are the required status checks of the main ruleset.
+# Runs on every pull request into main (its two jobs are the required status checks of the main
+# ruleset) and into dev, where contributors' pull requests land.
 on:
   pull_request:
-    branches: [main]
+    branches: [main, dev]
 
 permissions:
   contents: read
@@ -35,7 +36,9 @@ jobs:
       - uses: oven-sh/setup-bun@v2
       - uses: dtolnay/rust-toolchain@stable
         with:
-          components: clippy
+          components: clippy, rustfmt
+      # First, as it needs no build: the style is src-tauri/rustfmt.toml.
+      - run: cargo fmt --check
       - uses: Swatinem/rust-cache@v2
         with:
           workspaces: src-tauri

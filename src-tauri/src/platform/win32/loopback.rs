@@ -104,9 +104,12 @@ impl LoopbackCapture {
                 } else {
                     let samples = frame_count * self.channels;
                     match self.format {
-                        SampleFormat::Float32 => {
-                            mix_down(std::slice::from_raw_parts(data as *const f32, samples), self.channels, output, |value| value)
-                        }
+                        SampleFormat::Float32 => mix_down(
+                            std::slice::from_raw_parts(data as *const f32, samples),
+                            self.channels,
+                            output,
+                            |value| value,
+                        ),
                         SampleFormat::Int16 => mix_down(
                             std::slice::from_raw_parts(data as *const i16, samples),
                             self.channels,

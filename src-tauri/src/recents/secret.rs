@@ -39,8 +39,14 @@ fn is_address(value: &str) -> bool {
         return true;
     }
     let bytes = value.as_bytes();
-    let drive_path = bytes.len() > 2 && bytes[0].is_ascii_alphabetic() && bytes[1] == b':' && matches!(bytes[2], b'\\' | b'/');
-    if drive_path || value.starts_with("\\\\") || value.starts_with('/') || value.starts_with("~/") || value.starts_with("./") {
+    let drive_path =
+        bytes.len() > 2 && bytes[0].is_ascii_alphabetic() && bytes[1] == b':' && matches!(bytes[2], b'\\' | b'/');
+    if drive_path
+        || value.starts_with("\\\\")
+        || value.starts_with('/')
+        || value.starts_with("~/")
+        || value.starts_with("./")
+    {
         return true;
     }
     is_email(value)
@@ -60,7 +66,9 @@ fn is_email(value: &str) -> bool {
 
 /// Dates, times, phone numbers, amounts: digits and separators only.
 fn is_numeric_like(value: &str) -> bool {
-    value.chars().all(|character| character.is_ascii_digit() || matches!(character, '.' | ',' | ':' | '-' | '/' | '+' | '(' | ')'))
+    value.chars().all(|character| {
+        character.is_ascii_digit() || matches!(character, '.' | ',' | ':' | '-' | '/' | '+' | '(' | ')')
+    })
 }
 
 /// "1.2.3", "v0.1.4", "2.0.0-beta.1".

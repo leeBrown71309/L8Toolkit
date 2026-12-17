@@ -9,23 +9,25 @@
 //! pointer and the strip belong to each dock.
 
 mod apps;
-mod stack_drop;
 mod geometry;
 mod jump_list;
 mod menu;
+mod moved_apps;
 mod popover;
-mod screens;
-mod stacks;
 mod recent_apps;
+mod screens;
+mod stack_drop;
+mod stacks;
 mod start_menu;
 mod takeover;
+mod volume_keys;
 mod windows_key;
 
 use std::collections::{BTreeMap, HashMap};
 use std::path::PathBuf;
 use std::sync::Mutex;
 use std::thread;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use serde::{Deserialize, Serialize};
 use tauri::{
@@ -39,11 +41,11 @@ pub use menu::MenuAction;
 pub use popover::{ItemAction, PreviewSlot, POPOVER_WINDOW_LABEL};
 pub use recent_apps::RecentApp;
 use recent_apps::RecentApps;
-pub use stacks::{is_hidden, StackEntry};
 pub use screens::{is_dock_label, PRIMARY_LABEL as DOCK_WINDOW_LABEL};
+pub use stacks::{is_hidden, StackEntry};
 pub use start_menu::StartAction;
-use takeover::Takeover;
 pub use takeover::run_guard_if_requested as run_taskbar_guard_if_requested;
+use takeover::Takeover;
 
 use crate::platform::{self, ScreenRect, ShellVerb, SystemShortcut, VolumeState};
 use crate::settings::{DockMode, DockSettings, Gap, Material, PinnedApp, SettingsStore, StartMenuKind};
@@ -63,6 +65,8 @@ pub mod events {
     /// Window previews stand on the dock (true) or are gone (false): one
     /// piece with it, the dock drops its rim light and shadow meanwhile.
     pub const PREVIEWS: &str = "dock:previews";
+    /// A volume key was pressed: the new volume, for the dock's volume bar.
+    pub const KEY_VOLUME: &str = "dock:key-volume";
 }
 
 /// Bar width used until the page reports the one its content needs.
@@ -70,6 +74,10 @@ const DEFAULT_BAR_WIDTH: f64 = 420.0;
 const MIN_BAR_WIDTH: f64 = 120.0;
 
 const TICK: Duration = Duration::from_millis(50);
+/// An auto-hidden dock that came in for the volume bar stays this long after the last key.
+const KEY_VOLUME_HOLD: Duration = Duration::from_millis(1600);
+/// How often the pinned apps are checked for an update that moved them: a minute.
+const PINS_CHECK_EVERY_TICKS: u32 = 1200;
 /// The open windows are read every 300 ms (one cheap enumeration).
 const APPS_REFRESH_EVERY_TICKS: u32 = 6;
 /// Previews close ~250 ms after the pointer left both them and the dock.
@@ -117,6 +125,8 @@ struct DockState {
     /// when it restarts (new handle), so the strip is reserved again.
     reserved_with: Option<isize>,
     geometry: Option<DockGeometry>,
+    /// An auto-hidden dock stays in until then, wherever the pointer is (the volume bar shows).
+    held_until: Option<Instant>,
     /// The dock's window, 0 until it is placed.
     handle: isize,
     icons: Vec<DockIcon>,
@@ -204,6 +214,7 @@ pub fn initialize(app: &AppHandle, data_dir: PathBuf) {
     app.manage(DockController::default());
     app.manage(popover::PopoverController::default());
     app.manage(windows_key::WindowsKeyService::default());
+    app.manage(volume_keys::VolumeKeysService::default());
     stack_drop::start(app);
     start_watcher(app.clone());
     sync(app);
@@ -213,6 +224,7 @@ pub fn initialize(app: &AppHandle, data_dir: PathBuf) {
 pub fn sync(app: &AppHandle) {
     let dock = settings(app);
     windows_key::sync(app, &dock);
+    volume_keys::sync(app, &dock);
     let takeover = app.state::<Takeover>();
     if !dock.enabled {
         for label in dock_labels(app) {
@@ -235,6 +247,7 @@ pub fn shutdown(app: &AppHandle) {
         return;
     }
     windows_key::release(app);
+    volume_keys::release(app);
     for label in dock_labels(app) {
         release_strip(app, &label);
     }
@@ -324,6 +337,7 @@ fn create_window(app: &AppHandle, label: String) {
     tauri::async_runtime::spawn(async move {
         let created = WebviewWindowBuilder::new(&app, &label, WebviewUrl::App("index.html".into()))
             .title("L8 Dock")
+            .additional_browser_args(crate::webview_memory::BROWSER_ARGUMENTS)
             .inner_size(DEFAULT_BAR_WIDTH, window_height(settings(&app).icon_size))
             .decorations(false)
             .transparent(true)
@@ -638,12 +652,8 @@ fn launcher_looks(dock: &DockSettings) -> popover::LauncherLooks {
     }
 }
 
-/// The Windows key alone: opens L8's Start panel on the screen the user works
-/// on, or closes it wherever it is open. Reads files: off the main thread.
-fn toggle_start_from_key(app: &AppHandle) {
-    if popover::is_launcher(app) {
-        return popover::close(app, true);
-    }
+/// The dock on the screen the user works on (focused window, else pointer).
+fn dock_in_use(app: &AppHandle) -> Option<(String, DockGeometry)> {
     let docks: Vec<(String, DockGeometry)> = app
         .state::<DockController>()
         .docks()
@@ -653,11 +663,33 @@ fn toggle_start_from_key(app: &AppHandle) {
     let screens: Vec<(String, ScreenRect)> =
         docks.iter().map(|(label, geometry)| (label.clone(), geometry.screen)).collect();
     let focused = platform::window_screen(platform::foreground_window());
-    let Some(label) = screens::dock_in_use(&screens, focused, platform::cursor_position()) else {
-        return log::debug!("The Windows key was pressed before the dock was ready");
-    };
-    let Some((_, geometry)) = docks.into_iter().find(|(candidate, _)| *candidate == label) else {
+    let label = screens::dock_in_use(&screens, focused, platform::cursor_position())?;
+    docks.into_iter().find(|(candidate, _)| *candidate == label)
+}
+
+/// A volume key changed the volume: the dock the user works on shows its
+/// volume bar, coming in for a moment if it hides itself.
+fn show_key_volume(app: &AppHandle, state: VolumeState) {
+    let Some((label, _)) = dock_in_use(app) else {
         return;
+    };
+    if settings(app).mode == DockMode::AutoHide {
+        if let Some(dock) = app.state::<DockController>().docks().get_mut(&label) {
+            dock.held_until = Some(Instant::now() + KEY_VOLUME_HOLD);
+        }
+        set_revealed(app, &label, true);
+    }
+    log_failure("show the volume bar", app.emit_to(label.as_str(), events::KEY_VOLUME, state));
+}
+
+/// The Windows key alone: opens L8's Start panel on the screen the user works
+/// on, or closes it wherever it is open. Reads files: off the main thread.
+fn toggle_start_from_key(app: &AppHandle) {
+    if popover::is_launcher(app) {
+        return popover::close(app, true);
+    }
+    let Some((label, geometry)) = dock_in_use(app) else {
+        return log::debug!("The Windows key was pressed before the dock was ready");
     };
     let (left, top, right, _) = geometry.bar;
     popover::show_launcher(app, (left + right) / 2, top, launcher_looks(&settings(app)));
@@ -762,8 +794,8 @@ pub fn close_desktop(app: &AppHandle, index: usize) {
         if platform::virtual_desktops().names.len() < 2 {
             return;
         }
-        let outcome = step_to_desktop(index)
-            .and_then(|()| platform::send_system_shortcut(SystemShortcut::CloseDesktop));
+        let outcome =
+            step_to_desktop(index).and_then(|()| platform::send_system_shortcut(SystemShortcut::CloseDesktop));
         if let Err(error) = outcome {
             log::warn!("{error}");
         }
@@ -811,7 +843,12 @@ pub fn open_recent_app(app: &AppHandle, id: &str) {
     let window = {
         let controller = app.state::<DockController>();
         let state = controller.shared();
-        state.apps.iter().find(|entry| entry.id == id).and_then(|entry| entry.windows.first()).map(|window| window.handle)
+        state
+            .apps
+            .iter()
+            .find(|entry| entry.id == id)
+            .and_then(|entry| entry.windows.first())
+            .map(|window| window.handle)
     };
     if let Some(window) = window {
         return window_effects::activate(app, window);
@@ -1326,9 +1363,47 @@ pub fn settings_changed(app: &AppHandle, previous: &DockSettings) {
         return sync(app);
     }
     windows_key::sync(app, &current);
+    volume_keys::sync(app, &current);
     if current.pinned != previous.pinned {
         refresh_apps(app);
     }
+}
+
+/// Pinned apps whose update moved them to a new folder point there again,
+/// rather than at an executable that is gone (see `moved_apps`).
+fn follow_moved_pins(app: &AppHandle) {
+    let exists = |path: &std::path::Path| path.exists();
+    let folders_in = |parent: &std::path::Path| -> Vec<String> {
+        std::fs::read_dir(parent)
+            .map(|entries| {
+                entries
+                    .flatten()
+                    .filter(|entry| entry.file_type().is_ok_and(|kind| kind.is_dir()))
+                    .map(|entry| entry.file_name().to_string_lossy().into_owned())
+                    .collect()
+            })
+            .unwrap_or_default()
+    };
+    let lookups =
+        moved_apps::Lookups { package_location: &platform::package_location, folders_in: &folders_in, exists: &exists };
+    let moves: Vec<(String, String)> = settings(app)
+        .pinned
+        .iter()
+        .filter_map(|pin| Some((pin.path.clone(), moved_apps::moved_to(&pin.path, &lookups)?)))
+        .collect();
+    if moves.is_empty() {
+        return;
+    }
+    for (from, to) in &moves {
+        log::info!("A pinned app moved with an update: {from} -> {to}");
+    }
+    update_pins(app, |pinned| {
+        for pin in pinned.iter_mut() {
+            if let Some((_, to)) = moves.iter().find(|(from, _)| *from == pin.path) {
+                pin.path.clone_from(to);
+            }
+        }
+    });
 }
 
 /// Reads the open windows and tells the pages when the dock's apps changed.
@@ -1441,13 +1516,14 @@ struct PointerDwells {
 /// One pass of the pointer logic for one dock: auto-hide reveal and hide, and
 /// whether its window takes the pointer.
 fn follow_pointer(app: &AppHandle, label: &str, dwells: &mut PointerDwells) {
-    let (geometry, revealed, interactive, stepped_aside) = {
+    let (geometry, revealed, interactive, stepped_aside, held) = {
         let controller = app.state::<DockController>();
         let docks = controller.docks();
         let Some(state) = docks.get(label) else {
             return;
         };
-        (state.geometry, state.revealed, state.interactive, state.stepped_aside)
+        let held = state.held_until.is_some_and(|until| Instant::now() < until);
+        (state.geometry, state.revealed, state.interactive, state.stepped_aside, held)
     };
     let (Some(geometry), Some((x, y))) = (geometry, platform::cursor_position()) else {
         return;
@@ -1494,7 +1570,7 @@ fn follow_pointer(app: &AppHandle, label: &str, dwells: &mut PointerDwells) {
         if revealed {
             // It stays while the pointer is on it or still against the bottom
             // edge (sliding toward it), and while a button is held (a drag).
-            let near = over || geometry.is_at_bottom_edge(x, y);
+            let near = over || held || geometry.is_at_bottom_edge(x, y);
             if dwells.away.update(!near && !button_down) >= hide_delay_ticks {
                 dwells.away.0 = 0;
                 set_revealed(app, label, false);
@@ -1570,6 +1646,9 @@ fn start_watcher(app: AppHandle) {
                     sync_fullscreen(&app, label, fullscreen);
                     keep_shown(&app, label);
                 }
+            }
+            if tick == 1 || tick.is_multiple_of(PINS_CHECK_EVERY_TICKS) {
+                follow_moved_pins(&app);
             }
             if tick.is_multiple_of(APPS_REFRESH_EVERY_TICKS) {
                 refresh_apps(&app);

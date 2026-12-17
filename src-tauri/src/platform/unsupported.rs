@@ -2,8 +2,8 @@
 //! They fail loudly (returning errors) instead of silently doing nothing.
 
 use super::{
-    DisplayInfo, DropZoneHandler, FolderChangeHandler, InstalledApp, KeyStroke, KeyVerdict, MediaArtwork,
-    MediaCommand, MediaSnapshot, PressedModifiers, ScreenRect, ShellVerb,
+    DisplayInfo, DropZoneHandler, FolderChangeHandler, InstalledApp, KeyStroke, KeyVerdict, MediaArtwork, MediaCommand,
+    MediaSnapshot, PressedModifiers, ScreenRect, ShellVerb,
 };
 
 const UNSUPPORTED: &str = "This feature is not implemented on this platform yet";
@@ -44,6 +44,66 @@ pub fn install_keyboard_hook(_handler: KeyHandler) -> Result<KeyboardHook, Strin
 
 pub fn pressed_modifiers() -> PressedModifiers {
     PressedModifiers::default()
+}
+
+pub fn delegate_elevated_keys(_delegated: bool) {}
+
+pub fn judge_forwarded(_stroke: KeyStroke, _modifiers: PressedModifiers) -> KeyVerdict {
+    KeyVerdict::Pass
+}
+
+pub fn window_is_elevated(_handle: isize) -> bool {
+    false
+}
+
+pub fn foreground_is_elevated() -> bool {
+    false
+}
+
+pub fn running_elevated() -> bool {
+    false
+}
+
+pub fn user_sid() -> Result<String, String> {
+    unsupported()
+}
+
+pub fn run_elevated_and_wait(_arguments: &str) -> Result<u32, String> {
+    unsupported()
+}
+
+pub fn register_admin_task(_product: &str, _executable: &str, _arguments: &str, _sid: &str) -> Result<(), String> {
+    unsupported()
+}
+
+pub fn remove_admin_task(_product: &str) -> Result<(), String> {
+    unsupported()
+}
+
+pub fn run_admin_task(_product: &str) -> Result<(), String> {
+    unsupported()
+}
+
+pub fn admin_task_runs(_product: &str, _executable: &str, _arguments: &str) -> bool {
+    false
+}
+
+pub fn free_console() {}
+
+pub fn create_pipe(_name: &str, _incoming: bool) -> Result<std::fs::File, String> {
+    unsupported()
+}
+
+pub fn wait_for_peer(_pipe: &std::fs::File) -> Result<(), String> {
+    unsupported()
+}
+
+pub fn open_pipe(_name: &str, _write: bool) -> Result<std::fs::File, String> {
+    unsupported()
+}
+
+pub fn pipe_peer_path(_pipe: &std::fs::File, _server_side: bool) -> Option<String> {
+    None
 }
 
 pub fn caps_lock_on() -> bool {
@@ -179,6 +239,12 @@ pub fn ddc_set(_gdi_name: &str, _code: u8, _value: u32) -> Result<(), String> {
 
 pub fn internal_brightness() -> Result<Option<u8>, String> {
     Ok(None)
+}
+
+pub struct BrightnessWatch;
+
+pub fn watch_brightness(_changed: Box<dyn Fn(u8) + Send>) -> Result<BrightnessWatch, String> {
+    unsupported()
 }
 
 pub fn set_internal_brightness(_percent: u8) -> Result<(), String> {
@@ -364,6 +430,10 @@ pub fn process_package_app_id(_process_id: u32) -> Option<String> {
     None
 }
 
+pub fn package_location(_family: &str) -> Option<String> {
+    None
+}
+
 pub fn known_folder_roots() -> Vec<(String, String)> {
     Vec::new()
 }
@@ -410,6 +480,10 @@ pub fn master_volume() -> Result<crate::platform::VolumeState, String> {
 }
 
 pub fn change_master_volume(_delta: f32) -> Result<crate::platform::VolumeState, String> {
+    unsupported()
+}
+
+pub fn toggle_master_mute() -> Result<crate::platform::VolumeState, String> {
     unsupported()
 }
 

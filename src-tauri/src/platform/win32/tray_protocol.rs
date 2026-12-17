@@ -131,7 +131,8 @@ pub fn rgba_from_pair(black: &[u8], white: &[u8]) -> Vec<u8> {
     let mut rgba = Vec::with_capacity(black.len());
     for (dark, light) in black.as_chunks::<4>().0.iter().zip(white.as_chunks::<4>().0) {
         // Per channel, white minus black is how much background shows: 255 - alpha.
-        let see_through: u32 = (0..3).map(|channel| u32::from(light[channel].saturating_sub(dark[channel]))).sum::<u32>() / 3;
+        let see_through: u32 =
+            (0..3).map(|channel| u32::from(light[channel].saturating_sub(dark[channel]))).sum::<u32>() / 3;
         let alpha = 255 - see_through.min(255);
         if alpha == 0 {
             rgba.extend_from_slice(&[0, 0, 0, 0]);

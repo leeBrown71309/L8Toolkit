@@ -51,9 +51,8 @@ pub fn dock_in_use(
     focused: Option<ScreenRect>,
     pointer: Option<(i32, i32)>,
 ) -> Option<String> {
-    let holds = |screen: &ScreenRect, (x, y): (i32, i32)| {
-        x >= screen.0 && x < screen.2 && y >= screen.1 && y < screen.3
-    };
+    let holds =
+        |screen: &ScreenRect, (x, y): (i32, i32)| x >= screen.0 && x < screen.2 && y >= screen.1 && y < screen.3;
     let in_use = docks.iter().find(|(_, screen)| match focused {
         Some(focused) => *screen == focused,
         None => pointer.is_some_and(|point| holds(screen, point)),

@@ -37,6 +37,13 @@ impl DesktopStage {
     pub fn arranged(mode: DesktopDisplayMode) -> Self {
         Self { shown: true, front: mode == DesktopDisplayMode::OnDemand, editing: false }
     }
+
+    /// Something of this screen is on its desktop. `has_locked`: its layout
+    /// holds a locked widget, which stays there whatever the shortcut does,
+    /// in both modes; the others come and go.
+    pub fn is_on_desktop(self, has_locked: bool) -> bool {
+        self.shown || has_locked
+    }
 }
 
 #[cfg(test)]
@@ -70,5 +77,14 @@ mod tests {
         assert_eq!(DesktopStage::arranged(FIXED), DesktopStage::resting(FIXED));
         assert!(DesktopStage::arranged(ON_DEMAND).front, "still there to be looked at");
         assert_eq!(DesktopStage::arranging().toggled(ON_DEMAND), DesktopStage::resting(ON_DEMAND));
+    }
+
+    #[test]
+    fn locked_widgets_stay_on_the_desktop_whatever_the_shortcut_does() {
+        let rest = DesktopStage::resting(ON_DEMAND);
+        assert!(rest.is_on_desktop(true) && !rest.is_on_desktop(false));
+        assert!(rest.toggled(ON_DEMAND).toggled(ON_DEMAND).is_on_desktop(true));
+        let hidden = DesktopStage::resting(FIXED).toggled(FIXED);
+        assert!(hidden.is_on_desktop(true) && !hidden.is_on_desktop(false), "fixed, the others hide");
     }
 }

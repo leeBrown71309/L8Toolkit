@@ -99,9 +99,8 @@ pub struct LyricsService {
 // ---------- Names ----------
 
 /// What video titles add to a song's name.
-const TITLE_NOISE: [&str; 13] = [
-    "official", "video", "audio", "lyric", "visuali", "clip", "remaster", "hd", "4k", "hq", "m/v", "mv", "paroles",
-];
+const TITLE_NOISE: [&str; 13] =
+    ["official", "video", "audio", "lyric", "visuali", "clip", "remaster", "hd", "4k", "hq", "m/v", "mv", "paroles"];
 
 const OPENINGS: [(char, char); 3] = [('(', ')'), ('[', ']'), ('【', '】')];
 
@@ -157,7 +156,10 @@ fn candidates(track: &TrackQuery) -> Vec<(String, String)> {
     }
     let mut kept: Vec<(String, String)> = Vec::new();
     for (title, artist) in all {
-        if !title.is_empty() && !artist.is_empty() && !kept.iter().any(|known| *known == (title.clone(), artist.clone())) {
+        if !title.is_empty()
+            && !artist.is_empty()
+            && !kept.iter().any(|known| *known == (title.clone(), artist.clone()))
+        {
             kept.push((title, artist));
         }
     }
@@ -537,11 +539,8 @@ pub async fn translate(app: &AppHandle, lines: Vec<String>, language: &str) -> R
     if !LANGUAGES.contains(&language) {
         return Err(format!("\"{}\" is not a language lyrics are translated into", shortened(language, 12)));
     }
-    let lines: Vec<String> = lines
-        .iter()
-        .take(MAX_LINES)
-        .map(|line| shortened(&line.replace(['\n', '\r'], " "), MAX_LINE_LENGTH))
-        .collect();
+    let lines: Vec<String> =
+        lines.iter().take(MAX_LINES).map(|line| shortened(&line.replace(['\n', '\r'], " "), MAX_LINE_LENGTH)).collect();
     let service = app.state::<LyricsService>();
     let mut translated = service.translated.lock().await;
     let key = (language.to_string(), lines);
@@ -636,7 +635,8 @@ mod tests {
 
     #[test]
     fn timed_lyrics_are_put_in_order() {
-        let text = "[ar:Someone]\n[00:10.00][00:30.00]the kettle hums\n[00:20.00] <00:20.10>a <00:20.60>bus\n[00:25.00]\n";
+        let text =
+            "[ar:Someone]\n[00:10.00][00:30.00]the kettle hums\n[00:20.00] <00:20.10>a <00:20.60>bus\n[00:25.00]\n";
         let lines = parse_timed(text);
         let read: Vec<(u64, &str)> = lines.iter().map(|line| (line.at_ms, line.text.as_str())).collect();
         assert_eq!(read, [(10_000, "the kettle hums"), (20_000, "a bus"), (25_000, ""), (30_000, "the kettle hums")]);
@@ -705,8 +705,7 @@ plain: it's late";
     fn a_version_timed_word_by_word_comes_first() {
         let text = Some("[00:01.00]it's late");
         let by_line = record("Paper Boats", "The Rooftops", 200.0, text);
-        let by_word =
-            Record { lyricsfile: Some(WORDS.into()), ..record("Paper Boats", "The Rooftops", 201.0, text) };
+        let by_word = Record { lyricsfile: Some(WORDS.into()), ..record("Paper Boats", "The Rooftops", 201.0, text) };
         let best = choose(&[by_line, by_word], "Paper Boats", "The Rooftops", 200_000).expect("found");
         assert!(best.has_words());
     }

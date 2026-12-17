@@ -9,15 +9,13 @@
 use std::sync::Mutex;
 use std::thread;
 
+use windows::core::IInspectable;
 use windows::core::{Interface, Ref, HSTRING};
 use windows::Devices::Bluetooth::{BluetoothDevice as WinBluetoothDevice, BluetoothLEDevice};
-use windows::Devices::Enumeration::{
-    DeviceInformation, DeviceInformationKind, DeviceInformationUpdate, DeviceWatcher,
-};
+use windows::Devices::Enumeration::{DeviceInformation, DeviceInformationKind, DeviceInformationUpdate, DeviceWatcher};
 use windows::Devices::Radios::{Radio, RadioAccessStatus, RadioKind, RadioState};
-use windows_collections::{IIterable, IMapView};
 use windows::Foundation::{IReference, TypedEventHandler};
-use windows::core::IInspectable;
+use windows_collections::{IIterable, IMapView};
 
 use crate::platform::{BluetoothChangeHandler, BluetoothDevice, BluetoothSnapshot};
 

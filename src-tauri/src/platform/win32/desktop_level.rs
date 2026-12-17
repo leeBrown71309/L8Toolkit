@@ -18,6 +18,8 @@ use windows::Win32::UI::WindowsAndMessaging::{
 /// What "View > Show desktop icons" sends to Explorer's desktop view.
 const TOGGLE_DESKTOP_ICONS: usize = 0x7402;
 const EXPLORER_TIMEOUT_MS: u32 = 1000;
+/// Windows tried in turn above the desktop, when Windows refuses the first ones.
+const PLACES_TRIED: usize = 8;
 
 fn to_hwnd(handle: isize) -> HWND {
     HWND(handle as *mut c_void)
@@ -28,12 +30,36 @@ fn is_topmost(hwnd: HWND) -> bool {
     unsafe { GetWindowLongPtrW(hwnd, GWL_EXSTYLE) as u32 & WS_EX_TOPMOST.0 != 0 }
 }
 
-fn place_after(hwnd: HWND, after: HWND) {
+fn try_place_after(hwnd: HWND, after: HWND) -> windows::core::Result<()> {
     let flags = SWP_NOACTIVATE | SWP_NOMOVE | SWP_NOSIZE | SWP_NOSENDCHANGING;
     // SAFETY: z-order change only; a stale handle just fails.
-    if let Err(error) = unsafe { SetWindowPos(hwnd, Some(after), 0, 0, 0, 0, flags) } {
+    unsafe { SetWindowPos(hwnd, Some(after), 0, 0, 0, 0, flags) }
+}
+
+fn place_after(hwnd: HWND, after: HWND) {
+    if let Err(error) = try_place_after(hwnd, after) {
         log::debug!("Cannot place a window on the desktop: {error}");
     }
+}
+
+/// Right after `above`, the window just over the desktop. Windows refuses to
+/// place it after a window of an app run as administrator (often an invisible
+/// one): then after the next one up. Invisible windows left under it change
+/// nothing to what is seen, and the place is then taken for good, not tried
+/// again at every check.
+fn place_over_desktop(hwnd: HWND, above: HWND) {
+    let mut after = above;
+    for _ in 0..PLACES_TRIED {
+        let Err(error) = try_place_after(hwnd, after) else {
+            return;
+        };
+        // SAFETY: read-only query.
+        match unsafe { GetWindow(after, GW_HWNDPREV) } {
+            Ok(next) if next != hwnd && !is_topmost(next) => after = next,
+            _ => return log::debug!("Cannot place a window on the desktop: {error}"),
+        }
+    }
+    log::debug!("Cannot place a window on the desktop: refused {PLACES_TRIED} times");
 }
 
 /// Keeps a window right above the desktop, so under every app. Does nothing
@@ -65,7 +91,7 @@ pub fn settle_on_desktop(handle: isize) -> bool {
         }
         match GetWindow(desktop, GW_HWNDPREV) {
             // Right after a topmost window means the top of the ordinary ones.
-            Ok(above) if above != hwnd && !is_topmost(above) => place_after(hwnd, above),
+            Ok(above) if above != hwnd && !is_topmost(above) => place_over_desktop(hwnd, above),
             Ok(above) if above == hwnd => {}
             _ => place_after(hwnd, HWND_TOP),
         }

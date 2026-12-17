@@ -126,13 +126,21 @@ export function DesktopApp() {
   const grid = useMemo(() => measureGrid(viewport.width, viewport.height), [viewport.width, viewport.height]);
   const placed = useMemo(() => placeWidgets(grid, widgets ?? []), [grid, widgets]);
   const kinds = useMemo(() => new Set((widgets ?? []).map(({ kind }) => kind)), [widgets]);
+  const lockedIds = useMemo(
+    () => new Set((widgets ?? []).filter(({ locked }) => locked).map(({ id }) => id)),
+    [widgets],
+  );
+  const lockedRef = useLatest(lockedIds);
+  /** The locked ones stay on the desktop whatever the shortcut does, in both modes. */
+  const stays = (id: string) => lockedRef.current.has(id);
+  const onDesktop = stage.shown || lockedIds.size > 0;
   const anyShows = (part: WidgetPart) => (widgets ?? []).some((widget) => showsPart(widget, part));
   const data = useWidgetData({
     kinds,
     clocks: { weather: anyShows("weather"), gauges: anyShows("gauges") },
     translateTo: anyShows("translation") ? desktop?.lyrics.language || locale : null,
     gallery: galleryOpen,
-    shown: stage.shown,
+    shown: onDesktop,
     weather: desktop?.weather,
   });
   const ink = useWallpaperInk(galleryOpen || anyGlass || (widgets ?? []).some(({ bare }) => bare), viewport);
@@ -173,7 +181,8 @@ export function DesktopApp() {
     setStage(next);
     const settle = () => report("put the widgets' window away", backend.desktopSettled());
     if (next.shown === previous.shown) {
-      if (!next.shown) settle();
+      // The locked ones appear if they were not there yet (the page just started away).
+      if (!next.shown) cardStage.send(false, transition.current, settle, stays);
       // Back to the desktop without leaving the screen: only the veil goes.
       else if (previous.front && !next.front) window.setTimeout(settle, VEIL_MS);
       if (!next.editing) {
@@ -189,11 +198,23 @@ export function DesktopApp() {
       if (throughNotch) report("swell the notch", backend.desktopSwellNotch(swollen));
     };
     swell(true);
-    cardStage.send(next.shown, transition.current, () => {
-      swell(false);
-      if (!stageRef.current.shown) settle();
-    });
+    cardStage.send(
+      next.shown,
+      transition.current,
+      () => {
+        swell(false);
+        if (!stageRef.current.shown) settle();
+      },
+      stays,
+    );
   });
+
+  // Locked or unlocked while the others are away: that one stays, or leaves too.
+  const lockedKey = [...lockedIds].sort().join();
+  useEffect(() => {
+    const at = stageRef.current;
+    if (!at.shown) cardStage.send(false, transition.current, () => {}, stays);
+  }, [lockedKey]);
   useBackendEvent(BACKEND_EVENTS.desktopDismiss, () => {
     setMenu(null);
     setOpenId(null);
@@ -339,7 +360,9 @@ export function DesktopApp() {
     placed.map((home) => [home.id, home.id === openId && openBox ? openBox : boxAt(grid, home, home.cells)]),
   );
   const menuBox = menu && menuRect ? { x: menuRect.x, y: menuRect.y, w: menuRect.width, h: menuRect.height } : null;
-  useHitArea([...boxes.values(), ...(menuBox ? [menuBox] : [])], menu !== null || openId !== null);
+  // Away, only what stayed takes the pointer.
+  const hitBoxes = [...boxes].filter(([id]) => stage.shown || lockedIds.has(id)).map(([, box]) => box);
+  useHitArea([...hitBoxes, ...(menuBox ? [menuBox] : [])], menu !== null || openId !== null);
 
   // A press beside what is open folds it.
   const folding = useLatest({ menu, openId, galleryOpen });
@@ -508,6 +531,8 @@ export function DesktopApp() {
               onResize={(size) => pick(() => reshape(menuWidget, { size }))()}
               onChange={(patch) => pick(() => update(menuWidget.id, patch))()}
               onTry={(patch) => update(menuWidget.id, patch)}
+              hasKeyboard={stage.front}
+              onNeedKeyboard={() => arrange(true)}
               onEditGroup={pick(() => editGroup(menuWidget.id, false))}
               onRemoveItem={(item) => pick(() => change((all) => withoutItem(all, menuWidget.id, item.target)))()}
               onArrange={pick(() => {

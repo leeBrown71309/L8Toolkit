@@ -6,7 +6,11 @@ music and tools; and a status area for everything that sat near the clock. Free,
 every piece is optional.
 
 <p align="center">
-  <img src="docs/screenshots/desktop.png" alt="A desktop with L8 Toolkit: the notch open on Music at the top, the status area in the top-right corner, and the dock with the Downloads folder fanned out above it" width="900" />
+  <a href="docs/media/l8-toolkit.mp4">
+    <img src="docs/media/l8-toolkit.gif" alt="L8 Toolkit in motion: the notch switching from search to music, timer, recent files and screen brightness" width="900" />
+  </a>
+  <br />
+  <a href="docs/media/l8-toolkit.mp4"><b>Watch the 78-second tour (with sound)</b></a>
 </p>
 
 <p align="center">
@@ -41,6 +45,10 @@ every piece is optional.
   of apps, each in several designs, always behind your windows or one shortcut away in front of them.
 
 Windows' taskbar is only hidden, never removed: it comes back when you turn the dock off or quit.
+
+<p align="center">
+  <img src="docs/screenshots/desktop.png" alt="A desktop with L8 Toolkit: the notch open on Music at the top, the status area in the top-right corner, and the dock with the Downloads folder fanned out above it" width="900" />
+</p>
 
 ---
 
@@ -127,7 +135,10 @@ and from two to ten if you change it.
   asks for your attention.
 - **Jump lists**: right-click an app for its recent files and tasks, as on the taskbar, plus pin,
   close and find. Middle-click it for a new window.
-- **The mouse wheel** over the dock turns the volume up and down, in its own small bar.
+- **The volume in its own small bar**: turn the mouse wheel over the dock, or press the keyboard's
+  volume keys, and the dock's bar shows instead of Windows' own.
+- **Apps that update themselves into a new folder** (Store apps, some installers) stay pinned: the dock
+  follows them to their new place.
 - **Always there, or out of the way**: keep the dock shown (maximised windows stop above it) or let
   it slide away until the pointer reaches the bottom edge.
 - **Every screen**: one dock on the main screen, or one on each.
@@ -160,10 +171,15 @@ screen, in one of two layouts:
 - **Floating**: a smaller panel with a focus timer, the PC at a glance and the current virtual desktop,
   and quick access, what is playing and power floating around it.
 
+In the dashboard, right-click a widget to put another one in its place, or to take it out and leave
+the room to your picture; right-click beside them to fill a free place. Opening All apps slides the
+picture aside.
+
 The button's right-click menu has Windows' Win+X links. Prefer Windows' own Start
 menu? One setting switches back to it, and another leaves it the Windows key only. Shortcuts such as
 Win+E are untouched. While an app run as administrator is in front, Windows hides the keyboard from
-L8 Toolkit: the key opens Windows' own menu there.
+L8 Toolkit: the key opens Windows' own menu there, unless you turn on the administrator helper (see
+[Apps run as administrator](#apps-run-as-administrator)).
 
 ---
 
@@ -235,6 +251,12 @@ contrast, speakers and input source when they support them. Drag a slider, or ju
 wheel over its line. A "Link" pill gives every screen one brightness. In Settings › Displays: the
 monitors' color temperature presets, an **evening mode** (from one time to another the screens take
 their evening settings, then get the previous ones back) and named presets of the current settings.
+
+### Brightness bar
+
+The laptop's brightness keys, or Windows' slider, show the new level in a bar of its own in the
+notch, as the volume shows in the dock. Many laptops handle those keys in their firmware, so Windows
+may still show its own bar too.
 
 ### Quick Accent
 
@@ -316,7 +338,9 @@ Either way:
   Nothing overlaps: a widget dropped on another goes to the nearest free spot.
 - **Choose what a widget shows**: the same menu turns the date, the seconds, the weather or the gauges
   of a clock on and off, and offers eight fonts for clocks, calendars and lyrics.
-- **Lock** a widget (right-click, or the padlock while arranging) so that it is never moved by accident.
+- **Lock** a widget (right-click, or the padlock while arranging) so that it is never moved by
+  accident. A locked widget also stays on the desktop while the shortcut sends the others away.
+- **Colour a clock**: eight colours, the design's own, or any code you type (`#rrggbb`).
 - **Arrange the widgets** (right-click, the tray menu or Settings) adds and removes them, from a
   carousel of every design.
 - **Groups** hold apps, folders and files: click one to open it, drag an app from a group to another
@@ -333,6 +357,21 @@ Either way:
 
 They have their own colors, theme and material, and can be on one screen or on all of them. What adds
 and edits them looks like the dock.
+
+---
+
+## Apps run as administrator
+
+Windows keeps apps run as administrator (Task Manager, installers, some games' launchers) out of an
+ordinary app's reach: in front of them, the Windows key opens Windows' own Start menu, the volume keys
+show Windows' bar, and their windows skip the genie.
+
+**Settings › General › Work over administrator apps** (off by default) starts a small helper with
+administrator rights that takes over for those windows. Windows asks for your permission when you
+turn it on, and again after each update: the helper runs from a copy in `Program Files` that only an
+administrator can change, never from the app's own folder. It passes on the Windows key, the
+modifiers and the volume keys only, never the letters you type, so Quick Accent stays out of
+administrator windows.
 
 ---
 
@@ -396,6 +435,8 @@ turn them on in Settings.
 
 ## Development
 
+Want to help? Start with [CONTRIBUTING.md](CONTRIBUTING.md).
+
 Requirements: Windows 10/11 with WebView2 (preinstalled on Windows 11), [Rust](https://rustup.rs)
 1.90+ with the MSVC toolchain, [Bun](https://bun.sh), and the [GitHub CLI](https://cli.github.com)
 for the release scripts.
@@ -455,6 +496,14 @@ src-tauri/src/            Rust core
   displays/               screens: DDC/CI capabilities, probe guard, paced writes
   timer/                  timer and Pomodoro: pure logic, deadline watcher, notification
   updates.rs              in-app updates: periodic check, notification, signed install
+  start.rs, start_image.rs  the Start panel's apps, glance at the PC and picture
+  desktop/                desktop widgets: windows per screen, layouts, desktop level, system readings
+  weather.rs, lyrics.rs   the widgets' Open-Meteo weather and LRCLIB lyrics (opt-in translation)
+  window_effects/         genie (and the held-back wobble): pure mesh maths, trial of the Windows function
+  brightness_bar.rs       the built-in screen's brightness, shown in the notch when it changes
+  admin_helper/           optional elevated helper for administrator windows: setup, pipes protocol
+  webview_memory.rs       WebView2 switches shared by every window, memory given back when hidden
+  autostart.rs            launch at sign-in through a scheduled task
   i18n/                   Rust-side texts in English and French
   settings*.rs, usage.rs  persisted settings, launch history and pins (JSON)
 src/                      React UI (one bundle for every window)
@@ -465,8 +514,10 @@ src/                      React UI (one bundle for every window)
   widgets/timer/          timer panel, live activity and bubble
   widgets/recents/        Recents cards, drag out, drop zone, screenshot peek
   widgets/displays/       Displays rows, level sliders, input source choice
+  widgets/accent/         Quick Accent's bar; widgets/brightness/ the brightness bar
   widgets/status-area/    the status pill, its hover tongues and panels
-  widgets/dock/           the dock, its popover (menus, previews, Start panel)
+  widgets/dock/           the dock, its popover (menus, previews, Start panel and its layouts)
+  widgets/desktop/        desktop widgets: cards, designs, gallery, edit mode, motions
   settings/               settings window
   shared/                 typed IPC layer, browser preview backend
 ```
@@ -487,11 +538,17 @@ shapes, so the materials are drawn by the app itself (`src-tauri/src/backdrop.rs
 bun run typecheck
 bun run test
 bun run build
-cd src-tauri; cargo test; cargo clippy --all-targets -- -D warnings
+cd src-tauri; cargo fmt --check; cargo test; cargo clippy --all-targets -- -D warnings
 ```
 
-Pull requests into `main` run the same checks on GitHub (`.github/workflows/ci.yml`); merging
-publishes a release when the version was bumped (see [docs/releasing.md](docs/releasing.md)).
+Pull requests into `dev` and `main` run the same checks on GitHub (`.github/workflows/ci.yml`).
+Merging into `main` publishes a release when the version was bumped (see
+[docs/releasing.md](docs/releasing.md)).
+
+### Contributing
+
+Contributions are welcome: read [CONTRIBUTING.md](CONTRIBUTING.md) first (branch from `dev`, both
+languages, the browser preview, the checks). Security issues go through [SECURITY.md](SECURITY.md).
 
 ### Data
 

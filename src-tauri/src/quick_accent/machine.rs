@@ -42,12 +42,25 @@ impl AccentTrigger {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Command {
     /// Show the bar for `letter` with `index` selected.
-    Show { letter: char, index: usize, uppercase: bool },
-    Select { index: usize },
+    Show {
+        letter: char,
+        index: usize,
+        uppercase: bool,
+    },
+    Select {
+        index: usize,
+    },
     /// Shift changed while the bar is open: show the other case.
-    ChangeCase { uppercase: bool },
+    ChangeCase {
+        uppercase: bool,
+    },
     /// Erase `erase` typed letters and type the selected character.
-    Commit { letter: char, index: usize, erase: u32, uppercase: bool },
+    Commit {
+        letter: char,
+        index: usize,
+        erase: u32,
+        uppercase: bool,
+    },
     /// Close the bar without typing anything.
     Hide,
 }
@@ -332,7 +345,10 @@ mod tests {
     fn left_opens_on_the_last_accent_and_keys_cycle_both_ways() {
         let mut harness = Harness::new();
         let later = harness.hold('e');
-        assert_eq!(harness.key(Key::Left, true, later).command, Some(Command::Show { letter: 'e', index: 3, uppercase: false }));
+        assert_eq!(
+            harness.key(Key::Left, true, later).command,
+            Some(Command::Show { letter: 'e', index: 3, uppercase: false })
+        );
         assert_eq!(harness.key(Key::Right, true, later).command, Some(Command::Select { index: 0 }));
         assert_eq!(harness.key(Key::Left, true, later).command, Some(Command::Select { index: 3 }));
         assert_eq!(harness.key(Key::Space, true, later).command, Some(Command::Select { index: 0 }));
@@ -399,13 +415,19 @@ mod tests {
         let mut harness = Harness::new();
         harness.key(Key::Shift, true, Instant::now());
         let later = harness.hold('e');
-        assert_eq!(harness.key(Key::Space, true, later).command, Some(Command::Show { letter: 'e', index: 0, uppercase: true }));
+        assert_eq!(
+            harness.key(Key::Space, true, later).command,
+            Some(Command::Show { letter: 'e', index: 0, uppercase: true })
+        );
         assert_eq!(harness.key(Key::Shift, false, later).command, Some(Command::ChangeCase { uppercase: false }));
 
         let mut harness = Harness::new();
         harness.caps_lock = true;
         let later = harness.hold('e');
-        assert_eq!(harness.key(Key::Space, true, later).command, Some(Command::Show { letter: 'e', index: 0, uppercase: true }));
+        assert_eq!(
+            harness.key(Key::Space, true, later).command,
+            Some(Command::Show { letter: 'e', index: 0, uppercase: true })
+        );
     }
 
     #[test]

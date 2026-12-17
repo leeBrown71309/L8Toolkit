@@ -187,14 +187,28 @@ pub enum PopoverContent {
     },
     /// A group of apps: a small dock of them standing on the dock. Hovering
     /// one of them shows its previews above it (the page's doing).
-    Group { id: String, members: Vec<GroupMember>, max_width: Option<f64> },
+    Group {
+        id: String,
+        members: Vec<GroupMember>,
+        max_width: Option<f64>,
+    },
     /// A group of stacks: a small dock of their folders standing on the dock;
     /// a folder's latest files open above it (the page asks for them).
-    StackGroup { id: String, stacks: Vec<crate::settings::StackFolder>, max_width: Option<f64> },
+    StackGroup {
+        id: String,
+        stacks: Vec<crate::settings::StackFolder>,
+        max_width: Option<f64>,
+    },
     /// The right-click menu of a stack or a group.
-    ItemMenu { target: ItemTarget, title: String, entries: Vec<ItemAction> },
+    ItemMenu {
+        target: ItemTarget,
+        title: String,
+        entries: Vec<ItemAction>,
+    },
     /// The name of the icon the pointer rests on, in place of a browser tooltip.
-    Label { text: String },
+    Label {
+        text: String,
+    },
     /// A stack: the latest files of a folder, in a fan above its icon.
     Stack {
         name: String,
@@ -204,7 +218,12 @@ pub enum PopoverContent {
     },
     /// L8's Start panel, over the whole screen, the dock raised above it.
     /// `dock_height`: CSS px the dock covers at the bottom.
-    Launcher { overview: crate::start::StartOverview, show_phone: bool, dock_height: f64, backdrop: LauncherBackdrop },
+    Launcher {
+        overview: crate::start::StartOverview,
+        show_phone: bool,
+        dock_height: f64,
+        backdrop: LauncherBackdrop,
+    },
 }
 
 impl PopoverContent {
@@ -217,7 +236,10 @@ impl PopoverContent {
     /// A small dock standing on the dock's top edge: window previews or a
     /// group's apps. They share the window's placement, and the dock joins them.
     fn stands_on_dock(&self) -> bool {
-        matches!(self, PopoverContent::Previews { .. } | PopoverContent::Group { .. } | PopoverContent::StackGroup { .. })
+        matches!(
+            self,
+            PopoverContent::Previews { .. } | PopoverContent::Group { .. } | PopoverContent::StackGroup { .. }
+        )
     }
 
     /// What a second click on the icon it came from toggles: a stack's folder
@@ -315,6 +337,7 @@ pub fn create_window(app: &AppHandle) {
     tauri::async_runtime::spawn(async move {
         let created = WebviewWindowBuilder::new(&app, POPOVER_WINDOW_LABEL, WebviewUrl::App("index.html".into()))
             .title("L8 Dock menu")
+            .additional_browser_args(crate::webview_memory::BROWSER_ARGUMENTS)
             // Large while hidden, so the page measures its content freely.
             .inner_size(900.0, 640.0)
             .decorations(false)
@@ -468,9 +491,13 @@ pub fn sync_previews(app: &AppHandle, apps: &[DockApp], active_window: isize) {
         Group(String),
     }
     let shown = app.state::<PopoverController>().open().as_ref().and_then(|open| match &open.content {
-        PopoverContent::Previews { windows, .. } => {
-            Some((Shown::Previews(open.app.clone()?), sorted_handles(windows), open.anchor_x, open.bottom, open.flat_top))
-        }
+        PopoverContent::Previews { windows, .. } => Some((
+            Shown::Previews(open.app.clone()?),
+            sorted_handles(windows),
+            open.anchor_x,
+            open.bottom,
+            open.flat_top,
+        )),
         PopoverContent::Group { id, members, .. } => {
             let windows: Vec<PreviewWindow> = members.iter().flat_map(|member| member.windows.clone()).collect();
             Some((Shown::Group(id.clone()), sorted_handles(&windows), open.anchor_x, open.bottom, open.flat_top))
@@ -495,7 +522,8 @@ pub fn sync_previews(app: &AppHandle, apps: &[DockApp], active_window: isize) {
             }
         }
         Shown::Group(group) => {
-            let members: Vec<DockApp> = apps.iter().filter(|candidate| candidate.group.as_deref() == Some(group.as_str())).cloned().collect();
+            let members: Vec<DockApp> =
+                apps.iter().filter(|candidate| candidate.group.as_deref() == Some(group.as_str())).cloned().collect();
             if members.len() < 2 {
                 return close(app, false);
             }
@@ -562,6 +590,9 @@ pub fn page_ready(app: &AppHandle) {
             "fill the dock popover",
             app.emit_to(POPOVER_WINDOW_LABEL, events::CONTENT, (generation, Some(content))),
         );
+    } else if let Some(window) = popover_window(app) {
+        // Loaded out of sight, it may stay so for long: it keeps little meanwhile.
+        crate::webview_memory::rest_when_idle(&window);
     }
 }
 
@@ -668,7 +699,11 @@ pub fn layout(
     let window_height = {
         let mut tallest = controller.previews_height.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
         *tallest = if span.is_some() { (*tallest).max(bottom - top) } else { 0 };
-        if span.is_some() { *tallest } else { bottom - top }
+        if span.is_some() {
+            *tallest
+        } else {
+            bottom - top
+        }
     };
     let overlap = if span.is_some() { (STAND_OVERLAP * scale).round() as i32 } else { 0 };
     let window_height = window_height + overlap;
@@ -696,13 +731,15 @@ pub fn layout(
     if !window.is_visible().unwrap_or(false) {
         // No Windows 11 border or rounded frame around what the page draws.
         platform::remove_window_frame(window_handle(&window));
+        crate::webview_memory::wake(&window);
         log_failure("show the dock popover", window.show());
     }
     log_failure("keep the dock popover on top", window.set_always_on_top(true));
     let handle = window_handle(&window);
     // The dock stays above the Start panel's stage and the previews: its
     // icons, grown on hover, are never cut by them.
-    let stands = controller.open().as_ref().is_some_and(|open| open.generation == generation && open.content.stands_on_dock());
+    let stands =
+        controller.open().as_ref().is_some_and(|open| open.generation == generation && open.content.stands_on_dock());
     let raise_dock = !is_menu || stands || is_launcher(app);
     let docks = super::dock_handles(app);
     let arrange = move || {
@@ -785,6 +822,7 @@ pub fn close(app: &AppHandle, restore_focus: bool) {
     }
     let Some(exit) = exit else {
         log_failure("hide the dock popover", window.hide());
+        crate::webview_memory::rest_when_idle(&window);
         clear(app, open.generation);
         return;
     };
@@ -801,6 +839,7 @@ pub fn close(app: &AppHandle, restore_focus: bool) {
             return;
         }
         log_failure("hide the dock popover", window.hide());
+        crate::webview_memory::rest_when_idle(&window);
         *app.state::<PopoverController>().previews_height.lock().unwrap_or_else(|poisoned| poisoned.into_inner()) = 0;
         clear(&app, open.generation);
     });
@@ -937,13 +976,17 @@ pub fn launcher_just_closed(app: &AppHandle) -> bool {
 /// The popover of this stack (its folder) or group (`group:<id>`) is open: a
 /// second click on its icon closes it.
 pub fn is_item_open(app: &AppHandle, key: &str) -> bool {
-    app.state::<PopoverController>().open().as_ref().is_some_and(|open| open.content.toggle_key().as_deref() == Some(key))
+    app.state::<PopoverController>()
+        .open()
+        .as_ref()
+        .is_some_and(|open| open.content.toggle_key().as_deref() == Some(key))
 }
 
 /// The popover of this item was closed a moment ago: by the very press whose
 /// click is now asking to open it again.
 pub fn item_just_closed(app: &AppHandle, key: &str) -> bool {
-    let closed = app.state::<PopoverController>().item_closed.lock().unwrap_or_else(|poisoned| poisoned.into_inner()).clone();
+    let closed =
+        app.state::<PopoverController>().item_closed.lock().unwrap_or_else(|poisoned| poisoned.into_inner()).clone();
     closed.is_some_and(|(closed_key, at)| closed_key == key && at.elapsed() < LAUNCHER_TOGGLE_WINDOW)
 }
 
@@ -963,7 +1006,11 @@ pub fn current_anchor(app: &AppHandle) -> Option<(i32, i32)> {
 /// The name of an icon, floating above it (one that has no previews to show it).
 pub fn show_label(app: &AppHandle, anchor_x: i32, bottom: i32, text: String) {
     // Only on a quiet dock: a menu, previews or a fan are never replaced by a name.
-    let busy = app.state::<PopoverController>().open().as_ref().is_some_and(|open| !matches!(open.content, PopoverContent::Label { .. }));
+    let busy = app
+        .state::<PopoverController>()
+        .open()
+        .as_ref()
+        .is_some_and(|open| !matches!(open.content, PopoverContent::Label { .. }));
     if busy {
         return;
     }
@@ -972,7 +1019,11 @@ pub fn show_label(app: &AppHandle, anchor_x: i32, bottom: i32, text: String) {
 
 /// Takes the floating name away.
 pub fn hide_label(app: &AppHandle) {
-    let showing = app.state::<PopoverController>().open().as_ref().is_some_and(|open| matches!(open.content, PopoverContent::Label { .. }));
+    let showing = app
+        .state::<PopoverController>()
+        .open()
+        .as_ref()
+        .is_some_and(|open| matches!(open.content, PopoverContent::Label { .. }));
     if showing {
         close(app, false);
     }
@@ -1014,7 +1065,8 @@ pub fn show_group(
 ) {
     let scale = popover_window(app).and_then(|window| window.scale_factor().ok()).unwrap_or(1.0);
     let max_width = flat_top.map(|(left, right)| f64::from(right - left) / scale);
-    let content = PopoverContent::Group { id: group.to_string(), members: group_members(members, active_window), max_width };
+    let content =
+        PopoverContent::Group { id: group.to_string(), members: group_members(members, active_window), max_width };
     open(app, content, None, anchor_x, bottom);
     if let Some(open) = app.state::<PopoverController>().open().as_mut() {
         open.flat_top = flat_top;
@@ -1073,7 +1125,8 @@ pub fn suspend_group(app: &AppHandle) {
 /// The group to bring back after the volume bar, if one gave way a moment ago
 /// and nothing else has opened or closed since.
 pub fn take_resume_group(app: &AppHandle) -> Option<ResumeGroup> {
-    let saved = app.state::<PopoverController>().resume_group.lock().unwrap_or_else(|poisoned| poisoned.into_inner()).take();
+    let saved =
+        app.state::<PopoverController>().resume_group.lock().unwrap_or_else(|poisoned| poisoned.into_inner()).take();
     saved.filter(|saved| saved.at.elapsed() < RESUME_GROUP_WINDOW)
 }
 

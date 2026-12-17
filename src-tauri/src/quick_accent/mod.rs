@@ -167,10 +167,7 @@ fn start_worker(app: AppHandle, state: Arc<HookState>, commands: Receiver<Comman
         let mut letter = 'a';
         // Ends when the hook (the only sender) is dropped.
         while let Ok(command) = commands.recv() {
-            log::debug!(
-                "Quick Accent: {command:?} (focused window class: {})",
-                platform::foreground_window_class()
-            );
+            log::debug!("Quick Accent: {command:?} (focused window class: {})", platform::foreground_window_class());
             let languages = state.settings.read().unwrap_or_else(|poisoned| poisoned.into_inner()).languages.clone();
             let characters = |letter: char, uppercase: bool| -> Vec<String> {
                 characters_for(letter, &languages, uppercase).into_iter().map(String::from).collect()

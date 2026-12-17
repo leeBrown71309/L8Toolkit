@@ -144,7 +144,9 @@ impl DisplaysService {
         if let Ok(id) = fs::read_to_string(&marker) {
             let id = id.trim().to_string();
             if !id.is_empty() {
-                log::warn!("Displays: the last run ended while probing a monitor; it is set aside until retried in Settings");
+                log::warn!(
+                    "Displays: the last run ended while probing a monitor; it is set aside until retried in Settings"
+                );
                 known.entry(id).or_default().blocked = true;
                 if let Err(error) = json_file::write_atomically(&directory.join(KNOWN_FILE), &known) {
                     log::warn!("Displays: cannot remember the blocked monitor: {error}");
@@ -215,7 +217,11 @@ fn view(monitor: &Monitor) -> DisplayView {
 
 /// A choice setting's current value (the low byte: some monitors set more).
 fn choice(monitor: &Monitor, control: Control) -> Option<u8> {
-    monitor.controls.contains(&control).then(|| monitor.values.get(&control).map(|&value| (value & 0xFF) as u8)).flatten()
+    monitor
+        .controls
+        .contains(&control)
+        .then(|| monitor.values.get(&control).map(|&value| (value & 0xFF) as u8))
+        .flatten()
 }
 
 fn publish(app: &AppHandle) {
@@ -305,9 +311,9 @@ pub fn evening_active(app: &AppHandle) -> bool {
 
 /// Applies a preset's settings to the screens connected now.
 pub fn apply_preset(app: &AppHandle, preset_id: &str) {
-    let screens = app
-        .state::<SettingsStore>()
-        .read(|settings| settings.displays.presets.iter().find(|preset| preset.id == preset_id).map(|preset| preset.screens.clone()));
+    let screens = app.state::<SettingsStore>().read(|settings| {
+        settings.displays.presets.iter().find(|preset| preset.id == preset_id).map(|preset| preset.screens.clone())
+    });
     if let Some(screens) = screens {
         ensure_listed(app);
         apply_values(app, &screens);
@@ -332,7 +338,11 @@ fn current_values(service: &DisplaysService) -> ScreenValues {
         .filter(|monitor| monitor.status == DisplayStatus::Ready)
         .map(|monitor| {
             let level = |control: Control| {
-                monitor.controls.contains(&control).then(|| monitor.values.get(&control).map(|&value| value.min(100) as u8)).flatten()
+                monitor
+                    .controls
+                    .contains(&control)
+                    .then(|| monitor.values.get(&control).map(|&value| value.min(100) as u8))
+                    .flatten()
             };
             let values = ProfileValues {
                 brightness: level(Control::Brightness),
@@ -411,7 +421,11 @@ fn refresh_now(app: &AppHandle) {
                 let known = state.known.get(&info.id);
                 let blocked = !info.internal && known.is_some_and(|known| known.blocked);
                 Monitor {
-                    status: if blocked { DisplayStatus::Blocked } else { kept.map_or(DisplayStatus::Probing, |monitor| monitor.status) },
+                    status: if blocked {
+                        DisplayStatus::Blocked
+                    } else {
+                        kept.map_or(DisplayStatus::Probing, |monitor| monitor.status)
+                    },
                     maximums: kept.map(|monitor| monitor.maximums.clone()).unwrap_or_default(),
                     values: kept.map(|monitor| monitor.values.clone()).unwrap_or_default(),
                     controls: kept.map(|monitor| monitor.controls.clone()).unwrap_or_default(),
@@ -549,7 +563,15 @@ pub fn set(app: &AppHandle, id: &str, control: Control, value: u32) {
     {
         let mut state = service.lock();
         if let Some(monitor) = state.monitors.iter_mut().find(|monitor| monitor.info.id == id) {
-            let stored = if control == Control::Mute { if value != 0 { MUTE_ON } else { MUTE_OFF } } else { value };
+            let stored = if control == Control::Mute {
+                if value != 0 {
+                    MUTE_ON
+                } else {
+                    MUTE_OFF
+                }
+            } else {
+                value
+            };
             monitor.values.insert(control, stored);
         }
     }
@@ -568,16 +590,25 @@ fn write_loop(app: &AppHandle) {
             std::mem::take(&mut *pending)
         };
         for ((id, control), value) in batch {
-            let target = service.lock().monitors.iter().find(|monitor| monitor.info.id == id).map(|monitor| {
-                (monitor.info.clone(), monitor.maximums.get(&control).copied().unwrap_or(100))
-            });
+            let target = service
+                .lock()
+                .monitors
+                .iter()
+                .find(|monitor| monitor.info.id == id)
+                .map(|monitor| (monitor.info.clone(), monitor.maximums.get(&control).copied().unwrap_or(100)));
             let Some((info, maximum)) = target else { continue };
             let result = if info.internal {
                 platform::set_internal_brightness(value.min(100) as u8)
             } else {
                 let raw = match control {
                     _ if control.is_level() => from_percent(value as u8, maximum),
-                    Control::Mute => if value != 0 { MUTE_ON } else { MUTE_OFF },
+                    Control::Mute => {
+                        if value != 0 {
+                            MUTE_ON
+                        } else {
+                            MUTE_OFF
+                        }
+                    }
                     _ => value,
                 };
                 platform::ddc_set(&info.gdi_name, control.vcp_code(), raw)

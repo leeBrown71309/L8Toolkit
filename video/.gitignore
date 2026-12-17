@@ -1,0 +1,5 @@
+node_modules/
+out/
+# Recorded and synthesized again by `bun run clips` and `bun run music`.
+public/clips/
+public/audio/

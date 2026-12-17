@@ -113,14 +113,15 @@ pub fn start_watcher(app: &AppHandle) {
             .map(|deadline| Duration::from_millis(deadline.saturating_sub(now_ms())))
             .unwrap_or(IDLE_WAIT);
         if !wait.is_zero() {
-            machine = service
-                .changed
-                .wait_timeout(machine, wait)
-                .unwrap_or_else(|poisoned| poisoned.into_inner())
-                .0;
+            machine = service.changed.wait_timeout(machine, wait).unwrap_or_else(|poisoned| poisoned.into_inner()).0;
         }
         let (plan, auto_continue, notify, in_notch) = app.state::<SettingsStore>().read(|settings| {
-            (plan_from(&settings.timer), settings.timer.auto_continue, settings.timer.notify, settings.timer.show_in_notch)
+            (
+                plan_from(&settings.timer),
+                settings.timer.auto_continue,
+                settings.timer.notify,
+                settings.timer.show_in_notch,
+            )
         });
         let now = now_ms();
         let Some(finished) = machine.tick(&plan, auto_continue, now) else { continue };
@@ -191,7 +192,8 @@ mod tests {
 
     #[test]
     fn requests_use_camel_case_tags() {
-        let request: TimerRequest = serde_json::from_str(r#"{ "type": "startCountdown", "durationMs": 60000 }"#).unwrap();
+        let request: TimerRequest =
+            serde_json::from_str(r#"{ "type": "startCountdown", "durationMs": 60000 }"#).unwrap();
         assert!(matches!(request, TimerRequest::StartCountdown { duration_ms: 60_000 }));
         let request: TimerRequest = serde_json::from_str(r#"{ "type": "addTime", "deltaMs": -60000 }"#).unwrap();
         assert!(matches!(request, TimerRequest::AddTime { delta_ms: -60_000 }));
@@ -199,7 +201,12 @@ mod tests {
 
     #[test]
     fn notifications_name_the_next_break_length() {
-        let plan = PomodoroPlan { focus_ms: 25 * MINUTE_MS, short_break_ms: 5 * MINUTE_MS, long_break_ms: 15 * MINUTE_MS, rounds: 4 };
+        let plan = PomodoroPlan {
+            focus_ms: 25 * MINUTE_MS,
+            short_break_ms: 5 * MINUTE_MS,
+            long_break_ms: 15 * MINUTE_MS,
+            rounds: 4,
+        };
         let finished = TimerFinished {
             mode: TimerMode::Pomodoro,
             phase: Some(PomodoroPhase::Focus),

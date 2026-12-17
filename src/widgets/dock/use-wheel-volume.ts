@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState, type RefObject } from "react";
 
-import { backend } from "../../shared/backend";
+import { backend, BACKEND_EVENTS } from "../../shared/backend";
 import type { VolumeState } from "../../shared/types";
+import { useBackendEvent } from "../../shared/use-backend-event";
 
 /** What one notch of a regular mouse wheel scrolls (pixel mode, CSS px). */
 const NOTCH_DELTA = 100;
@@ -20,12 +21,29 @@ export interface VolumeView extends VolumeState {
  * The mouse wheel over the dock turns the volume: one step per wheel notch
  * (a touchpad's small deltas add up to notches), up raises it. The bar
  * moves at once with the expected level, then settles on what Windows
- * reports; answers to older notches are ignored.
+ * reports; answers to older notches are ignored. The keyboard's volume keys
+ * show the same bar (dock/volume_keys.rs changes the volume, then tells).
  */
 export function useWheelVolume(targetRef: RefObject<HTMLElement | null>, enabled: boolean): VolumeView | null {
   const [view, setView] = useState<VolumeView | null>(null);
   const viewRef = useRef<VolumeView | null>(null);
   viewRef.current = view;
+  const hideTimerRef = useRef<number | undefined>(undefined);
+
+  const showFor = () => {
+    window.clearTimeout(hideTimerRef.current);
+    hideTimerRef.current = window.setTimeout(
+      () => setView((current) => current && { ...current, visible: false }),
+      SHOW_FOR_MS,
+    );
+  };
+
+  useBackendEvent<VolumeState>(BACKEND_EVENTS.dockKeyVolume, (state) => {
+    setView({ ...state, visible: true });
+    showFor();
+  });
+
+  useEffect(() => () => window.clearTimeout(hideTimerRef.current), []);
 
   useEffect(() => {
     const target = targetRef.current;
@@ -33,12 +51,6 @@ export function useWheelVolume(targetRef: RefObject<HTMLElement | null>, enabled
     let pending = 0;
     let lastEventAt = 0;
     let latestRequest = 0;
-    let hideTimer: number | undefined;
-
-    const showFor = () => {
-      window.clearTimeout(hideTimer);
-      hideTimer = window.setTimeout(() => setView((current) => current && { ...current, visible: false }), SHOW_FOR_MS);
-    };
 
     const handleWheel = (event: WheelEvent) => {
       if (Math.abs(event.deltaY) < Math.abs(event.deltaX)) return;
@@ -70,10 +82,7 @@ export function useWheelVolume(targetRef: RefObject<HTMLElement | null>, enabled
     };
 
     target.addEventListener("wheel", handleWheel, { passive: false });
-    return () => {
-      window.clearTimeout(hideTimer);
-      target.removeEventListener("wheel", handleWheel);
-    };
+    return () => target.removeEventListener("wheel", handleWheel);
   }, [targetRef, enabled]);
 
   return view;

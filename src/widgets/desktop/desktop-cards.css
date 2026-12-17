@@ -162,6 +162,34 @@ html[data-theme="dark"][data-material="solid"] .desk-card__tint {
   text-shadow: 0 0 14px rgb(255 255 255 / 0.28);
 }
 
+/* A colour chosen by hand (layout/colors.ts): every ink and the accent take it. */
+.desk-view[data-colored] {
+  --tone: var(--widget-color);
+  --text-1: var(--tone);
+  --text-2: color-mix(in srgb, var(--tone) 88%, transparent);
+  --text-3: color-mix(in srgb, var(--tone) 70%, transparent);
+  --text-4: color-mix(in srgb, var(--tone) 48%, transparent);
+  --accent: var(--tone);
+  --accent-strong: var(--tone);
+  --accent-soft: color-mix(in srgb, var(--tone) 15%, transparent);
+  --accent-line: color-mix(in srgb, var(--tone) 34%, transparent);
+  --accent-glow: color-mix(in srgb, var(--tone) 55%, transparent);
+  --accent-ink: var(--widget-color-ink, #141416);
+  color: var(--tone);
+}
+
+/* On a light background, the same hue deep enough to be read. A code of one's own stays as typed. */
+[data-theme="light"] .desk-view[data-colored="tone"],
+.desk-card[data-ink="dark"]:is([data-bare="true"], [data-glass="true"]) .desk-view[data-colored="tone"] {
+  --tone: color-mix(in oklab, var(--widget-color), black 42%);
+  --accent-ink: #fff;
+}
+
+[data-theme="light"] .desk-card[data-ink="light"]:is([data-bare="true"], [data-glass="true"]) .desk-view[data-colored="tone"] {
+  --tone: var(--widget-color);
+  --accent-ink: #141416;
+}
+
 /* A pane of glass, whatever the other cards are made of: clear, with light running along its edge. */
 .desk-card[data-glass="true"] .desk-card__body {
   text-shadow: none;

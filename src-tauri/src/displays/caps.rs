@@ -55,9 +55,11 @@ pub fn parse_vcp_codes(capabilities: &str) -> BTreeMap<u8, Vec<u8>> {
     let mut codes = BTreeMap::new();
     let lower = capabilities.to_ascii_lowercase();
     // "vcp(" and not "vcpname(" (a later section with names of codes).
-    let Some(start) = lower.match_indices("vcp(").map(|(index, _)| index).find(|&index| {
-        index == 0 || !lower.as_bytes()[index - 1].is_ascii_alphanumeric()
-    }) else {
+    let Some(start) = lower
+        .match_indices("vcp(")
+        .map(|(index, _)| index)
+        .find(|&index| index == 0 || !lower.as_bytes()[index - 1].is_ascii_alphanumeric())
+    else {
         return codes;
     };
     let mut depth = 0usize;

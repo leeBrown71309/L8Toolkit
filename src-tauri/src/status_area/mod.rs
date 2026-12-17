@@ -9,18 +9,20 @@
 //! from Windows' own change notifications where it has them; the battery is
 //! read once a second (one cheap system call) and sent only when it changes.
 
-mod geometry;
 pub mod bluetooth;
+mod geometry;
 pub mod network;
-pub mod tray;
 pub mod sound;
+pub mod tray;
 
 use std::sync::Mutex;
 use std::thread;
 use std::time::Duration;
 
 use serde::{Deserialize, Serialize};
-use tauri::{AppHandle, Emitter, Manager, PhysicalPosition, PhysicalSize, WebviewUrl, WebviewWindow, WebviewWindowBuilder};
+use tauri::{
+    AppHandle, Emitter, Manager, PhysicalPosition, PhysicalSize, WebviewUrl, WebviewWindow, WebviewWindowBuilder,
+};
 
 pub use geometry::DrawnRect;
 use geometry::{WindowFrame, WINDOW_HEIGHT, WINDOW_WIDTH};
@@ -238,6 +240,7 @@ fn create_window(app: &AppHandle) {
     tauri::async_runtime::spawn(async move {
         let created = WebviewWindowBuilder::new(&app, WINDOW_LABEL, WebviewUrl::App("index.html".into()))
             .title("L8 Status")
+            .additional_browser_args(crate::webview_memory::BROWSER_ARGUMENTS)
             .inner_size(WINDOW_WIDTH, WINDOW_HEIGHT)
             .decorations(false)
             .transparent(true)

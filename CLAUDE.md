@@ -18,14 +18,14 @@ bun run app:dev          # the TEST copy ("L8 Toolkit Dev"), hot reload; stops t
 bun run typecheck        # tsc
 bun run test             # bun tests of the release scripts
 bun run build            # typecheck + vite build
-cd src-tauri; cargo test; cargo clippy --all-targets -- -D warnings
+cd src-tauri; cargo fmt; cargo test; cargo clippy --all-targets -- -D warnings
 bun run dev:remove       # remove the test copy from this PC (keeps its data, see below)
 bun run release:install  # install / update the published release on this PC
 ```
 
 After any change run `bun x tsc -p tsconfig.json --noEmit`; after a feature also `bun run build`,
-`cargo test` and `cargo clippy --all-targets -- -D warnings`. CI (`.github/workflows/ci.yml`)
-runs the same checks on every pull request into `main`.
+`cargo fmt --check`, `cargo test` and `cargo clippy --all-targets -- -D warnings`. CI
+(`.github/workflows/ci.yml`) runs the same checks on every pull request into `dev` and `main`.
 
 ## Layout
 

@@ -67,6 +67,8 @@ export interface NotchSettings {
   hoverToOpen: boolean;
   /** While hidden, pushing the pointer against the top edge of the screen opens it. */
   openFromTopEdge: boolean;
+  /** The built-in screen's brightness shows in the notch when it changes. */
+  brightnessBar: boolean;
 }
 
 /** Fixed (windows stop above it) or auto-hidden (the bottom edge calls it). */
@@ -119,6 +121,19 @@ export interface StackEntry {
   isDir: boolean;
 }
 
+/** What a place of the Start panel holds: a desktop widget, the pinned apps or the focus timer. */
+export type StartSlotKind = WidgetKind | "apps" | "focus";
+
+/** A place of the Start panel the user changed (start-slots.ts names them). */
+export interface StartWidget {
+  slot: string;
+  kind: StartSlotKind;
+  /** One of the kind's designs; empty: its first. */
+  design: string;
+  /** Taken away: the place stays empty. */
+  hidden?: boolean;
+}
+
 export interface DockSettings {
   enabled: boolean;
   /** A dock on every screen, not only the primary one. */
@@ -148,6 +163,10 @@ export interface DockSettings {
   startImage: string | null;
   /** Its size, in percent of what fits the panel. */
   startImageScale: number;
+  /** In "All apps", the picture slides to the left and the list takes the right. */
+  startImageSlides: boolean;
+  /** The places of the Start panel whose widget the user changed; the others keep theirs. */
+  startWidgets: StartWidget[];
   /** The Windows key alone opens L8's Start panel, not Windows' Start menu. */
   startWindowsKey: boolean;
   runningIndicator: RunningIndicator;
@@ -157,6 +176,8 @@ export interface DockSettings {
   startBackdrop: boolean;
   /** The mouse wheel over the dock turns the volume up and down. */
   wheelVolume: boolean;
+  /** The keyboard's volume keys show the dock's volume bar, not Windows' own. */
+  keyVolume: boolean;
   /** The level in numbers inside the dock's volume bar. */
   volumePercent: boolean;
   animation: DockAnimation;
@@ -272,6 +293,8 @@ export interface DesktopWidget {
   locked: boolean;
   /** One of the fonts of layout/fonts.ts; empty: the design's own. */
   font: string;
+  /** One of the colours of layout/colors.ts; missing or empty: the design's own. */
+  color?: string;
   /** The parts switched on or off by hand; the others follow the design. */
   parts: Partial<Record<WidgetPart, boolean>>;
   /** A group's name. */
@@ -904,6 +927,8 @@ export interface AppSettings {
   launchAtStartup: boolean;
   /** While a fullscreen app has the focus, the search shortcut and Quick Accent let every key through. */
   pauseInFullscreen: boolean;
+  /** L8 also works over apps running as administrator, through a helper Windows asks about. */
+  adminHelper: boolean;
   /** A newer version found in the background installs by itself. */
   autoUpdate: boolean;
   appearance: AppearanceSettings;

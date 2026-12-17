@@ -90,6 +90,20 @@ export function GeneralSection({ snapshot, controller }: GeneralSectionProps) {
         />
       </SettingsGroup>
 
+      <SettingsGroup title={t("general.adminApps")}>
+        <SettingRow
+          label={t("general.adminHelper")}
+          description={t("general.adminHelper.description")}
+          control={
+            <Toggle
+              label={t("general.adminHelper")}
+              checked={settings.adminHelper}
+              onChange={(adminHelper) => controller.updateSettings((current) => ({ ...current, adminHelper }))}
+            />
+          }
+        />
+      </SettingsGroup>
+
       <SettingsGroup title={t("general.application")}>
         <SettingRow label={t("general.version")} description={`L8 Toolkit ${status.version}`} />
         <SettingRow

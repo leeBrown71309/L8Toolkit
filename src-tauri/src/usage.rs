@@ -49,10 +49,7 @@ impl UsageStore {
 
     #[cfg(test)]
     pub fn launch_count(&self, target: &str) -> u32 {
-        self.entries
-            .read()
-            .map(|entries| entries.get(target).map(|entry| entry.count).unwrap_or(0))
-            .unwrap_or(0)
+        self.entries.read().map(|entries| entries.get(target).map(|entry| entry.count).unwrap_or(0)).unwrap_or(0)
     }
 
     /// Runs `reader` with a lookup bound to the current history.

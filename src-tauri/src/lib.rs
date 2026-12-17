@@ -3,10 +3,12 @@
 //! web, and quick calculations).
 
 mod actions;
+mod admin_helper;
 mod appearance;
 mod audio;
 mod autostart;
 mod backdrop;
+mod brightness_bar;
 mod commands;
 mod desktop;
 mod displays;
@@ -37,6 +39,7 @@ mod updates;
 mod usage;
 mod weather;
 mod web_client;
+mod webview_memory;
 mod window_effects;
 
 use std::error::Error;
@@ -69,6 +72,10 @@ pub fn run() {
     // The dock's taskbar guard is this executable started again: it must not
     // reach the single-instance check, which would hand it to the app.
     if dock::run_taskbar_guard_if_requested() {
+        return;
+    }
+    // So is the administrator helper, and its one-off setup steps.
+    if admin_helper::run_if_requested() {
         return;
     }
     autostart::wait_for_desktop_if_signing_in();
@@ -264,6 +271,7 @@ pub fn run() {
         RunEvent::ExitRequested { api, code: None, .. } => api.prevent_exit(),
         // The Windows taskbar comes back whenever the app stops.
         RunEvent::Exit => {
+            admin_helper::shutdown(app);
             window_effects::shutdown(app);
             dock::shutdown(app);
             desktop::shutdown(app);
@@ -293,6 +301,7 @@ fn setup(app: &AppHandle) -> Result<(), Box<dyn Error>> {
     app.manage(TimerService::default());
     app.manage(RecentsService::load(data_dir.join(RECENTS_FOLDER_NAME)));
     app.manage(displays::DisplaysService::load(data_dir.join(DISPLAYS_FOLDER_NAME)));
+    app.manage(brightness_bar::BrightnessBarService::default());
 
     tray::create(app)?;
     notch::initialize(app)?;
@@ -310,6 +319,8 @@ fn setup(app: &AppHandle) -> Result<(), Box<dyn Error>> {
     timer::start_watcher(app);
     recents::start(app);
     displays::start(app);
+    brightness_bar::sync(app);
+    admin_helper::initialize(app);
     log::info!("L8 Toolkit {} ready", app.package_info().version);
     Ok(())
 }

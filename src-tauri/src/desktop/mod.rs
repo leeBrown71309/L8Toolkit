@@ -94,6 +94,8 @@ struct ScreenState {
     scale: f64,
     bottom_inset: f64,
     page_ready: bool,
+    /// Its layout holds a locked widget, which may stay while the others are away.
+    has_locked: bool,
     /// Above the other windows right now (it stays so while its widgets leave).
     raised: bool,
     /// It had the keyboard since it was raised: losing it sends it back.
@@ -257,6 +259,7 @@ fn reconcile(app: &AppHandle) {
             let entry = state.screens.entry(label.clone()).or_default();
             // Another monitor, or a dock that came or went: the page reads its screen again.
             let redraw = !is_new && (entry.layout != layout || entry.bottom_inset != bottom_inset);
+            entry.has_locked = controller.layouts.has_locked(&layout);
             entry.layout = layout;
             entry.screen = Some(screen);
             entry.scale = scale;
@@ -282,6 +285,7 @@ fn create_window(app: &AppHandle, label: String) {
     tauri::async_runtime::spawn(async move {
         let created = WebviewWindowBuilder::new(&app, &label, WebviewUrl::App("index.html".into()))
             .title("L8 Desktop")
+            .additional_browser_args(crate::webview_memory::BROWSER_ARGUMENTS)
             .decorations(false)
             .transparent(true)
             .shadow(false)
@@ -320,7 +324,8 @@ fn remove_window(app: &AppHandle, label: &str) {
 /// Covers the screen, one pixel short: Windows takes a focused window of
 /// exactly the screen's size for a game, and silences notifications.
 fn place(app: &AppHandle, label: &str) {
-    let Some(screen) = app.state::<DesktopController>().state().screens.get(label).and_then(|state| state.screen) else {
+    let Some(screen) = app.state::<DesktopController>().state().screens.get(label).and_then(|state| state.screen)
+    else {
         return;
     };
     let Some(window) = window(app, label) else {
@@ -355,9 +360,38 @@ pub fn snapshot(app: &AppHandle, label: &str) -> DesktopSnapshot {
 pub fn save_layout(app: &AppHandle, label: &str, widgets: Vec<DesktopWidget>) -> Result<(), String> {
     let controller = app.state::<DesktopController>();
     let layout = controller.state().screens.get(label).map(|screen| screen.layout.clone());
-    match layout {
-        Some(layout) => controller.layouts.set(&layout, widgets),
-        None => Err(format!("{label} has no screen")),
+    let Some(layout) = layout else {
+        return Err(format!("{label} has no screen"));
+    };
+    controller.layouts.set(&layout, widgets)?;
+    let has_locked = controller.layouts.has_locked(&layout);
+    let changed = controller
+        .state()
+        .screens
+        .get_mut(label)
+        .is_some_and(|screen| std::mem::replace(&mut screen.has_locked, has_locked) != has_locked);
+    if changed {
+        keep_at_rest(app, label);
+    }
+    Ok(())
+}
+
+/// The first widget of an empty desktop was locked, or the last one unlocked:
+/// the window comes onto the desktop or goes away. Only while the others are away.
+fn keep_at_rest(app: &AppHandle, label: &str) {
+    let on_desktop = {
+        let controller = app.state::<DesktopController>();
+        let state = controller.state();
+        let Some(screen) = state.screens.get(label).filter(|screen| !state.stage.shown && !screen.raised) else {
+            return;
+        };
+        state.stage.is_on_desktop(screen.has_locked)
+    };
+    if on_desktop {
+        rest(app, label);
+    } else if let Some(window) = window(app, label) {
+        log_failure("hide the widgets", window.hide());
+        crate::webview_memory::rest_when_idle(&window);
     }
 }
 
@@ -437,10 +471,10 @@ fn apply_stage(app: &AppHandle) {
 
 /// The page's widgets finished leaving: its window goes back down, or away.
 pub fn settled(app: &AppHandle, label: &str) {
-    let shown = {
+    let on_desktop = {
         let controller = app.state::<DesktopController>();
         let mut state = controller.state();
-        let shown = state.stage.shown;
+        let stage = state.stage;
         let Some(screen) = state.screens.get_mut(label) else {
             return;
         };
@@ -448,13 +482,15 @@ pub fn settled(app: &AppHandle, label: &str) {
         if screen.leaving_since.take().is_none() {
             return;
         }
-        shown
+        stage.is_on_desktop(screen.has_locked)
     };
     lower(app, label);
-    if !shown {
-        if let Some(window) = window(app, label) {
-            log_failure("hide the widgets", window.hide());
-        }
+    if on_desktop {
+        // The locked ones stayed: on the desktop, even if they were never in front.
+        rest(app, label);
+    } else if let Some(window) = window(app, label) {
+        log_failure("hide the widgets", window.hide());
+        crate::webview_memory::rest_when_idle(&window);
     }
 }
 
@@ -478,6 +514,7 @@ fn raise(app: &AppHandle, label: &str) {
     log_failure("let the widgets take the keyboard", window.set_focusable(true));
     log_failure("raise the widgets", window.set_always_on_top(true));
     log_failure("set the widgets' clicks", window.set_ignore_cursor_events(false));
+    crate::webview_memory::wake(&window);
     log_failure("show the widgets", window.show());
     // The notch, the dock and the status area stay reachable above the veil.
     let above = shell_handles(app);
@@ -539,6 +576,7 @@ fn rest(app: &AppHandle, label: &str) {
         return;
     };
     if !window.is_visible().unwrap_or(false) {
+        crate::webview_memory::wake(&window);
         log_failure("show the widgets", window.show());
     }
     platform::settle_on_desktop(window_handle(&window));
@@ -594,11 +632,11 @@ fn follow_pointer(app: &AppHandle, label: &str, pressed: bool, button_down: bool
     let (over, interactive, dismissed) = {
         let controller = app.state::<DesktopController>();
         let mut state = controller.state();
-        let shown = state.stage.shown;
+        let stage = state.stage;
         let Some(screen) = state.screens.get_mut(label) else {
             return;
         };
-        let Some(area) = screen.screen.filter(|_| !screen.raised && shown) else {
+        let Some(area) = screen.screen.filter(|_| !screen.raised && stage.is_on_desktop(screen.has_locked)) else {
             return;
         };
         let over = is_over(area, screen.scale, &screen.rects, pointer);
@@ -664,7 +702,7 @@ fn keep_level(app: &AppHandle) {
         for (label, screen) in &state.screens {
             if screen.leaving_since.is_some_and(|since| since.elapsed() > SETTLE_TIMEOUT) {
                 late.push(label.clone());
-            } else if screen.page_ready && !screen.raised && state.stage.shown {
+            } else if screen.page_ready && !screen.raised && state.stage.is_on_desktop(screen.has_locked) {
                 resting.push(label.clone());
             }
         }

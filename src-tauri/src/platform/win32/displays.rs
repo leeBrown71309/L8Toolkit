@@ -10,6 +10,10 @@
 //! every call, so a plugged or unplugged screen never leaves a stale handle.
 
 use std::mem::size_of;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{mpsc, Arc, Mutex};
+use std::thread::{self, JoinHandle};
+use std::time::{Duration, Instant};
 
 use windows::core::{w, BSTR, PCWSTR};
 use windows::Win32::Devices::Display::{
@@ -44,6 +48,13 @@ const PRIMARY_MONITOR_FLAG: u32 = 1;
 const MONITOR_POWER_OFF: isize = 2;
 /// Longest DDC/CI capabilities string a monitor may report.
 const MAX_CAPABILITIES_CHARS: u32 = 16 * 1024;
+/// How often the brightness watch looks whether it must stop, in ms.
+const WATCH_POLL_MS: i32 = 1000;
+/// A change L8 made itself is not reported when it comes back this soon.
+const OWN_CHANGE_ECHO: Duration = Duration::from_millis(1500);
+
+/// When L8 itself last changed the built-in panel's brightness.
+static OWN_CHANGE_AT: Mutex<Option<Instant>> = Mutex::new(None);
 
 /// The screens in use, with their real names (from the EDID) and which one is
 /// built in. Cheap: no DDC/CI traffic.
@@ -60,8 +71,14 @@ pub fn list_displays() -> Result<Vec<DisplayInfo>, String> {
         }
         paths = vec![DISPLAYCONFIG_PATH_INFO::default(); path_count as usize];
         modes = vec![DISPLAYCONFIG_MODE_INFO::default(); mode_count as usize];
-        let status =
-            QueryDisplayConfig(QDC_ONLY_ACTIVE_PATHS, &mut path_count, paths.as_mut_ptr(), &mut mode_count, modes.as_mut_ptr(), None);
+        let status = QueryDisplayConfig(
+            QDC_ONLY_ACTIVE_PATHS,
+            &mut path_count,
+            paths.as_mut_ptr(),
+            &mut mode_count,
+            modes.as_mut_ptr(),
+            None,
+        );
         if status != ERROR_SUCCESS {
             return Err(format!("Cannot read the display configuration ({})", status.0));
         }
@@ -119,10 +136,18 @@ fn wide_to_string(wide: &[u16]) -> String {
 
 /// Every monitor handle with its GDI name, and whether it is the primary one.
 fn monitors() -> Vec<(HMONITOR, String, bool)> {
-    unsafe extern "system" fn collect(monitor: HMONITOR, _dc: HDC, _rect: *mut RECT, data: LPARAM) -> windows::core::BOOL {
+    unsafe extern "system" fn collect(
+        monitor: HMONITOR,
+        _dc: HDC,
+        _rect: *mut RECT,
+        data: LPARAM,
+    ) -> windows::core::BOOL {
         // SAFETY: `data` points at the Vec owned by `monitors` for the duration of the enumeration.
         let found = unsafe { &mut *(data.0 as *mut Vec<(HMONITOR, String, bool)>) };
-        let mut info = MONITORINFOEXW { monitorInfo: MONITORINFO { cbSize: size_of::<MONITORINFOEXW>() as u32, ..Default::default() }, ..Default::default() };
+        let mut info = MONITORINFOEXW {
+            monitorInfo: MONITORINFO { cbSize: size_of::<MONITORINFOEXW>() as u32, ..Default::default() },
+            ..Default::default()
+        };
         // SAFETY: `info` is a MONITORINFOEXW whose cbSize says so.
         if unsafe { GetMonitorInfoW(monitor, &mut info.monitorInfo) }.as_bool() {
             found.push((monitor, wide_to_string(&info.szDevice), info.monitorInfo.dwFlags & PRIMARY_MONITOR_FLAG != 0));
@@ -140,7 +165,10 @@ fn primary_gdi_names() -> Vec<String> {
 }
 
 /// Runs `action` with the DDC/CI handle of the monitor shown as `gdi_name`.
-fn with_physical_monitor<T>(gdi_name: &str, action: impl FnOnce(PHYSICAL_MONITOR) -> Result<T, String>) -> Result<T, String> {
+fn with_physical_monitor<T>(
+    gdi_name: &str,
+    action: impl FnOnce(PHYSICAL_MONITOR) -> Result<T, String>,
+) -> Result<T, String> {
     let monitor = monitors()
         .into_iter()
         .find(|(_, name, _)| name.eq_ignore_ascii_case(gdi_name))
@@ -190,7 +218,9 @@ pub fn ddc_get(gdi_name: &str, code: u8) -> Result<(u32, u32), String> {
     with_physical_monitor(gdi_name, |monitor| {
         let (mut current, mut maximum) = (0u32, 0u32);
         // SAFETY: plain DDC/CI read on an open physical monitor.
-        let ok = unsafe { GetVCPFeatureAndVCPFeatureReply(monitor.hPhysicalMonitor, code, None, &mut current, Some(&mut maximum)) };
+        let ok = unsafe {
+            GetVCPFeatureAndVCPFeatureReply(monitor.hPhysicalMonitor, code, None, &mut current, Some(&mut maximum))
+        };
         if ok == 0 {
             return Err(format!("The monitor did not answer for setting {code:#04x}"));
         }
@@ -213,8 +243,8 @@ pub fn ddc_set(gdi_name: &str, code: u8, value: u32) -> Result<(), String> {
 fn wmi_services() -> Result<IWbemServices, String> {
     // SAFETY: COM calls on a thread that entered an apartment (the caller's).
     unsafe {
-        let locator: IWbemLocator =
-            CoCreateInstance(&WbemLocator, None, CLSCTX_INPROC_SERVER).map_err(|error| format!("WMI is unavailable: {error}"))?;
+        let locator: IWbemLocator = CoCreateInstance(&WbemLocator, None, CLSCTX_INPROC_SERVER)
+            .map_err(|error| format!("WMI is unavailable: {error}"))?;
         let services = locator
             .ConnectServer(&BSTR::from("ROOT\\WMI"), &BSTR::new(), &BSTR::new(), &BSTR::new(), 0, &BSTR::new(), None)
             .map_err(|error| format!("Cannot open the WMI namespace: {error}"))?;
@@ -237,7 +267,12 @@ fn wmi_first(services: &IWbemServices, query: &str) -> Result<Option<IWbemClassO
     // SAFETY: COM calls on WMI objects owned by this function.
     unsafe {
         let results: IEnumWbemClassObject = services
-            .ExecQuery(&BSTR::from("WQL"), &BSTR::from(query), WBEM_FLAG_FORWARD_ONLY | WBEM_FLAG_RETURN_IMMEDIATELY, None)
+            .ExecQuery(
+                &BSTR::from("WQL"),
+                &BSTR::from(query),
+                WBEM_FLAG_FORWARD_ONLY | WBEM_FLAG_RETURN_IMMEDIATELY,
+                None,
+            )
             .map_err(|error| format!("WMI query failed: {error}"))?;
         let mut row = [None];
         let mut returned = 0u32;
@@ -250,7 +285,8 @@ fn wmi_first(services: &IWbemServices, query: &str) -> Result<Option<IWbemClassO
 pub fn internal_brightness() -> Result<Option<u8>, String> {
     let _apartment = enter_com();
     let services = wmi_services()?;
-    let Some(row) = wmi_first(&services, "SELECT CurrentBrightness FROM WmiMonitorBrightness WHERE Active = TRUE")? else {
+    let Some(row) = wmi_first(&services, "SELECT CurrentBrightness FROM WmiMonitorBrightness WHERE Active = TRUE")?
+    else {
         return Ok(None);
     };
     let mut value = VARIANT::default();
@@ -263,6 +299,7 @@ pub fn internal_brightness() -> Result<Option<u8>, String> {
 
 /// Sets the built-in panel's brightness (percent), like the Windows slider.
 pub fn set_internal_brightness(percent: u8) -> Result<(), String> {
+    *OWN_CHANGE_AT.lock().unwrap_or_else(|poisoned| poisoned.into_inner()) = Some(Instant::now());
     let _apartment = enter_com();
     let services = wmi_services()?;
     let instance = wmi_first(&services, "SELECT * FROM WmiMonitorBrightnessMethods WHERE Active = TRUE")?
@@ -280,10 +317,15 @@ pub fn set_internal_brightness(percent: u8) -> Result<(), String> {
         let class: IWbemClassObject = class.ok_or("WMI: no brightness methods")?;
         let mut signature = None;
         let mut unused = None;
-        class.GetMethod(w!("WmiSetBrightness"), 0, &mut signature, &mut unused).map_err(|error| format!("WMI: {error}"))?;
-        let parameters = signature.ok_or("WMI: no WmiSetBrightness")?.SpawnInstance(0).map_err(|error| format!("WMI: {error}"))?;
+        class
+            .GetMethod(w!("WmiSetBrightness"), 0, &mut signature, &mut unused)
+            .map_err(|error| format!("WMI: {error}"))?;
+        let parameters =
+            signature.ok_or("WMI: no WmiSetBrightness")?.SpawnInstance(0).map_err(|error| format!("WMI: {error}"))?;
         parameters.Put(w!("Timeout"), 0, &VARIANT::from(0i32), 0).map_err(|error| format!("WMI: {error}"))?;
-        parameters.Put(w!("Brightness"), 0, &VARIANT::from(percent.min(100)), 0).map_err(|error| format!("WMI: {error}"))?;
+        parameters
+            .Put(w!("Brightness"), 0, &VARIANT::from(percent.min(100)), 0)
+            .map_err(|error| format!("WMI: {error}"))?;
         services
             .ExecMethod(&path, &BSTR::from("WmiSetBrightness"), Default::default(), None, &parameters, None, None)
             .map_err(|error| format!("Cannot change the brightness: {error}"))?;
@@ -291,10 +333,90 @@ pub fn set_internal_brightness(percent: u8) -> Result<(), String> {
     Ok(())
 }
 
+/// Follows the built-in panel's brightness, however it changes (the keyboard's
+/// keys, Windows' slider, the light sensor), until dropped. Changes L8 made
+/// itself are left out.
+pub struct BrightnessWatch {
+    stop: Arc<AtomicBool>,
+    thread: Option<JoinHandle<()>>,
+}
+
+impl Drop for BrightnessWatch {
+    fn drop(&mut self) {
+        self.stop.store(true, Ordering::SeqCst);
+        if let Some(thread) = self.thread.take() {
+            let _ = thread.join();
+        }
+    }
+}
+
+/// `changed` gets the new brightness in percent. Fails without a built-in panel.
+pub fn watch_brightness(changed: Box<dyn Fn(u8) + Send>) -> Result<BrightnessWatch, String> {
+    let stop = Arc::new(AtomicBool::new(false));
+    let stopping = Arc::clone(&stop);
+    let (ready, started) = mpsc::channel::<Result<(), String>>();
+    let thread = thread::Builder::new()
+        .name("brightness-watch".into())
+        .spawn(move || {
+            let _apartment = enter_com();
+            let events = wmi_services().and_then(|services| {
+                // SAFETY: a COM call on the services this thread just opened.
+                unsafe {
+                    services.ExecNotificationQuery(
+                        &BSTR::from("WQL"),
+                        &BSTR::from("SELECT * FROM WmiMonitorBrightnessEvent"),
+                        WBEM_FLAG_FORWARD_ONLY | WBEM_FLAG_RETURN_IMMEDIATELY,
+                        None,
+                    )
+                }
+                .map_err(|error| format!("Cannot follow the brightness: {error}"))
+            });
+            let events: IEnumWbemClassObject = match events {
+                Ok(events) => events,
+                Err(error) => {
+                    let _ = ready.send(Err(error));
+                    return;
+                }
+            };
+            let _ = ready.send(Ok(()));
+            while !stopping.load(Ordering::SeqCst) {
+                let mut row = [None];
+                let mut returned = 0u32;
+                // SAFETY: waits for one event at most, into a slot we own.
+                let _ = unsafe { events.Next(WATCH_POLL_MS, &mut row, &mut returned) };
+                let Some(event) = row[0].take().filter(|_| returned > 0) else { continue };
+                let own = OWN_CHANGE_AT
+                    .lock()
+                    .unwrap_or_else(|poisoned| poisoned.into_inner())
+                    .is_some_and(|at| at.elapsed() < OWN_CHANGE_ECHO);
+                if own {
+                    continue;
+                }
+                let mut value = VARIANT::default();
+                // SAFETY: reads one property into a VARIANT we own.
+                if unsafe { event.Get(w!("Brightness"), 0, &mut value, None, None) }.is_ok() {
+                    if let Ok(percent) = u32::try_from(&value) {
+                        changed(percent.min(100) as u8);
+                    }
+                }
+            }
+        })
+        .map_err(|error| format!("Cannot start the brightness watch: {error}"))?;
+    match started.recv() {
+        Ok(Ok(())) => Ok(BrightnessWatch { stop, thread: Some(thread) }),
+        Ok(Err(error)) => {
+            let _ = thread.join();
+            Err(error)
+        }
+        Err(_) => Err("The brightness watch stopped unexpectedly".to_string()),
+    }
+}
+
 /// Puts every screen to sleep; any key or mouse move wakes them.
 pub fn turn_off_displays() -> Result<(), String> {
     // SAFETY: a standard broadcast message, posted (never waits on other apps).
-    unsafe { PostMessageW(Some(HWND_BROADCAST), WM_SYSCOMMAND, WPARAM(SC_MONITORPOWER as usize), LPARAM(MONITOR_POWER_OFF)) }
-        .map_err(|error| format!("Cannot turn the screens off: {error}"))
+    unsafe {
+        PostMessageW(Some(HWND_BROADCAST), WM_SYSCOMMAND, WPARAM(SC_MONITORPOWER as usize), LPARAM(MONITOR_POWER_OFF))
+    }
+    .map_err(|error| format!("Cannot turn the screens off: {error}"))
 }
-

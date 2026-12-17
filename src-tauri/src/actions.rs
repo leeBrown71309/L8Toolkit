@@ -58,7 +58,10 @@ pub fn execute(app: &AppHandle, result: &SearchResult, action: ExecuteAction) ->
     match action {
         ExecuteAction::Open => open(app, result, language),
         ExecuteAction::RunAsAdmin => {
-            ensure(result.kind == ResultKind::App || is_executable(&result.target), tr(language, Text::ErrorOnlyProgramsElevate))?;
+            ensure(
+                result.kind == ResultKind::App || is_executable(&result.target),
+                tr(language, Text::ErrorOnlyProgramsElevate),
+            )?;
             platform::shell_open(&result.target, ShellVerb::RunAsAdmin)?;
             launched(app, result)
         }
@@ -84,7 +87,10 @@ pub fn execute(app: &AppHandle, result: &SearchResult, action: ExecuteAction) ->
             Ok(done(tr(language, Text::OutcomeFileCopied), false))
         }
         ExecuteAction::MoveToRecycleBin => {
-            ensure(matches!(result.kind, ResultKind::File | ResultKind::Folder), tr(language, Text::ErrorOnlyFilesDeletable))?;
+            ensure(
+                matches!(result.kind, ResultKind::File | ResultKind::Folder),
+                tr(language, Text::ErrorOnlyFilesDeletable),
+            )?;
             platform::move_to_recycle_bin(&result.target)?;
             app.state::<SearchService>().forget_path(&result.target);
             app.state::<UsageStore>().forget(&result.target);
@@ -142,15 +148,16 @@ fn dismiss(app: &AppHandle) -> Result<ActionOutcome, String> {
 }
 
 fn ensure(condition: bool, message: &str) -> Result<(), String> {
-    if condition { Ok(()) } else { Err(message.to_string()) }
+    if condition {
+        Ok(())
+    } else {
+        Err(message.to_string())
+    }
 }
 
 /// The file behind a result (the executable for desktop apps).
 fn location_of(result: &SearchResult, language: Language) -> Result<String, String> {
-    result
-        .location
-        .clone()
-        .ok_or_else(|| tr_with(language, Text::ErrorNoFileOnDisk, &[("title", &result.title)]))
+    result.location.clone().ok_or_else(|| tr_with(language, Text::ErrorNoFileOnDisk, &[("title", &result.title)]))
 }
 
 fn working_directory_of(result: &SearchResult, language: Language) -> Result<String, String> {

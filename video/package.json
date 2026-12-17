@@ -1,0 +1,27 @@
+{
+  "name": "l8-toolkit-video",
+  "private": true,
+  "type": "module",
+  "description": "The presentation video of L8 Toolkit, made with Remotion (see README.md).",
+  "scripts": {
+    "studio": "remotion studio src/index.ts",
+    "clips": "node capture/record-clips.mjs",
+    "music": "python audio/compose-music.py",
+    "render:master": "remotion render src/index.ts Presentation out/master.mp4 --codec h264 --crf 15 --audio-bitrate 320k",
+    "render": "bun run render:master && node scripts/encode-for-github.mjs",
+    "render:gif": "remotion render src/index.ts Teaser out/l8-toolkit.gif --codec gif --every-nth-frame 3 --scale 0.35",
+    "typecheck": "tsc -p tsconfig.json --noEmit"
+  },
+  "dependencies": {
+    "@remotion/cli": "4.0.550",
+    "@remotion/google-fonts": "4.0.550",
+    "react": "19.2.0",
+    "react-dom": "19.2.0",
+    "remotion": "4.0.550"
+  },
+  "devDependencies": {
+    "@types/react": "19.3.4",
+    "playwright-core": "1.66.0",
+    "typescript": "5.9.3"
+  }
+}

@@ -39,7 +39,11 @@ pub fn format_number(value: f64) -> String {
     }
     let fixed = format!("{value:.DISPLAY_DECIMALS$}");
     let trimmed = fixed.trim_end_matches('0').trim_end_matches('.');
-    if trimmed == "-0" { "0".to_string() } else { trimmed.to_string() }
+    if trimmed == "-0" {
+        "0".to_string()
+    } else {
+        trimmed.to_string()
+    }
 }
 
 struct Parser {

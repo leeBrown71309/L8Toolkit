@@ -5,8 +5,8 @@ use crate::settings::WebSearchEngine;
 /// Top-level domains accepted without an explicit scheme. Kept short on purpose
 /// so file names like "report.txt" are not mistaken for websites.
 const KNOWN_TOP_LEVEL_DOMAINS: &[&str] = &[
-    "com", "org", "net", "io", "dev", "app", "ai", "co", "fr", "be", "ch", "ca", "uk", "de", "es",
-    "it", "eu", "gov", "edu", "me", "tv", "info", "xyz", "so", "gg", "sh", "tech", "cd", "cg",
+    "com", "org", "net", "io", "dev", "app", "ai", "co", "fr", "be", "ch", "ca", "uk", "de", "es", "it", "eu", "gov",
+    "edu", "me", "tv", "info", "xyz", "so", "gg", "sh", "tech", "cd", "cg",
 ];
 
 /// Returns a navigable URL when the query looks like one.
@@ -31,8 +31,7 @@ pub fn normalize_url(input: &str) -> Option<String> {
     let (name, top_level_domain) = host_without_port.rsplit_once('.')?;
     let valid_name = !name.is_empty()
         && name.chars().all(|character| character.is_ascii_alphanumeric() || character == '-' || character == '.');
-    (valid_name && KNOWN_TOP_LEVEL_DOMAINS.contains(&top_level_domain))
-        .then(|| format!("https://{candidate}"))
+    (valid_name && KNOWN_TOP_LEVEL_DOMAINS.contains(&top_level_domain)).then(|| format!("https://{candidate}"))
 }
 
 pub fn engine_label(engine: WebSearchEngine) -> &'static str {
@@ -59,9 +58,7 @@ fn percent_encode(value: &str) -> String {
     let mut encoded = String::with_capacity(value.len());
     for byte in value.bytes() {
         match byte {
-            b'A'..=b'Z' | b'a'..=b'z' | b'0'..=b'9' | b'-' | b'_' | b'.' | b'~' => {
-                encoded.push(byte as char)
-            }
+            b'A'..=b'Z' | b'a'..=b'z' | b'0'..=b'9' | b'-' | b'_' | b'.' | b'~' => encoded.push(byte as char),
             _ => encoded.push_str(&format!("%{byte:02X}")),
         }
     }

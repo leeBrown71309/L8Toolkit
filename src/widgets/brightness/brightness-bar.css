@@ -1,0 +1,97 @@
+/*
+ * The brightness bar, inside the notch while it changes: the dock's volume
+ * bar (volume-dock.css) in the notch's own colors. Only opacity and
+ * transform move.
+ */
+
+.brightness-bar {
+  position: absolute;
+  top: 0;
+  left: 50%;
+  width: var(--notch-w);
+  height: var(--notch-h);
+  translate: -50% 0;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 120ms var(--ease-out);
+}
+
+.brightness-bar[data-visible="true"] {
+  opacity: 1;
+  transition: opacity 180ms var(--ease-out) 60ms;
+}
+
+.brightness-bar__content {
+  position: absolute;
+  left: 16px;
+  right: 16px;
+  bottom: 12px;
+  transform: translateY(-4px) scale(0.97);
+  transition: transform 160ms var(--ease-out);
+}
+
+.brightness-bar[data-visible="true"] .brightness-bar__content {
+  transform: none;
+  transition: transform 320ms var(--ease-drawer) 60ms;
+}
+
+.brightness-bar__track {
+  position: relative;
+  display: block;
+  height: 22px;
+  overflow: hidden;
+  border-radius: 8px;
+  /* Opaque: the music playing in the notch must not show through. */
+  background: #2a2a2e;
+  box-shadow:
+    0 0 0 6px #000,
+    inset 0 0 0 1px rgb(255 255 255 / 0.06);
+}
+
+.brightness-bar__fill {
+  position: absolute;
+  inset: 0;
+  background: rgb(255 255 255 / 0.92);
+  transform-origin: 0 50%;
+  transform: scaleX(var(--brightness-level, 0));
+  transition: transform 140ms var(--ease-out);
+}
+
+/* The sun at the left, the level at the right; each turns dark once the fill
+   covers it, as in the dock's volume bar. */
+.brightness-bar__labels {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 8px;
+}
+
+.brightness-bar__glyph,
+.brightness-bar__value {
+  display: grid;
+  color: rgb(255 255 255 / 0.92);
+  transition: color 160ms var(--ease-out);
+}
+
+.brightness-bar__glyph[data-covered],
+.brightness-bar__value[data-covered] {
+  color: #141416;
+}
+
+.brightness-bar__value {
+  font-size: 11px;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .brightness-bar,
+  .brightness-bar[data-visible="true"],
+  .brightness-bar__content,
+  .brightness-bar[data-visible="true"] .brightness-bar__content {
+    transition-duration: 1ms;
+    transition-delay: 0ms;
+  }
+}

@@ -16,7 +16,11 @@ pub fn period_at(now: u32, morning: u32, evening: u32) -> Period {
         return Period::Morning;
     }
     let since = |start: u32| (now % MINUTES_PER_DAY + MINUTES_PER_DAY - start % MINUTES_PER_DAY) % MINUTES_PER_DAY;
-    if since(evening) < since(morning) { Period::Evening } else { Period::Morning }
+    if since(evening) < since(morning) {
+        Period::Evening
+    } else {
+        Period::Morning
+    }
 }
 
 #[cfg(test)]

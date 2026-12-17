@@ -7,8 +7,9 @@
 //! Its callback must stay fast: Windows silently drops hooks that take more
 //! than about a second, so the handler only updates state and queues work.
 
+use std::cell::Cell;
 use std::mem::size_of;
-use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::mpsc;
 use std::sync::{Mutex, RwLock};
 use std::thread::{self, JoinHandle};
@@ -36,6 +37,14 @@ static HANDLERS: RwLock<Vec<(u64, KeyHandler)>> = RwLock::new(Vec::new());
 /// The hook's thread while somebody listens. Never taken by the hook itself.
 static HOOK_THREAD: Mutex<Option<HookThread>> = Mutex::new(None);
 static NEXT_HANDLER_ID: AtomicU64 = AtomicU64::new(0);
+/// The administrator helper runs: keys typed in an administrator's window
+/// reach the handlers through it, never twice through this hook.
+static DELEGATES_ELEVATED: AtomicBool = AtomicBool::new(false);
+
+thread_local! {
+    /// The modifiers the helper saw with the key it forwards (this process may not see them).
+    static FORWARDED_MODIFIERS: Cell<Option<PressedModifiers>> = const { Cell::new(None) };
+}
 
 /// Marks the keys this app types itself, so the hook never reacts to them.
 pub(super) const OWN_INPUT_MARK: usize = 0x4C38_4143; // "L8AC"
@@ -146,7 +155,9 @@ unsafe extern "system" fn hook_proc(code: i32, wparam: WPARAM, lparam: LPARAM) -
         // SAFETY: for WH_KEYBOARD_LL with HC_ACTION, lparam points to a KBDLLHOOKSTRUCT.
         let info = unsafe { &*(lparam.0 as *const KBDLLHOOKSTRUCT) };
         // Our own typed text comes back through the hook: let it pass untouched.
-        if info.dwExtraInfo != OWN_INPUT_MARK {
+        // Keys for an administrator's window come through the helper instead.
+        let delegated = DELEGATES_ELEVATED.load(Ordering::Relaxed) && super::elevation::foreground_is_elevated();
+        if info.dwExtraInfo != OWN_INPUT_MARK && !delegated {
             let message = wparam.0 as u32;
             let stroke = KeyStroke {
                 event: HookEvent {
@@ -168,6 +179,21 @@ unsafe extern "system" fn hook_proc(code: i32, wparam: WPARAM, lparam: LPARAM) -
     }
     // SAFETY: forwarding the untouched event down the hook chain.
     unsafe { CallNextHookEx(None, code, wparam, lparam) }
+}
+
+/// While the administrator helper runs, it reports the keys typed in an
+/// administrator's window (see `judge_forwarded`) and this hook leaves them.
+pub fn delegate_elevated_keys(delegated: bool) {
+    DELEGATES_ELEVATED.store(delegated, Ordering::Relaxed);
+}
+
+/// A key the helper saw in an administrator's window: what the handlers make
+/// of it, as if this hook had seen it. The helper carries the verdict out.
+pub fn judge_forwarded(stroke: KeyStroke, modifiers: PressedModifiers) -> KeyVerdict {
+    FORWARDED_MODIFIERS.set(Some(modifiers));
+    let judged = verdict(stroke);
+    FORWARDED_MODIFIERS.set(None);
+    judged
 }
 
 /// Every handler sees the key; the strongest verdict wins.
@@ -205,6 +231,9 @@ fn hook_key(virtual_key: u32) -> HookKey {
         0x11 | 0xA2 | 0xA3 => HookKey::Control,
         0x12 | 0xA4 | 0xA5 => HookKey::Alt,
         0x5B | 0x5C => HookKey::Windows,
+        0xAF => HookKey::VolumeUp,
+        0xAE => HookKey::VolumeDown,
+        0xAD => HookKey::VolumeMute,
         _ => HookKey::Other,
     }
 }
@@ -212,6 +241,9 @@ fn hook_key(virtual_key: u32) -> HookKey {
 /// Modifiers held right now. Inside the hook this is the state before the
 /// key being reported, which is exactly what decides if a letter is a shortcut.
 pub fn pressed_modifiers() -> PressedModifiers {
+    if let Some(forwarded) = FORWARDED_MODIFIERS.get() {
+        return forwarded;
+    }
     PressedModifiers {
         shift: is_held(VK_SHIFT),
         control: is_held(VK_CONTROL),
@@ -228,7 +260,9 @@ pub fn caps_lock_on() -> bool {
 fn key_input(key: VIRTUAL_KEY, scan: u16, flags: KEYBD_EVENT_FLAGS) -> INPUT {
     INPUT {
         r#type: INPUT_KEYBOARD,
-        Anonymous: INPUT_0 { ki: KEYBDINPUT { wVk: key, wScan: scan, dwFlags: flags, time: 0, dwExtraInfo: OWN_INPUT_MARK } },
+        Anonymous: INPUT_0 {
+            ki: KEYBDINPUT { wVk: key, wScan: scan, dwFlags: flags, time: 0, dwExtraInfo: OWN_INPUT_MARK },
+        },
     }
 }
 

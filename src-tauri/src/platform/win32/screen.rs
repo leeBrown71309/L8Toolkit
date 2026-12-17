@@ -4,7 +4,9 @@ use windows::Win32::Graphics::Gdi::{
     BitBlt, CreateCompatibleBitmap, CreateCompatibleDC, DeleteDC, DeleteObject, GetDC, ReleaseDC, SelectObject,
     SetBrushOrgEx, SetStretchBltMode, StretchBlt, CAPTUREBLT, HALFTONE, HGDIOBJ, ROP_CODE, SRCCOPY,
 };
-use windows::Win32::UI::WindowsAndMessaging::{SystemParametersInfoW, SPI_GETDESKWALLPAPER, SYSTEM_PARAMETERS_INFO_UPDATE_FLAGS};
+use windows::Win32::UI::WindowsAndMessaging::{
+    SystemParametersInfoW, SPI_GETDESKWALLPAPER, SYSTEM_PARAMETERS_INFO_UPDATE_FLAGS,
+};
 
 use super::icons::read_bitmap_pixels;
 use crate::platform::ScreenRect;
@@ -42,11 +44,7 @@ pub fn capture_screen_rgba(rect: ScreenRect) -> Result<(Vec<u8>, u32, u32), Stri
 /// `height`, as opaque RGBA. GDI averages the pixels while copying
 /// (HALFTONE), so a whole screen comes back small in a few milliseconds,
 /// without ever holding it at full size.
-pub fn capture_screen_scaled_rgba(
-    rect: ScreenRect,
-    width: i32,
-    height: i32,
-) -> Result<(Vec<u8>, u32, u32), String> {
+pub fn capture_screen_scaled_rgba(rect: ScreenRect, width: i32, height: i32) -> Result<(Vec<u8>, u32, u32), String> {
     let (left, top, right, bottom) = rect;
     let (source_width, source_height) = (right - left, bottom - top);
     if source_width <= 0 || source_height <= 0 || width <= 0 || height <= 0 {
@@ -78,11 +76,8 @@ pub fn capture_screen_scaled_rgba(
         let _ = DeleteDC(memory);
         ReleaseDC(None, screen);
 
-        let pixels = if copied.as_bool() {
-            read_bitmap_pixels(bitmap)
-        } else {
-            Err("Cannot capture the screen".to_string())
-        };
+        let pixels =
+            if copied.as_bool() { read_bitmap_pixels(bitmap) } else { Err("Cannot capture the screen".to_string()) };
         let _ = DeleteObject(HGDIOBJ(bitmap.0));
         // The screen is opaque: whatever GDI left in the alpha byte means nothing.
         pixels.map(|(mut rgba, width, height)| {

@@ -14,10 +14,8 @@ pub const MAX_INDEXED_ENTRIES: usize = 200_000;
 const MAX_DEPTH: usize = 8;
 
 /// Folders that are huge, generated, or never searched by humans.
-const SKIPPED_DIRECTORY_NAMES: &[&str] = &[
-    "node_modules", "__pycache__", "target", "venv", ".venv", "bower_components", "obj",
-    "$recycle.bin", "appdata",
-];
+const SKIPPED_DIRECTORY_NAMES: &[&str] =
+    &["node_modules", "__pycache__", "target", "venv", ".venv", "bower_components", "obj", "$recycle.bin", "appdata"];
 
 pub struct FileEntry {
     pub name: String,
@@ -53,9 +51,7 @@ fn remove_nested_roots(candidates: Vec<PathBuf>) -> Vec<PathBuf> {
         candidates.into_iter().filter(|path| unique.insert(path.to_string_lossy().to_lowercase())).collect();
     deduplicated
         .iter()
-        .filter(|path| {
-            !deduplicated.iter().any(|other| other != *path && path.starts_with(other))
-        })
+        .filter(|path| !deduplicated.iter().any(|other| other != *path && path.starts_with(other)))
         .cloned()
         .collect()
 }

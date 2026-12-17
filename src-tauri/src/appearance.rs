@@ -39,22 +39,25 @@ pub fn window_background(theme: ThemeMode) -> Color {
 /// Five themes: the notch's, the status area's, the dock's, the desktop
 /// widgets', and the app's own (Settings).
 pub fn apply(app: &AppHandle) {
-    let (notch_theme, status_theme, dock_theme, desktop_theme, app_theme) = app.state::<SettingsStore>().read(|settings| {
-        (
-            settings.appearance.theme,
-            settings.status_area.appearance.theme,
-            settings.dock.appearance.theme,
-            settings.desktop.appearance.theme,
-            settings.app_theme,
-        )
-    });
+    let (notch_theme, status_theme, dock_theme, desktop_theme, app_theme) =
+        app.state::<SettingsStore>().read(|settings| {
+            (
+                settings.appearance.theme,
+                settings.status_area.appearance.theme,
+                settings.dock.appearance.theme,
+                settings.desktop.appearance.theme,
+                settings.app_theme,
+            )
+        });
     let mut windows = vec![
         (NOTCH_WINDOW_LABEL.to_string(), notch_theme),
         (crate::status_area::WINDOW_LABEL.to_string(), status_theme),
         (SETTINGS_WINDOW_LABEL.to_string(), app_theme),
     ];
     // One dock per screen: they all wear the dock's theme.
-    windows.extend(app.webview_windows().into_keys().filter(|label| is_dock_label(label)).map(|label| (label, dock_theme)));
+    windows.extend(
+        app.webview_windows().into_keys().filter(|label| is_dock_label(label)).map(|label| (label, dock_theme)),
+    );
     windows.extend(
         app.webview_windows().into_keys().filter(|label| is_desktop_label(label)).map(|label| (label, desktop_theme)),
     );

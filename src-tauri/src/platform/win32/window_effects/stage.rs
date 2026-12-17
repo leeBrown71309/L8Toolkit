@@ -25,9 +25,9 @@ use windows::Win32::Graphics::Dwm::{
 use windows::Win32::System::LibraryLoader::{GetModuleHandleW, GetProcAddress};
 use windows::Win32::UI::WindowsAndMessaging::{
     CreateWindowExW, DefWindowProcW, DestroyWindow, GetSystemMetrics, RegisterClassW, SetLayeredWindowAttributes,
-    SetWindowPos, ShowWindow, LWA_ALPHA, SM_CXVIRTUALSCREEN, SM_CYVIRTUALSCREEN, SM_XVIRTUALSCREEN,
-    SM_YVIRTUALSCREEN, SWP_NOACTIVATE, SWP_SHOWWINDOW, SW_HIDE, WNDCLASSW, WS_EX_LAYERED, WS_EX_NOACTIVATE,
-    WS_EX_NOREDIRECTIONBITMAP, WS_EX_TOOLWINDOW, WS_EX_TOPMOST, WS_EX_TRANSPARENT, WS_POPUP,
+    SetWindowPos, ShowWindow, LWA_ALPHA, SM_CXVIRTUALSCREEN, SM_CYVIRTUALSCREEN, SM_XVIRTUALSCREEN, SM_YVIRTUALSCREEN,
+    SWP_NOACTIVATE, SWP_SHOWWINDOW, SW_HIDE, WNDCLASSW, WS_EX_LAYERED, WS_EX_NOACTIVATE, WS_EX_NOREDIRECTIONBITMAP,
+    WS_EX_TOOLWINDOW, WS_EX_TOPMOST, WS_EX_TRANSPARENT, WS_POPUP,
 };
 use windows_numerics::Matrix4x4;
 
@@ -92,8 +92,12 @@ impl Stage {
 
             let module: HINSTANCE = GetModuleHandleW(None).map_err(describe("find the app module"))?.into();
             let class = w!("L8WindowEffects");
-            let description =
-                WNDCLASSW { lpfnWndProc: Some(stage_proc), hInstance: module, lpszClassName: class, ..Default::default() };
+            let description = WNDCLASSW {
+                lpfnWndProc: Some(stage_proc),
+                hInstance: module,
+                lpszClassName: class,
+                ..Default::default()
+            };
             // Already registered when the effects are turned on again: the creation below tells.
             RegisterClassW(&description);
             let window = CreateWindowExW(
@@ -129,7 +133,8 @@ impl Stage {
             let device: IDCompositionDesktopDevice =
                 DCompositionCreateDevice3(None::<&windows::core::IUnknown>).map_err(describe("compose the effects"))?;
             let plain_device = device.cast().map_err(describe("compose the effects"))?;
-            let target = device.CreateTargetForHwnd(window, true).map_err(describe("compose on the effects' window"))?;
+            let target =
+                device.CreateTargetForHwnd(window, true).map_err(describe("compose on the effects' window"))?;
             let root = device.CreateVisual().map_err(describe("compose the effects"))?;
             target.SetRoot(&root).map_err(describe("compose the effects"))?;
             Ok(Self {

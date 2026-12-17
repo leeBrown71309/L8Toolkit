@@ -17,7 +17,8 @@ GitHub Releases. Nothing in the chain is paid.
    the minor number goes up (`0.1.0 → … → 0.1.5 → 0.2.0 → … → 0.2.5 → 0.3.0 …`) until 1.0.0,
    which is chosen explicitly (`bun run version:next --to 1.0.0`).
 2. Replace `release-notes.md` with the notes of this version. They appear on the GitHub release
-   and in Settings › Updates, so write them for users.
+   and in Settings › Updates, so write them for users. Their first line starts with
+   `L8 Toolkit <version> `: `scripts/release-notes.test.ts` fails the checks otherwise.
 3. Merge. `.github/workflows/release.yml` builds the signed installer, writes `latest.json`
    and publishes the release `v<version>`. A version that already has a release is skipped,
    so merges that do not bump the version publish nothing.

@@ -75,6 +75,10 @@ export const BACKEND_EVENTS = {
   dockApps: "dock:apps",
   /** The auto-hidden dock comes in (true) or goes away (false). */
   dockReveal: "dock:reveal",
+  /** A volume key changed the volume (VolumeState): the volume bar shows. */
+  dockKeyVolume: "dock:key-volume",
+  /** The built-in screen's brightness changed ({ level } in percent): the notch shows it. */
+  notchBrightness: "notch:brightness",
   /** The pointer came onto the dock (true) or left it (false). */
   dockHover: "dock:hover",
   /** Window previews stand on the dock (true) or are gone (false). */

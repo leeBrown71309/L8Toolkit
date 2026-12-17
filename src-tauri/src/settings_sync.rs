@@ -129,6 +129,9 @@ pub fn apply(app: &AppHandle, requested: AppSettings) -> Result<SettingsSnapshot
         recents::sync_with_settings(app, &previous.recents);
     }
     notch::sync_idle_visibility(app);
+    if next.notch.brightness_bar != previous.notch.brightness_bar {
+        crate::brightness_bar::sync(app);
+    }
     if next.dock != previous.dock {
         dock::settings_changed(app, &previous.dock);
     }
@@ -145,6 +148,10 @@ pub fn apply(app: &AppHandle, requested: AppSettings) -> Result<SettingsSnapshot
     {
         let asked = (effects.genie && !effects_before.genie) || (effects.wobble && !effects_before.wobble);
         window_effects::configure(app, &next, asked);
+    }
+
+    if next.admin_helper != previous.admin_helper {
+        crate::admin_helper::setting_changed(app, next.admin_helper);
     }
 
     let index_changed = next.spotlight.index_files != previous.spotlight.index_files

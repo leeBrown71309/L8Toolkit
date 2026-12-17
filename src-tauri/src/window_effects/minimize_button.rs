@@ -22,6 +22,14 @@ pub enum HitArea {
 const OWN_BUTTON_FROM: f32 = 150.0;
 const OWN_BUTTON_TO: f32 = 50.0;
 const OWN_BUTTON_DEPTH: f32 = 48.0;
+/// No title bar is taller: a press lower down is not asked about (asking a
+/// window takes a message to its app, and the mouse hook sees every press).
+const CAPTION_DEPTH_AT_MOST: f32 = 96.0;
+
+/// Cheap, before asking the window: is this press high enough to be on a button?
+pub fn may_be_pressed((_, y): Point, window: Frame, scale: f32) -> bool {
+    (0.0..=CAPTION_DEPTH_AT_MOST).contains(&((y - window.top) / scale))
+}
 
 pub fn is_pressed(area: HitArea, (x, y): Point, window: Frame, scale: f32) -> bool {
     match area {
@@ -55,5 +63,13 @@ mod tests {
         assert!(!pressed(500.0, 115.0, 1.0), "the middle of the title bar");
         assert!(!pressed(985.0, 300.0, 1.0), "the content");
         assert!(pressed(880.0, 170.0, 1.5), "the same place, on a scaled screen");
+    }
+
+    #[test]
+    fn only_presses_near_the_top_are_asked_about() {
+        assert!(may_be_pressed((500.0, 110.0), WINDOW, 1.0));
+        assert!(may_be_pressed((500.0, 230.0), WINDOW, 1.5));
+        assert!(!may_be_pressed((500.0, 300.0), WINDOW, 1.0), "the content");
+        assert!(!may_be_pressed((500.0, 90.0), WINDOW, 1.0), "above the window");
     }
 }

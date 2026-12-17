@@ -89,9 +89,7 @@ pub fn plugin() -> TauriPlugin<Wry> {
 }
 
 pub fn parse_accelerator(accelerator: &str) -> Result<Shortcut, String> {
-    accelerator
-        .parse::<Shortcut>()
-        .map_err(|error| format!("'{accelerator}' is not a valid shortcut: {error}"))
+    accelerator.parse::<Shortcut>().map_err(|error| format!("'{accelerator}' is not a valid shortcut: {error}"))
 }
 
 /// Replaces an action's shortcut. On failure (usually another app already
