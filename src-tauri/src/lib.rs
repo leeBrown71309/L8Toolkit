@@ -3,11 +3,11 @@
 //! web, and quick calculations).
 
 mod actions;
+mod admin_helper;
 mod appearance;
 mod audio;
 mod autostart;
 mod backdrop;
-mod admin_helper;
 mod brightness_bar;
 mod commands;
 mod desktop;

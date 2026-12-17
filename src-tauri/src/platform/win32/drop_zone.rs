@@ -18,7 +18,6 @@ use std::sync::{Arc, OnceLock};
 use std::thread;
 
 use windows::core::w;
-use windows_core::{implement, Ref};
 use windows::Win32::Foundation::{COLORREF, HWND, LPARAM, LRESULT, POINTL, WPARAM};
 use windows::Win32::System::Com::{IDataObject, DVASPECT_CONTENT, FORMATETC, TYMED_HGLOBAL};
 use windows::Win32::System::LibraryLoader::GetModuleHandleW;
@@ -33,6 +32,7 @@ use windows::Win32::UI::WindowsAndMessaging::{
     SetWindowPos, ShowWindow, HWND_TOPMOST, LWA_ALPHA, MSG, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE, SWP_SHOWWINDOW,
     SW_HIDE, WNDCLASSW, WS_EX_LAYERED, WS_EX_NOACTIVATE, WS_EX_TOOLWINDOW, WS_EX_TOPMOST, WS_POPUP,
 };
+use windows_core::{implement, Ref};
 
 use crate::platform::{DropZoneEvent, DropZoneHandler};
 
@@ -206,7 +206,12 @@ impl IDropTarget_Impl for DropZoneTarget_Impl {
         Ok(())
     }
 
-    fn DragOver(&self, _keys: MODIFIERKEYS_FLAGS, _point: &POINTL, effect: *mut DROPEFFECT) -> windows::core::Result<()> {
+    fn DragOver(
+        &self,
+        _keys: MODIFIERKEYS_FLAGS,
+        _point: &POINTL,
+        effect: *mut DROPEFFECT,
+    ) -> windows::core::Result<()> {
         // SAFETY: OLE passes a valid pointer for the effect.
         unsafe { *effect = if self.has_files.get() { DROPEFFECT_COPY } else { DROPEFFECT_NONE } };
         Ok(())

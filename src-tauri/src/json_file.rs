@@ -37,16 +37,13 @@ pub fn read_or_default<T: DeserializeOwned + Default>(path: &Path) -> T {
 /// never leaves a truncated document behind.
 pub fn write_atomically<T: Serialize>(path: &Path, value: &T) -> Result<(), String> {
     if let Some(parent) = path.parent() {
-        fs::create_dir_all(parent)
-            .map_err(|error| format!("Cannot create {}: {error}", parent.display()))?;
+        fs::create_dir_all(parent).map_err(|error| format!("Cannot create {}: {error}", parent.display()))?;
     }
-    let payload = serde_json::to_vec_pretty(value)
-        .map_err(|error| format!("Cannot serialise {}: {error}", path.display()))?;
+    let payload =
+        serde_json::to_vec_pretty(value).map_err(|error| format!("Cannot serialise {}: {error}", path.display()))?;
     let temporary = path.with_extension("tmp");
-    fs::write(&temporary, payload)
-        .map_err(|error| format!("Cannot write {}: {error}", temporary.display()))?;
-    fs::rename(&temporary, path)
-        .map_err(|error| format!("Cannot replace {}: {error}", path.display()))
+    fs::write(&temporary, payload).map_err(|error| format!("Cannot write {}: {error}", temporary.display()))?;
+    fs::rename(&temporary, path).map_err(|error| format!("Cannot replace {}: {error}", path.display()))
 }
 
 #[cfg(test)]

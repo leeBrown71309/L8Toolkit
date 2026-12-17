@@ -9,15 +9,15 @@
 //! pointer and the strip belong to each dock.
 
 mod apps;
-mod stack_drop;
 mod geometry;
 mod jump_list;
 mod menu;
 mod moved_apps;
 mod popover;
-mod screens;
-mod stacks;
 mod recent_apps;
+mod screens;
+mod stack_drop;
+mod stacks;
 mod start_menu;
 mod takeover;
 mod volume_keys;
@@ -41,11 +41,11 @@ pub use menu::MenuAction;
 pub use popover::{ItemAction, PreviewSlot, POPOVER_WINDOW_LABEL};
 pub use recent_apps::RecentApp;
 use recent_apps::RecentApps;
-pub use stacks::{is_hidden, StackEntry};
 pub use screens::{is_dock_label, PRIMARY_LABEL as DOCK_WINDOW_LABEL};
+pub use stacks::{is_hidden, StackEntry};
 pub use start_menu::StartAction;
-use takeover::Takeover;
 pub use takeover::run_guard_if_requested as run_taskbar_guard_if_requested;
+use takeover::Takeover;
 
 use crate::platform::{self, ScreenRect, ShellVerb, SystemShortcut, VolumeState};
 use crate::settings::{DockMode, DockSettings, Gap, Material, PinnedApp, SettingsStore, StartMenuKind};
@@ -794,8 +794,8 @@ pub fn close_desktop(app: &AppHandle, index: usize) {
         if platform::virtual_desktops().names.len() < 2 {
             return;
         }
-        let outcome = step_to_desktop(index)
-            .and_then(|()| platform::send_system_shortcut(SystemShortcut::CloseDesktop));
+        let outcome =
+            step_to_desktop(index).and_then(|()| platform::send_system_shortcut(SystemShortcut::CloseDesktop));
         if let Err(error) = outcome {
             log::warn!("{error}");
         }
@@ -843,7 +843,12 @@ pub fn open_recent_app(app: &AppHandle, id: &str) {
     let window = {
         let controller = app.state::<DockController>();
         let state = controller.shared();
-        state.apps.iter().find(|entry| entry.id == id).and_then(|entry| entry.windows.first()).map(|window| window.handle)
+        state
+            .apps
+            .iter()
+            .find(|entry| entry.id == id)
+            .and_then(|entry| entry.windows.first())
+            .map(|window| window.handle)
     };
     if let Some(window) = window {
         return window_effects::activate(app, window);
@@ -1379,11 +1384,8 @@ fn follow_moved_pins(app: &AppHandle) {
             })
             .unwrap_or_default()
     };
-    let lookups = moved_apps::Lookups {
-        package_location: &platform::package_location,
-        folders_in: &folders_in,
-        exists: &exists,
-    };
+    let lookups =
+        moved_apps::Lookups { package_location: &platform::package_location, folders_in: &folders_in, exists: &exists };
     let moves: Vec<(String, String)> = settings(app)
         .pinned
         .iter()

@@ -18,10 +18,10 @@ use windows::Win32::NetworkManagement::IpHelper::{ConvertInterfaceGuidToLuid, Co
 use windows::Win32::NetworkManagement::Ndis::NET_LUID_LH;
 use windows::Win32::NetworkManagement::WiFi::{
     dot11_BSS_type_any, dot11_radio_state_off, dot11_radio_state_on, wlan_connection_mode_profile,
-    wlan_interface_state_connected, wlan_intf_opcode_current_connection, wlan_intf_opcode_radio_state,
-    WlanCloseHandle, WlanConnect, WlanDisconnect, WlanEnumInterfaces, WlanFreeMemory, WlanGetAvailableNetworkList,
-    WlanOpenHandle, WlanQueryInterface, WlanRegisterNotification, WlanScan, WlanSetInterface, DOT11_SSID,
-    L2_NOTIFICATION_DATA, WLAN_AVAILABLE_NETWORK, WLAN_AVAILABLE_NETWORK_CONNECTED, WLAN_AVAILABLE_NETWORK_HAS_PROFILE,
+    wlan_interface_state_connected, wlan_intf_opcode_current_connection, wlan_intf_opcode_radio_state, WlanCloseHandle,
+    WlanConnect, WlanDisconnect, WlanEnumInterfaces, WlanFreeMemory, WlanGetAvailableNetworkList, WlanOpenHandle,
+    WlanQueryInterface, WlanRegisterNotification, WlanScan, WlanSetInterface, DOT11_SSID, L2_NOTIFICATION_DATA,
+    WLAN_AVAILABLE_NETWORK, WLAN_AVAILABLE_NETWORK_CONNECTED, WLAN_AVAILABLE_NETWORK_HAS_PROFILE,
     WLAN_AVAILABLE_NETWORK_LIST, WLAN_CONNECTION_ATTRIBUTES, WLAN_CONNECTION_PARAMETERS, WLAN_INTERFACE_INFO,
     WLAN_INTERFACE_INFO_LIST, WLAN_NOTIFICATION_SOURCE_ACM, WLAN_PHY_RADIO_STATE, WLAN_RADIO_STATE,
 };
@@ -73,7 +73,12 @@ impl WlanClient {
     }
 
     /// Reads one property of an interface and hands it to `read` before freeing it.
-    fn query<T, R>(&self, interface: &GUID, opcode: windows::Win32::NetworkManagement::WiFi::WLAN_INTF_OPCODE, read: impl FnOnce(&T) -> R) -> Result<R, u32> {
+    fn query<T, R>(
+        &self,
+        interface: &GUID,
+        opcode: windows::Win32::NetworkManagement::WiFi::WLAN_INTF_OPCODE,
+        read: impl FnOnce(&T) -> R,
+    ) -> Result<R, u32> {
         let mut size = 0u32;
         let mut data: *mut core::ffi::c_void = std::ptr::null_mut();
         // SAFETY: the API allocates a value of the opcode's type; it is read
@@ -110,7 +115,8 @@ fn radio_on(client: &WlanClient, interface: &GUID) -> bool {
         .query::<WLAN_RADIO_STATE, _>(interface, wlan_intf_opcode_radio_state, |state| {
             let count = (state.dwNumberOfPhys as usize).min(state.PhyRadioState.len());
             state.PhyRadioState[..count].iter().any(|phy| {
-                phy.dot11SoftwareRadioState == dot11_radio_state_on && phy.dot11HardwareRadioState == dot11_radio_state_on
+                phy.dot11SoftwareRadioState == dot11_radio_state_on
+                    && phy.dot11HardwareRadioState == dot11_radio_state_on
             })
         })
         // Unknown: assume on, the connection state still tells the truth.
@@ -319,9 +325,12 @@ fn profile_name(client: &WlanClient, interface: &GUID, ssid: &str) -> Option<Str
         let first = std::ptr::addr_of!((*list).Network).cast::<WLAN_AVAILABLE_NETWORK>();
         let name = std::slice::from_raw_parts(first, count)
             .iter()
-            .find(|entry| entry.dwFlags & WLAN_AVAILABLE_NETWORK_HAS_PROFILE != 0 && ssid_text(&entry.dot11Ssid) == ssid)
+            .find(|entry| {
+                entry.dwFlags & WLAN_AVAILABLE_NETWORK_HAS_PROFILE != 0 && ssid_text(&entry.dot11Ssid) == ssid
+            })
             .map(|entry| {
-                let length = entry.strProfileName.iter().position(|&unit| unit == 0).unwrap_or(entry.strProfileName.len());
+                let length =
+                    entry.strProfileName.iter().position(|&unit| unit == 0).unwrap_or(entry.strProfileName.len());
                 String::from_utf16_lossy(&entry.strProfileName[..length])
             });
         WlanFreeMemory(list.cast());

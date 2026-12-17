@@ -144,15 +144,13 @@ pub fn dock_entries(pinned: &[PinnedApp], mut running: Vec<DockApp>) -> Vec<Dock
     for app in pinned {
         let id = executable_id(&app.path);
         let entry = match running.iter().position(|entry| entry.id == id) {
-            Some(index) => {
-                DockApp {
-                    name: app.name.clone(),
-                    pinned: true,
-                    group: app.group.clone(),
-                    gap: app.gap,
-                    ..running.remove(index)
-                }
-            }
+            Some(index) => DockApp {
+                name: app.name.clone(),
+                pinned: true,
+                group: app.group.clone(),
+                gap: app.gap,
+                ..running.remove(index)
+            },
             None => DockApp {
                 id,
                 executable: Some(app.path.clone()),
@@ -206,9 +204,8 @@ pub fn apply_order(
 
 /// A fresh group id: the time, in hexadecimal.
 pub(super) fn new_group_id() -> String {
-    let nanos = std::time::SystemTime::now()
-        .duration_since(std::time::UNIX_EPOCH)
-        .map_or(0, |elapsed| elapsed.as_nanos());
+    let nanos =
+        std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |elapsed| elapsed.as_nanos());
     format!("g{nanos:x}")
 }
 
@@ -242,7 +239,8 @@ pub fn group_pins(
     };
     if let Some(group) = target_group {
         let size = pinned.iter().filter(|pin| pin.group.as_deref() == Some(group.as_str())).count();
-        let already_in = pinned.iter().any(|pin| executable_id(&pin.path) == source && pin.group.as_deref() == Some(group.as_str()));
+        let already_in =
+            pinned.iter().any(|pin| executable_id(&pin.path) == source && pin.group.as_deref() == Some(group.as_str()));
         if size >= most && !already_in {
             return false;
         }
@@ -265,7 +263,8 @@ pub fn group_pins(
     pinned[source_index].group = Some(group.clone());
     let moved = pinned.remove(source_index);
     // The target (or the group) is still there: the app goes right after its last member.
-    let after = pinned.iter().rposition(|pin| pin.group.as_deref() == Some(group.as_str())).map_or(pinned.len(), |at| at + 1);
+    let after =
+        pinned.iter().rposition(|pin| pin.group.as_deref() == Some(group.as_str())).map_or(pinned.len(), |at| at + 1);
     pinned.insert(after, moved);
     true
 }
@@ -560,10 +559,7 @@ mod tests {
     fn pinned_apps_come_first_running_or_not() {
         let windows =
             [window(1, Some(r"C:\Apps\Firefox.exe"), "Docs"), window(2, Some(r"C:\Apps\Code.exe"), "main.rs")];
-        let pinned = [
-            PinnedApp::new(r"C:\Apps\code.exe", "Code"),
-            PinnedApp::new(r"C:\Apps\Mail.exe", "Mail"),
-        ];
+        let pinned = [PinnedApp::new(r"C:\Apps\code.exe", "Code"), PinnedApp::new(r"C:\Apps\Mail.exe", "Mail")];
         let entries = dock_entries(&pinned, group_windows(&windows, 0, &[]));
         let names: Vec<_> = entries.iter().map(|entry| entry.name.as_str()).collect();
         assert_eq!(names, ["Code", "Mail", "Firefox"]);

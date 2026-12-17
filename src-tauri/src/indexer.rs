@@ -72,11 +72,8 @@ pub fn spawn_file_index(app: &AppHandle) {
             .state::<SettingsStore>()
             .read(|settings| (settings.spotlight.index_files, settings.spotlight.extra_folders.clone()));
         let started = Instant::now();
-        let entries = if enabled {
-            index_roots(&collect_roots(&extra_folders), MAX_INDEXED_ENTRIES)
-        } else {
-            Vec::new()
-        };
+        let entries =
+            if enabled { index_roots(&collect_roots(&extra_folders), MAX_INDEXED_ENTRIES) } else { Vec::new() };
         log::info!("Indexed {} files and folders in {:?}", entries.len(), started.elapsed());
 
         let search = app.state::<SearchService>();

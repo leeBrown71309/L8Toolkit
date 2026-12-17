@@ -39,9 +39,7 @@ impl WallpaperCache {
     /// Blocking (file copy, shell thumbnail): call from a background thread.
     pub fn data_url(&self) -> Result<Option<String>, String> {
         let Some(path) = platform::desktop_wallpaper_path() else { return Ok(None) };
-        let modified = fs::metadata(&path)
-            .and_then(|metadata| metadata.modified())
-            .unwrap_or(SystemTime::UNIX_EPOCH);
+        let modified = fs::metadata(&path).and_then(|metadata| metadata.modified()).unwrap_or(SystemTime::UNIX_EPOCH);
         let key = format!("{path}|{modified:?}");
 
         let mut entry = self.entry.lock().unwrap_or_else(|poisoned| poisoned.into_inner());

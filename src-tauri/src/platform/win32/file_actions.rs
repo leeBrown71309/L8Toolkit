@@ -99,12 +99,8 @@ pub fn copy_files_to_clipboard(paths: &[String]) -> Result<(), String> {
             let _ = GlobalFree(Some(memory));
             return Err("Cannot lock clipboard memory".to_string());
         }
-        let header = DROPFILES {
-            pFiles: header_size as u32,
-            pt: POINT::default(),
-            fNC: false.into(),
-            fWide: true.into(),
-        };
+        let header =
+            DROPFILES { pFiles: header_size as u32, pt: POINT::default(), fNC: false.into(), fWide: true.into() };
         std::ptr::copy_nonoverlapping(&header as *const DROPFILES as *const u8, destination, header_size);
         std::ptr::copy_nonoverlapping(
             file_list.as_ptr() as *const u8,

@@ -37,11 +37,23 @@ pub enum UpdateState {
     Idle,
     Checking,
     UpToDate,
-    Available { version: String, notes: String, published_at_ms: Option<i64> },
-    Downloading { version: String, downloaded_bytes: u64, total_bytes: Option<u64> },
+    Available {
+        version: String,
+        notes: String,
+        published_at_ms: Option<i64>,
+    },
+    Downloading {
+        version: String,
+        downloaded_bytes: u64,
+        total_bytes: Option<u64>,
+    },
     /// The installer is starting; the app closes and restarts on its own.
-    Installing { version: String },
-    Failed { message: String },
+    Installing {
+        version: String,
+    },
+    Failed {
+        message: String,
+    },
 }
 
 pub struct UpdateService {
@@ -276,7 +288,8 @@ mod tests {
 
     #[test]
     fn states_match_the_web_payloads() {
-        let available = UpdateState::Available { version: "0.2.0".into(), notes: "Faster".into(), published_at_ms: Some(1) };
+        let available =
+            UpdateState::Available { version: "0.2.0".into(), notes: "Faster".into(), published_at_ms: Some(1) };
         assert_eq!(
             serde_json::to_value(&available).unwrap(),
             serde_json::json!({ "status": "available", "version": "0.2.0", "notes": "Faster", "publishedAtMs": 1 })

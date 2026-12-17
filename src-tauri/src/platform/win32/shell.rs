@@ -21,14 +21,7 @@ pub fn shell_open(target: &str, verb: ShellVerb) -> Result<(), String> {
     };
     // SAFETY: all strings outlive the call; no window handle is required.
     let result = unsafe {
-        ShellExecuteW(
-            None,
-            operation,
-            &HSTRING::from(target),
-            PCWSTR::null(),
-            PCWSTR::null(),
-            SW_SHOWNORMAL,
-        )
+        ShellExecuteW(None, operation, &HSTRING::from(target), PCWSTR::null(), PCWSTR::null(), SW_SHOWNORMAL)
     };
     let code = result.0 as isize;
     if code > SHELL_EXECUTE_SUCCESS_THRESHOLD {

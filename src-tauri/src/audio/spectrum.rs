@@ -178,7 +178,9 @@ mod tests {
     const BANDS: usize = 15;
 
     fn sine(frequency: f32, amplitude: f32) -> Vec<f32> {
-        (0..FFT_SIZE).map(|index| amplitude * (2.0 * PI * frequency * index as f32 / SAMPLE_RATE as f32).sin()).collect()
+        (0..FFT_SIZE)
+            .map(|index| amplitude * (2.0 * PI * frequency * index as f32 / SAMPLE_RATE as f32).sin())
+            .collect()
     }
 
     fn settled_levels(samples: &[f32]) -> Vec<f32> {

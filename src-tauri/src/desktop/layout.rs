@@ -117,9 +117,7 @@ fn is_page_name(name: &str) -> bool {
 
 /// A colour typed by the user: `#` and six hexadecimal digits.
 fn is_color_code(color: &str) -> bool {
-    color.len() == 7
-        && color.starts_with('#')
-        && color[1..].bytes().all(|byte| byte.is_ascii_hexdigit())
+    color.len() == 7 && color.starts_with('#') && color[1..].bytes().all(|byte| byte.is_ascii_hexdigit())
 }
 
 /// Drops what cannot be shown and keeps the rest within bounds.
@@ -191,9 +189,7 @@ impl LayoutStore {
 
     /// Some widget of this screen is locked (it may stay on the desktop, see `DesktopStage`).
     pub fn has_locked(&self, screen: &str) -> bool {
-        self.layouts()
-            .get(screen)
-            .is_some_and(|widgets| widgets.iter().any(|widget| widget.locked))
+        self.layouts().get(screen).is_some_and(|widgets| widgets.iter().any(|widget| widget.locked))
     }
 
     /// Only what stands in a group can be opened from a desktop page.
@@ -262,18 +258,13 @@ mod tests {
             serde_json::from_str(r#"{"id":"c","kind":"clock","column":0,"row":0,"font":"url(x)"}"#).expect("reads");
         assert_eq!(sanitized(vec![odd])[0].font, "");
         let coloured: DesktopWidget =
-            serde_json::from_str(r#"{"id":"c","kind":"clock","column":0,"row":0,"color":"mint"}"#)
-                .expect("reads");
+            serde_json::from_str(r#"{"id":"c","kind":"clock","column":0,"row":0,"color":"mint"}"#).expect("reads");
         assert_eq!(sanitized(vec![coloured])[0].color, "mint");
-        let own: DesktopWidget = serde_json::from_str(
-            r##"{"id":"c","kind":"clock","column":0,"row":0,"color":"#A1b2C3"}"##,
-        )
-        .expect("reads");
+        let own: DesktopWidget =
+            serde_json::from_str(r##"{"id":"c","kind":"clock","column":0,"row":0,"color":"#A1b2C3"}"##).expect("reads");
         assert_eq!(sanitized(vec![own])[0].color, "#A1b2C3");
-        let odd: DesktopWidget = serde_json::from_str(
-            r##"{"id":"c","kind":"clock","column":0,"row":0,"color":"#fff"}"##,
-        )
-        .expect("reads");
+        let odd: DesktopWidget =
+            serde_json::from_str(r##"{"id":"c","kind":"clock","column":0,"row":0,"color":"#fff"}"##).expect("reads");
         assert_eq!(sanitized(vec![odd])[0].color, "");
     }
 

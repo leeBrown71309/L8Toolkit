@@ -3,10 +3,10 @@
 use std::ffi::c_void;
 use std::mem::size_of;
 
+use windows::core::w;
 use windows::core::BOOL;
 use windows::Win32::Foundation::{HWND, LPARAM, WPARAM};
 use windows::Win32::Graphics::Dwm::{DwmGetWindowAttribute, DWMWA_CLOAKED};
-use windows::core::w;
 use windows::Win32::UI::WindowsAndMessaging::{
     EnumWindows, FindWindowExW, GetWindow, GetWindowLongPtrW, GetWindowTextLengthW, GetWindowTextW, IsIconic, IsWindow,
     IsWindowVisible, PostMessageW, ShowWindow, GWL_EXSTYLE, GW_OWNER, SC_MINIMIZE, SC_RESTORE, SW_MINIMIZE, SW_RESTORE,
@@ -144,22 +144,8 @@ pub fn activate_window(handle: isize) {
 /// was. Its window menu's commands do get through, as the taskbar's own do.
 fn post_system_command(hwnd: HWND, command: u32) {
     // SAFETY: posting a message to a window checked with IsWindow by the caller.
-    if let Err(error) = unsafe {
-        PostMessageW(
-            Some(hwnd),
-            WM_SYSCOMMAND,
-            WPARAM(command as usize),
-            LPARAM(0),
-        )
-    } {
-        log::warn!(
-            "Cannot ask a window to {}: {error}",
-            if command == SC_RESTORE {
-                "restore"
-            } else {
-                "minimize"
-            }
-        );
+    if let Err(error) = unsafe { PostMessageW(Some(hwnd), WM_SYSCOMMAND, WPARAM(command as usize), LPARAM(0)) } {
+        log::warn!("Cannot ask a window to {}: {error}", if command == SC_RESTORE { "restore" } else { "minimize" });
     }
 }
 

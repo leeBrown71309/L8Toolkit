@@ -324,7 +324,8 @@ fn remove_window(app: &AppHandle, label: &str) {
 /// Covers the screen, one pixel short: Windows takes a focused window of
 /// exactly the screen's size for a game, and silences notifications.
 fn place(app: &AppHandle, label: &str) {
-    let Some(screen) = app.state::<DesktopController>().state().screens.get(label).and_then(|state| state.screen) else {
+    let Some(screen) = app.state::<DesktopController>().state().screens.get(label).and_then(|state| state.screen)
+    else {
         return;
     };
     let Some(window) = window(app, label) else {
@@ -635,10 +636,7 @@ fn follow_pointer(app: &AppHandle, label: &str, pressed: bool, button_down: bool
         let Some(screen) = state.screens.get_mut(label) else {
             return;
         };
-        let Some(area) = screen
-            .screen
-            .filter(|_| !screen.raised && stage.is_on_desktop(screen.has_locked))
-        else {
+        let Some(area) = screen.screen.filter(|_| !screen.raised && stage.is_on_desktop(screen.has_locked)) else {
             return;
         };
         let over = is_over(area, screen.scale, &screen.rects, pointer);
@@ -704,10 +702,7 @@ fn keep_level(app: &AppHandle) {
         for (label, screen) in &state.screens {
             if screen.leaving_since.is_some_and(|since| since.elapsed() > SETTLE_TIMEOUT) {
                 late.push(label.clone());
-            } else if screen.page_ready
-                && !screen.raised
-                && state.stage.is_on_desktop(screen.has_locked)
-            {
+            } else if screen.page_ready && !screen.raised && state.stage.is_on_desktop(screen.has_locked) {
                 resting.push(label.clone());
             }
         }

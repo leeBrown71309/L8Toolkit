@@ -180,9 +180,9 @@ fn apply(message: &NotifyIconMessage) {
     };
     let window = handle_from_32(message.window);
     let mut icons = icons();
-    let index = icons.iter().position(|record| {
-        record.key == key || (window != 0 && record.window == window && record.id == message.id)
-    });
+    let index = icons
+        .iter()
+        .position(|record| record.key == key || (window != 0 && record.window == window && record.id == message.id));
     match message.command {
         NIM_DELETE => {
             if let Some(index) = index {
@@ -387,7 +387,8 @@ unsafe extern "system" fn window_procedure(window: HWND, message: u32, wparam: W
         // Everything else meant for the taskbar (app bars, icon positions) goes to Explorer.
         _ if message >= WM_USER => {
             // SAFETY: default handling when Explorer is not there.
-            forward(message, wparam, lparam).unwrap_or_else(|| unsafe { DefWindowProcW(window, message, wparam, lparam) })
+            forward(message, wparam, lparam)
+                .unwrap_or_else(|| unsafe { DefWindowProcW(window, message, wparam, lparam) })
         }
         // SAFETY: default handling for a window of ours.
         _ => unsafe { DefWindowProcW(window, message, wparam, lparam) },

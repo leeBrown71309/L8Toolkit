@@ -36,9 +36,13 @@ pub fn decode_png(bytes: &[u8]) -> Result<RgbaImage, String> {
     buffer.truncate(info.buffer_size());
     let pixels = match info.color_type {
         png::ColorType::Rgba => buffer,
-        png::ColorType::Rgb => buffer.as_chunks::<3>().0.iter().flat_map(|pixel| [pixel[0], pixel[1], pixel[2], u8::MAX]).collect(),
+        png::ColorType::Rgb => {
+            buffer.as_chunks::<3>().0.iter().flat_map(|pixel| [pixel[0], pixel[1], pixel[2], u8::MAX]).collect()
+        }
         png::ColorType::Grayscale => buffer.iter().flat_map(|&gray| [gray, gray, gray, u8::MAX]).collect(),
-        png::ColorType::GrayscaleAlpha => buffer.as_chunks::<2>().0.iter().flat_map(|pixel| [pixel[0], pixel[0], pixel[0], pixel[1]]).collect(),
+        png::ColorType::GrayscaleAlpha => {
+            buffer.as_chunks::<2>().0.iter().flat_map(|pixel| [pixel[0], pixel[0], pixel[0], pixel[1]]).collect()
+        }
         png::ColorType::Indexed => return Err("PNG: palette not expanded".to_string()),
     };
     Ok(RgbaImage { pixels, width: info.width, height: info.height })
@@ -135,7 +139,11 @@ mod tests {
 
     fn sample() -> RgbaImage {
         // 2x2: red, green / blue, half-transparent white.
-        RgbaImage { pixels: vec![255, 0, 0, 255, 0, 255, 0, 255, 0, 0, 255, 255, 255, 255, 255, 128], width: 2, height: 2 }
+        RgbaImage {
+            pixels: vec![255, 0, 0, 255, 0, 255, 0, 255, 0, 0, 255, 255, 255, 255, 255, 128],
+            width: 2,
+            height: 2,
+        }
     }
 
     #[test]

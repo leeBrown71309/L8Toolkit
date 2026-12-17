@@ -29,9 +29,7 @@ fn with_endpoint_volume<T>(
 
 fn read(volume: &IAudioEndpointVolume) -> windows::core::Result<VolumeState> {
     // SAFETY: plain getters on a live endpoint volume.
-    unsafe {
-        Ok(VolumeState { level: volume.GetMasterVolumeLevelScalar()?, muted: volume.GetMute()?.as_bool() })
-    }
+    unsafe { Ok(VolumeState { level: volume.GetMasterVolumeLevelScalar()?, muted: volume.GetMute()?.as_bool() }) }
 }
 
 pub fn master_volume() -> Result<VolumeState, String> {

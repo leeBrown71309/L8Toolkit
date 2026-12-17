@@ -130,7 +130,8 @@ mod tests {
 
     #[test]
     fn malformed_rects_are_dropped() {
-        let rects = valid_rects(vec![rect(0.0, 0.0, 10.0, 10.0), rect(5.0, 0.0, 5.0, 10.0), rect(f64::NAN, 0.0, 1.0, 1.0)]);
+        let rects =
+            valid_rects(vec![rect(0.0, 0.0, 10.0, 10.0), rect(5.0, 0.0, 5.0, 10.0), rect(f64::NAN, 0.0, 1.0, 1.0)]);
         assert_eq!(rects.len(), 1);
     }
 

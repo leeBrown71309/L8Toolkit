@@ -83,7 +83,12 @@ pub struct NotchSettings {
 
 impl Default for NotchSettings {
     fn default() -> Self {
-        Self { idle_display: NotchIdleDisplay::Visible, hover_to_open: true, open_from_top_edge: true, brightness_bar: true }
+        Self {
+            idle_display: NotchIdleDisplay::Visible,
+            hover_to_open: true,
+            open_from_top_edge: true,
+            brightness_bar: true,
+        }
     }
 }
 
@@ -284,10 +289,7 @@ impl StartWidget {
     /// Short names in plain lowercase letters: the page knows what they mean.
     fn is_valid(&self) -> bool {
         let is_name = |name: &str| {
-            name.len() <= START_WIDGET_NAME_MAX
-                && name
-                    .bytes()
-                    .all(|byte| byte.is_ascii_lowercase() || byte == b'-')
+            name.len() <= START_WIDGET_NAME_MAX && name.bytes().all(|byte| byte.is_ascii_lowercase() || byte == b'-')
         };
         !self.slot.is_empty()
             && !self.kind.is_empty()
@@ -1053,7 +1055,8 @@ impl SettingsStore {
 mod tests {
     #[test]
     fn a_group_of_one_app_is_no_group_and_a_group_of_two_stays() {
-        let grouped = |path: &str, group: &str| PinnedApp { group: Some(group.to_string()), ..PinnedApp::new(path, "App") };
+        let grouped =
+            |path: &str, group: &str| PinnedApp { group: Some(group.to_string()), ..PinnedApp::new(path, "App") };
         let dock = DockSettings {
             pinned: vec![grouped("a", "g1"), grouped("b", "g1"), grouped("c", "g2"), PinnedApp::new("d", "App")],
             ..DockSettings::default()
@@ -1175,18 +1178,10 @@ mod tests {
             design: String::new(),
             hidden: false,
         };
-        dock.start_widgets = vec![
-            widget("clock", "weather"),
-            widget("clock", "music"),
-            widget("x", "<script>"),
-        ];
+        dock.start_widgets = vec![widget("clock", "weather"), widget("clock", "music"), widget("x", "<script>")];
         let dock = dock.sanitized();
         assert_eq!(dock.start_image_scale, START_IMAGE_MAX_SCALE);
-        assert_eq!(
-            dock.start_widgets,
-            vec![widget("clock", "weather")],
-            "one per place, plain names only"
-        );
+        assert_eq!(dock.start_widgets, vec![widget("clock", "weather")], "one per place, plain names only");
         assert_eq!(dock.pinned.len(), 1, "duplicates and blanks go");
         assert_eq!(dock.animation.hide_delay_ms, DOCK_MAX_HIDE_DELAY_MS);
     }
@@ -1198,9 +1193,10 @@ mod tests {
         assert_eq!(parsed.dock.start_center, StartCenter::Widgets);
         assert_eq!(parsed.dock.start_image_scale, START_IMAGE_DEFAULT_SCALE);
         assert!(parsed.dock.start_image_slides && parsed.dock.start_widgets.is_empty());
-        let chosen: AppSettings =
-            serde_json::from_str(r#"{"dock":{"startLayout":"floating","startCenter":"image","startImage":"C:\\a.png"}}"#)
-                .unwrap();
+        let chosen: AppSettings = serde_json::from_str(
+            r#"{"dock":{"startLayout":"floating","startCenter":"image","startImage":"C:\\a.png"}}"#,
+        )
+        .unwrap();
         assert_eq!(chosen.dock.start_layout, StartLayout::Floating);
         assert_eq!(chosen.dock.start_center, StartCenter::Image);
         assert_eq!(chosen.dock.start_image.as_deref(), Some("C:\\a.png"));
@@ -1232,10 +1228,9 @@ mod tests {
 
     #[test]
     fn desktop_widgets_start_off_with_the_docks_look() {
-        let mut settings: AppSettings = serde_json::from_str(
-            r#"{"schemaVersion":6,"dock":{"appearance":{"theme":"light","material":"mica"}}}"#,
-        )
-        .unwrap();
+        let mut settings: AppSettings =
+            serde_json::from_str(r#"{"schemaVersion":6,"dock":{"appearance":{"theme":"light","material":"mica"}}}"#)
+                .unwrap();
         assert!(migrate(&mut settings));
         assert_eq!(settings.desktop.appearance, settings.dock.appearance);
         assert!(!settings.desktop.enabled, "an update must not put widgets on the desktop by itself");

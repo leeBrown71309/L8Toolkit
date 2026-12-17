@@ -28,8 +28,8 @@ use base64::Engine;
 use serde::Serialize;
 use tauri::{AppHandle, Emitter, Manager};
 
-pub use list::{RecentKind, RecentOrigin};
 use list::{fingerprint, RecentItem, RecentList, StoredImage};
+pub use list::{RecentKind, RecentOrigin};
 
 use crate::i18n::{tr, Text};
 use crate::icons::encoding::encode_png;
@@ -52,8 +52,15 @@ const PREVIEW_CHARS: usize = 400;
 const SCREENSHOT_PEEK_HOLD: Duration = Duration::from_millis(4600);
 /// Apps whose images are screen captures.
 const SCREENSHOT_APPS: &[&str] = &[
-    "screenclippinghost.exe", "snippingtool.exe", "screensketch.exe", "sharex.exe", "greenshot.exe",
-    "lightshot.exe", "flameshot.exe", "snagit32.exe", "snagiteditor.exe",
+    "screenclippinghost.exe",
+    "snippingtool.exe",
+    "screensketch.exe",
+    "sharex.exe",
+    "greenshot.exe",
+    "lightshot.exe",
+    "flameshot.exe",
+    "snagit32.exe",
+    "snagiteditor.exe",
 ];
 
 /// What the Recents tab draws for one item.
@@ -157,14 +164,17 @@ impl RecentsService {
             kind: item.kind,
             origin: item.origin,
             created_at_ms: item.created_at_ms,
-            preview: (!item.sensitive && item.kind == RecentKind::Text).then(|| text.chars().take(PREVIEW_CHARS).collect()),
+            preview: (!item.sensitive && item.kind == RecentKind::Text)
+                .then(|| text.chars().take(PREVIEW_CHARS).collect()),
             text_length: text.chars().count(),
             files: item
                 .files
                 .iter()
                 .map(|path| RecentFile {
                     path: path.clone(),
-                    name: Path::new(path).file_name().map_or_else(|| path.clone(), |name| name.to_string_lossy().into_owned()),
+                    name: Path::new(path)
+                        .file_name()
+                        .map_or_else(|| path.clone(), |name| name.to_string_lossy().into_owned()),
                     exists: Path::new(path).exists(),
                 })
                 .collect(),
@@ -322,8 +332,12 @@ fn on_clipboard(app: &AppHandle, change: ClipboardChange) {
     let (kind, origin, text, files, decoded) = match change.content {
         ClipboardContent::Text(text) => (RecentKind::Text, RecentOrigin::Copy, Some(text), Vec::new(), None),
         ClipboardContent::Files(files) => (RecentKind::Files, RecentOrigin::Copy, None, files, None),
-        ClipboardContent::Png(bytes) => (RecentKind::Image, image_origin(screenshot_app), None, Vec::new(), Some(image::decode_png(&bytes))),
-        ClipboardContent::Dib(bytes) => (RecentKind::Image, image_origin(screenshot_app), None, Vec::new(), Some(image::decode_dib(&bytes))),
+        ClipboardContent::Png(bytes) => {
+            (RecentKind::Image, image_origin(screenshot_app), None, Vec::new(), Some(image::decode_png(&bytes)))
+        }
+        ClipboardContent::Dib(bytes) => {
+            (RecentKind::Image, image_origin(screenshot_app), None, Vec::new(), Some(image::decode_dib(&bytes)))
+        }
     };
     let decoded = match decoded.transpose() {
         Ok(decoded) => decoded,
@@ -356,7 +370,10 @@ fn on_clipboard(app: &AppHandle, change: ClipboardChange) {
     let image = match decoded {
         Some(image) => {
             let language = app.state::<SettingsStore>().language();
-            let label = tr(language, if origin == RecentOrigin::Screenshot { Text::RecentsScreenshotName } else { Text::RecentsImageName });
+            let label = tr(
+                language,
+                if origin == RecentOrigin::Screenshot { Text::RecentsScreenshotName } else { Text::RecentsImageName },
+            );
             match service.store_image(&image, label, &id) {
                 Ok(stored) => Some(stored),
                 Err(error) => {
@@ -392,7 +409,11 @@ fn on_clipboard(app: &AppHandle, change: ClipboardChange) {
 }
 
 fn image_origin(screenshot_app: bool) -> RecentOrigin {
-    if screenshot_app { RecentOrigin::Screenshot } else { RecentOrigin::Copy }
+    if screenshot_app {
+        RecentOrigin::Screenshot
+    } else {
+        RecentOrigin::Copy
+    }
 }
 
 /// Files dropped on the notch (the shelf).
@@ -481,7 +502,9 @@ pub fn drag(app: &AppHandle, id: &str) -> Result<(), String> {
     let language = app.state::<SettingsStore>().language();
     let item = service.item(id).ok_or_else(|| tr(language, Text::ErrorRecentGone).to_string())?;
     let files = match item.kind {
-        RecentKind::Image => image_path(&service, &item).map(|path| vec![path.to_string_lossy().into_owned()]).unwrap_or_default(),
+        RecentKind::Image => {
+            image_path(&service, &item).map(|path| vec![path.to_string_lossy().into_owned()]).unwrap_or_default()
+        }
         RecentKind::Files => existing_files(&item),
         RecentKind::Text => Vec::new(),
     };
@@ -490,7 +513,8 @@ pub fn drag(app: &AppHandle, id: &str) -> Result<(), String> {
     }
     let text = item.text.unwrap_or_default();
     app.run_on_main_thread(move || {
-        let outcome = if files.is_empty() { platform::start_drag_text(&text) } else { platform::start_drag_files(&files) };
+        let outcome =
+            if files.is_empty() { platform::start_drag_text(&text) } else { platform::start_drag_files(&files) };
         if let Err(error) = outcome {
             log::warn!("Recents: {error}");
         }

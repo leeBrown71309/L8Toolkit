@@ -2,8 +2,8 @@
 //! They fail loudly (returning errors) instead of silently doing nothing.
 
 use super::{
-    DisplayInfo, DropZoneHandler, FolderChangeHandler, InstalledApp, KeyStroke, KeyVerdict, MediaArtwork,
-    MediaCommand, MediaSnapshot, PressedModifiers, ScreenRect, ShellVerb,
+    DisplayInfo, DropZoneHandler, FolderChangeHandler, InstalledApp, KeyStroke, KeyVerdict, MediaArtwork, MediaCommand,
+    MediaSnapshot, PressedModifiers, ScreenRect, ShellVerb,
 };
 
 const UNSUPPORTED: &str = "This feature is not implemented on this platform yet";

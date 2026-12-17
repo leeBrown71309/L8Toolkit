@@ -70,9 +70,6 @@ mod tests {
         assert!(may_be_pressed((500.0, 110.0), WINDOW, 1.0));
         assert!(may_be_pressed((500.0, 230.0), WINDOW, 1.5));
         assert!(!may_be_pressed((500.0, 300.0), WINDOW, 1.0), "the content");
-        assert!(
-            !may_be_pressed((500.0, 90.0), WINDOW, 1.0),
-            "above the window"
-        );
+        assert!(!may_be_pressed((500.0, 90.0), WINDOW, 1.0), "above the window");
     }
 }

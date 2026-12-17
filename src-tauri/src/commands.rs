@@ -6,8 +6,8 @@ use tauri::{AppHandle, Manager, State};
 use crate::actions::{self, ActionOutcome, ExecuteAction};
 use crate::audio::{self, AudioVisualizer};
 use crate::backdrop::WallpaperCache;
-use crate::displays::{self, Control, DisplayView, DisplaysService};
 use crate::desktop::{self, DesktopItem, DesktopSnapshot, DesktopWidget, Vitals};
+use crate::displays::{self, Control, DisplayView, DisplaysService};
 use crate::dock;
 use crate::i18n::{tr, Text};
 use crate::icons::IconService;
@@ -559,7 +559,9 @@ pub fn status_area_open_system_page(page: SystemPage) -> Result<(), String> {
 }
 
 /// Sound calls go through COM: off the main thread, which draws the windows.
-async fn off_main_thread<T: Send + 'static>(work: impl FnOnce() -> Result<T, String> + Send + 'static) -> Result<T, String> {
+async fn off_main_thread<T: Send + 'static>(
+    work: impl FnOnce() -> Result<T, String> + Send + 'static,
+) -> Result<T, String> {
     tauri::async_runtime::spawn_blocking(work).await.map_err(|error| error.to_string())?
 }
 
@@ -604,7 +606,13 @@ pub async fn status_area_watch_networks(
 /// A click on a background app's icon, at a point of the status area (CSS px),
 /// passed on to the app (it opens its window or its menu).
 #[tauri::command]
-pub fn status_area_tray_click(app: AppHandle, id: String, click: platform::TrayClick, x: f64, y: f64) -> Result<(), String> {
+pub fn status_area_tray_click(
+    app: AppHandle,
+    id: String,
+    click: platform::TrayClick,
+    x: f64,
+    y: f64,
+) -> Result<(), String> {
     tray::click(&app, &id, click, x, y)
 }
 
@@ -824,9 +832,7 @@ pub async fn desktop_vitals(app: AppHandle) -> Result<Vitals, String> {
 /// How full the drives are (a sleeping one takes a while to answer).
 #[tauri::command]
 pub async fn desktop_drives() -> Result<Vec<DriveUsage>, String> {
-    tauri::async_runtime::spawn_blocking(platform::drives)
-        .await
-        .map_err(|error| format!("Drives task failed: {error}"))
+    tauri::async_runtime::spawn_blocking(platform::drives).await.map_err(|error| format!("Drives task failed: {error}"))
 }
 
 #[tauri::command]

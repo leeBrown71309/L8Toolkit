@@ -260,7 +260,9 @@ pub fn caps_lock_on() -> bool {
 fn key_input(key: VIRTUAL_KEY, scan: u16, flags: KEYBD_EVENT_FLAGS) -> INPUT {
     INPUT {
         r#type: INPUT_KEYBOARD,
-        Anonymous: INPUT_0 { ki: KEYBDINPUT { wVk: key, wScan: scan, dwFlags: flags, time: 0, dwExtraInfo: OWN_INPUT_MARK } },
+        Anonymous: INPUT_0 {
+            ki: KEYBDINPUT { wVk: key, wScan: scan, dwFlags: flags, time: 0, dwExtraInfo: OWN_INPUT_MARK },
+        },
     }
 }
 

@@ -50,11 +50,8 @@ fn render_shell_image(target: &str, size: i32, flags: SIIGBF) -> Result<(Vec<u8>
 /// Reads any GDI bitmap as straight RGBA (top-down rows).
 pub(super) unsafe fn read_bitmap_pixels(bitmap: HBITMAP) -> Result<(Vec<u8>, u32, u32), String> {
     let mut header = BITMAP::default();
-    let written = GetObjectW(
-        HGDIOBJ(bitmap.0),
-        size_of::<BITMAP>() as i32,
-        Some(&mut header as *mut BITMAP as *mut c_void),
-    );
+    let written =
+        GetObjectW(HGDIOBJ(bitmap.0), size_of::<BITMAP>() as i32, Some(&mut header as *mut BITMAP as *mut c_void));
     if written == 0 || header.bmWidth <= 0 || header.bmHeight == 0 {
         return Err("Bitmap has no readable dimensions".to_string());
     }

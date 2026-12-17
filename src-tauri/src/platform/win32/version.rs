@@ -13,7 +13,8 @@ const VERSION_KEY: PCWSTR = w!("SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion"
 
 fn read(value: PCWSTR, kind: REG_ROUTINE_FLAGS, data: *mut c_void, mut size: u32) -> bool {
     // SAFETY: the callers give a local buffer with its exact size.
-    let status = unsafe { RegGetValueW(HKEY_LOCAL_MACHINE, VERSION_KEY, value, kind, None, Some(data), Some(&mut size)) };
+    let status =
+        unsafe { RegGetValueW(HKEY_LOCAL_MACHINE, VERSION_KEY, value, kind, None, Some(data), Some(&mut size)) };
     status == ERROR_SUCCESS
 }
 

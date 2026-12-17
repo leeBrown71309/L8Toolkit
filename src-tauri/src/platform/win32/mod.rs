@@ -37,16 +37,15 @@ mod thumbnails;
 mod tray_host;
 mod tray_protocol;
 mod version;
-mod vitals;
 mod virtual_desktops;
+mod vitals;
 mod volume;
 mod window;
 mod window_effects;
 
+pub use admin_task::{admin_task_runs, register_admin_task, remove_admin_task, run_admin_task};
 pub use alert_sound::play_notification_sound;
-pub use app_windows::{
-    activate_window, close_window, is_minimized, list_app_windows, minimize_window, window_process,
-};
+pub use app_windows::{activate_window, close_window, is_minimized, list_app_windows, minimize_window, window_process};
 pub use apps::enumerate_installed_apps;
 pub use bluetooth::{bluetooth_snapshot, set_bluetooth, watch_bluetooth};
 pub use clipboard::{
@@ -60,6 +59,9 @@ pub use displays::{
     watch_brightness, BrightnessWatch,
 };
 pub use drop_zone::{hide_drop_zone, raise_drop_zone, show_drop_zone, start_drop_zone, DropZone};
+pub use elevation::{
+    foreground_is_elevated, free_console, run_elevated_and_wait, running_elevated, user_sid, window_is_elevated,
+};
 pub use file_actions::{
     copy_files_to_clipboard, move_to_recycle_bin, open_in_terminal, open_with_dialog, show_properties,
 };
@@ -79,10 +81,6 @@ pub use locale::system_primary_language;
 pub use loopback::LoopbackCapture;
 pub use media::MediaSessions;
 pub use network::{connect_wifi, disconnect_wifi, network_snapshot, set_wifi_radio, watch_network, wifi_networks};
-pub use admin_task::{admin_task_runs, register_admin_task, remove_admin_task, run_admin_task};
-pub use elevation::{
-    foreground_is_elevated, free_console, run_elevated_and_wait, running_elevated, user_sid, window_is_elevated,
-};
 pub use packages::package_location;
 pub use pipes::{create_pipe, open_pipe, pipe_peer_path, wait_for_peer};
 pub use power::{power_status, set_power_mode};
@@ -97,8 +95,7 @@ pub use system_colors::{system_accent_color, system_prefers_light};
 pub use system_glance::{battery_status, memory_load, uptime_ms, user_display_name};
 pub use taskbar::{
     erase_primary_taskbar, erase_secondary_taskbars, primary_taskbar_erased, primary_taskbar_handle, release_edge,
-    reserve_bottom_edge, secondary_taskbars_erased, set_taskbar_auto_hide, taskbar_auto_hides,
-    wait_for_taskbar,
+    reserve_bottom_edge, secondary_taskbars_erased, set_taskbar_auto_hide, taskbar_auto_hides, wait_for_taskbar,
 };
 pub use thumbnails::{place_thumbnail, register_thumbnail, unregister_thumbnail, window_frame_size};
 pub use tray_host::{click_tray_icon, start_tray_host, stop_tray_host};
@@ -108,7 +105,7 @@ pub use vitals::{drives, memory_usage, network_totals, processor_times, GpuMeter
 pub use volume::{change_master_volume, master_volume, toggle_master_mute};
 pub use window::{
     cursor_position, force_foreground, foreground_window, foreground_window_class, fullscreen_foreground_rect,
-    left_button_down, local_minutes_of_day, raise_window, remove_window_frame, restore_foreground, show_without_activation,
-    wait_for_process_exit, window_screen,
+    left_button_down, local_minutes_of_day, raise_window, remove_window_frame, restore_foreground,
+    show_without_activation, wait_for_process_exit, window_screen,
 };
 pub use window_effects::{recover_windows, WindowEffects};

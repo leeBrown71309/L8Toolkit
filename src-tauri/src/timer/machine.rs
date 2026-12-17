@@ -278,7 +278,12 @@ impl TimerMachine {
 mod tests {
     use super::*;
 
-    const PLAN: PomodoroPlan = PomodoroPlan { focus_ms: 25 * MINUTE_MS, short_break_ms: 5 * MINUTE_MS, long_break_ms: 15 * MINUTE_MS, rounds: 2 };
+    const PLAN: PomodoroPlan = PomodoroPlan {
+        focus_ms: 25 * MINUTE_MS,
+        short_break_ms: 5 * MINUTE_MS,
+        long_break_ms: 15 * MINUTE_MS,
+        rounds: 2,
+    };
 
     #[test]
     fn countdown_runs_pauses_and_resumes_exactly() {

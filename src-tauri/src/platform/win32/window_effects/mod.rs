@@ -25,9 +25,9 @@ use windows::Win32::System::Threading::{GetCurrentThreadId, INFINITE};
 use windows::Win32::UI::Accessibility::{SetWinEventHook, UnhookWinEvent, HWINEVENTHOOK};
 use windows::Win32::UI::WindowsAndMessaging::{
     DispatchMessageW, GetCursorPos, GetShellWindow, GetWindow, IsWindow, MsgWaitForMultipleObjects, PeekMessageW,
-    PostThreadMessageW, WindowFromPoint, EVENT_SYSTEM_CAPTUREEND, EVENT_SYSTEM_CAPTURESTART, EVENT_SYSTEM_MINIMIZESTART,
-    EVENT_SYSTEM_MOVESIZEEND, EVENT_SYSTEM_MOVESIZESTART, GW_HWNDPREV, HWND_TOP, MSG, OBJID_WINDOW, PM_NOREMOVE,
-    PM_REMOVE, QS_ALLINPUT, WINEVENT_OUTOFCONTEXT, WM_APP, WM_QUIT,
+    PostThreadMessageW, WindowFromPoint, EVENT_SYSTEM_CAPTUREEND, EVENT_SYSTEM_CAPTURESTART,
+    EVENT_SYSTEM_MINIMIZESTART, EVENT_SYSTEM_MOVESIZEEND, EVENT_SYSTEM_MOVESIZESTART, GW_HWNDPREV, HWND_TOP, MSG,
+    OBJID_WINDOW, PM_NOREMOVE, PM_REMOVE, QS_ALLINPUT, WINEVENT_OUTOFCONTEXT, WM_APP, WM_QUIT,
 };
 
 pub use foreign::recover_windows;
@@ -237,16 +237,8 @@ impl Engine {
         stage.load(unsafe { GetShellWindow() }, 1, 2)?;
         stage.draw(|u, v| (u * 100.0, v * 100.0))?;
         stage.clear();
-        let mut engine = Self {
-            stage,
-            host,
-            options,
-            requests,
-            listeners: Vec::new(),
-            presses: None,
-            armed: None,
-            quitting: false,
-        };
+        let mut engine =
+            Self { stage, host, options, requests, listeners: Vec::new(), presses: None, armed: None, quitting: false };
         engine.listen();
         Ok(engine)
     }
@@ -276,9 +268,10 @@ impl Engine {
 
     fn run(&mut self) {
         while !self.quitting {
-            let wait = self.armed.as_ref().map_or(INFINITE, |armed| {
-                armed.until.saturating_duration_since(Instant::now()).as_millis() as u32 + 1
-            });
+            let wait = self
+                .armed
+                .as_ref()
+                .map_or(INFINITE, |armed| armed.until.saturating_duration_since(Instant::now()).as_millis() as u32 + 1);
             // SAFETY: waits for this thread's own messages.
             unsafe { MsgWaitForMultipleObjects(None, false, wait, QS_ALLINPUT) };
             self.pump();
@@ -323,9 +316,7 @@ impl Engine {
                     continue;
                 }
                 presses::RELEASED => {
-                    EVENTS.with_borrow_mut(|events| {
-                        events.push_back((EVENT_SYSTEM_CAPTUREEND, HWND::default()))
-                    });
+                    EVENTS.with_borrow_mut(|events| events.push_back((EVENT_SYSTEM_CAPTUREEND, HWND::default())));
                     continue;
                 }
                 _ => {}

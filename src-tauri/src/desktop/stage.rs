@@ -83,14 +83,8 @@ mod tests {
     fn locked_widgets_stay_on_the_desktop_whatever_the_shortcut_does() {
         let rest = DesktopStage::resting(ON_DEMAND);
         assert!(rest.is_on_desktop(true) && !rest.is_on_desktop(false));
-        assert!(rest
-            .toggled(ON_DEMAND)
-            .toggled(ON_DEMAND)
-            .is_on_desktop(true));
+        assert!(rest.toggled(ON_DEMAND).toggled(ON_DEMAND).is_on_desktop(true));
         let hidden = DesktopStage::resting(FIXED).toggled(FIXED);
-        assert!(
-            hidden.is_on_desktop(true) && !hidden.is_on_desktop(false),
-            "fixed, the others hide"
-        );
+        assert!(hidden.is_on_desktop(true) && !hidden.is_on_desktop(false), "fixed, the others hide");
     }
 }
