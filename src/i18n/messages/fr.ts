@@ -577,6 +577,10 @@ export const fr: Record<MessageKey, string> = {
   "notchSettings.topEdge": "Ouvrir depuis le haut de l'écran",
   "notchSettings.topEdge.description":
     "Poussez le pointeur contre le bord du haut, au milieu de l'écran, pour ouvrir l'encoche masquée.",
+  "notchSettings.brightness": "Luminosité dans l'encoche",
+  "notchSettings.brightness.description":
+    "Quand la luminosité de l'écran intégré change (touches du clavier, curseur de Windows), son niveau s'affiche dans l'encoche.",
+  "notch.brightness": "Luminosité {level}",
   "notchSettings.topEdge.visibleHint": "Pour une encoche masquée. Une encoche visible s'ouvre au survol.",
   "general.theme": "Thème de l'application",
   "general.theme.label": "Fenêtre des paramètres",

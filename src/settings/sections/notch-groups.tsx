@@ -61,6 +61,17 @@ export function NotchGroups({ snapshot, controller }: NotchGroupsProps) {
           />
         }
       />
+      <SettingRow
+        label={t("notchSettings.brightness")}
+        description={t("notchSettings.brightness.description")}
+        control={
+          <Toggle
+            label={t("notchSettings.brightness")}
+            checked={notch.brightnessBar}
+            onChange={(brightnessBar) => update({ brightnessBar })}
+          />
+        }
+      />
     </SettingsGroup>
   );
 }

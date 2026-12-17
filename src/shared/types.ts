@@ -67,6 +67,8 @@ export interface NotchSettings {
   hoverToOpen: boolean;
   /** While hidden, pushing the pointer against the top edge of the screen opens it. */
   openFromTopEdge: boolean;
+  /** The built-in screen's brightness shows in the notch when it changes. */
+  brightnessBar: boolean;
 }
 
 /** Fixed (windows stop above it) or auto-hidden (the bottom edge calls it). */

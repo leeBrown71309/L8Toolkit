@@ -294,6 +294,7 @@ fn setup(app: &AppHandle) -> Result<(), Box<dyn Error>> {
     app.manage(TimerService::default());
     app.manage(RecentsService::load(data_dir.join(RECENTS_FOLDER_NAME)));
     app.manage(displays::DisplaysService::load(data_dir.join(DISPLAYS_FOLDER_NAME)));
+    app.manage(brightness_bar::BrightnessBarService::default());
 
     tray::create(app)?;
     notch::initialize(app)?;

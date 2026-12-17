@@ -181,6 +181,12 @@ pub fn internal_brightness() -> Result<Option<u8>, String> {
     Ok(None)
 }
 
+pub struct BrightnessWatch;
+
+pub fn watch_brightness(_changed: Box<dyn Fn(u8) + Send>) -> Result<BrightnessWatch, String> {
+    unsupported()
+}
+
 pub fn set_internal_brightness(_percent: u8) -> Result<(), String> {
     Err(UNSUPPORTED.to_string())
 }

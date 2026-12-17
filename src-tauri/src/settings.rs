@@ -77,11 +77,13 @@ pub struct NotchSettings {
     /// While hidden, pushing the pointer against the top edge of the screen,
     /// above where the notch lives, opens it (like an auto-hidden taskbar).
     pub open_from_top_edge: bool,
+    /// The built-in screen's brightness shows in the notch when it changes.
+    pub brightness_bar: bool,
 }
 
 impl Default for NotchSettings {
     fn default() -> Self {
-        Self { idle_display: NotchIdleDisplay::Visible, hover_to_open: true, open_from_top_edge: true }
+        Self { idle_display: NotchIdleDisplay::Visible, hover_to_open: true, open_from_top_edge: true, brightness_bar: true }
     }
 }
 

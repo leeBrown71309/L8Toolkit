@@ -10,6 +10,10 @@
 //! every call, so a plugged or unplugged screen never leaves a stale handle.
 
 use std::mem::size_of;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{mpsc, Arc, Mutex};
+use std::thread::{self, JoinHandle};
+use std::time::{Duration, Instant};
 
 use windows::core::{w, BSTR, PCWSTR};
 use windows::Win32::Devices::Display::{
@@ -44,6 +48,13 @@ const PRIMARY_MONITOR_FLAG: u32 = 1;
 const MONITOR_POWER_OFF: isize = 2;
 /// Longest DDC/CI capabilities string a monitor may report.
 const MAX_CAPABILITIES_CHARS: u32 = 16 * 1024;
+/// How often the brightness watch looks whether it must stop, in ms.
+const WATCH_POLL_MS: i32 = 1000;
+/// A change L8 made itself is not reported when it comes back this soon.
+const OWN_CHANGE_ECHO: Duration = Duration::from_millis(1500);
+
+/// When L8 itself last changed the built-in panel's brightness.
+static OWN_CHANGE_AT: Mutex<Option<Instant>> = Mutex::new(None);
 
 /// The screens in use, with their real names (from the EDID) and which one is
 /// built in. Cheap: no DDC/CI traffic.
@@ -263,6 +274,7 @@ pub fn internal_brightness() -> Result<Option<u8>, String> {
 
 /// Sets the built-in panel's brightness (percent), like the Windows slider.
 pub fn set_internal_brightness(percent: u8) -> Result<(), String> {
+    *OWN_CHANGE_AT.lock().unwrap_or_else(|poisoned| poisoned.into_inner()) = Some(Instant::now());
     let _apartment = enter_com();
     let services = wmi_services()?;
     let instance = wmi_first(&services, "SELECT * FROM WmiMonitorBrightnessMethods WHERE Active = TRUE")?
@@ -289,6 +301,85 @@ pub fn set_internal_brightness(percent: u8) -> Result<(), String> {
             .map_err(|error| format!("Cannot change the brightness: {error}"))?;
     }
     Ok(())
+}
+
+/// Follows the built-in panel's brightness, however it changes (the keyboard's
+/// keys, Windows' slider, the light sensor), until dropped. Changes L8 made
+/// itself are left out.
+pub struct BrightnessWatch {
+    stop: Arc<AtomicBool>,
+    thread: Option<JoinHandle<()>>,
+}
+
+impl Drop for BrightnessWatch {
+    fn drop(&mut self) {
+        self.stop.store(true, Ordering::SeqCst);
+        if let Some(thread) = self.thread.take() {
+            let _ = thread.join();
+        }
+    }
+}
+
+/// `changed` gets the new brightness in percent. Fails without a built-in panel.
+pub fn watch_brightness(changed: Box<dyn Fn(u8) + Send>) -> Result<BrightnessWatch, String> {
+    let stop = Arc::new(AtomicBool::new(false));
+    let stopping = Arc::clone(&stop);
+    let (ready, started) = mpsc::channel::<Result<(), String>>();
+    let thread = thread::Builder::new()
+        .name("brightness-watch".into())
+        .spawn(move || {
+            let _apartment = enter_com();
+            let events = wmi_services().and_then(|services| {
+                // SAFETY: a COM call on the services this thread just opened.
+                unsafe {
+                    services.ExecNotificationQuery(
+                        &BSTR::from("WQL"),
+                        &BSTR::from("SELECT * FROM WmiMonitorBrightnessEvent"),
+                        WBEM_FLAG_FORWARD_ONLY | WBEM_FLAG_RETURN_IMMEDIATELY,
+                        None,
+                    )
+                }
+                .map_err(|error| format!("Cannot follow the brightness: {error}"))
+            });
+            let events: IEnumWbemClassObject = match events {
+                Ok(events) => events,
+                Err(error) => {
+                    let _ = ready.send(Err(error));
+                    return;
+                }
+            };
+            let _ = ready.send(Ok(()));
+            while !stopping.load(Ordering::SeqCst) {
+                let mut row = [None];
+                let mut returned = 0u32;
+                // SAFETY: waits for one event at most, into a slot we own.
+                let _ = unsafe { events.Next(WATCH_POLL_MS, &mut row, &mut returned) };
+                let Some(event) = row[0].take().filter(|_| returned > 0) else { continue };
+                let own = OWN_CHANGE_AT
+                    .lock()
+                    .unwrap_or_else(|poisoned| poisoned.into_inner())
+                    .is_some_and(|at| at.elapsed() < OWN_CHANGE_ECHO);
+                if own {
+                    continue;
+                }
+                let mut value = VARIANT::default();
+                // SAFETY: reads one property into a VARIANT we own.
+                if unsafe { event.Get(w!("Brightness"), 0, &mut value, None, None) }.is_ok() {
+                    if let Ok(percent) = u32::try_from(&value) {
+                        changed(percent.min(100) as u8);
+                    }
+                }
+            }
+        })
+        .map_err(|error| format!("Cannot start the brightness watch: {error}"))?;
+    match started.recv() {
+        Ok(Ok(())) => Ok(BrightnessWatch { stop, thread: Some(thread) }),
+        Ok(Err(error)) => {
+            let _ = thread.join();
+            Err(error)
+        }
+        Err(_) => Err("The brightness watch stopped unexpectedly".to_string()),
+    }
 }
 
 /// Puts every screen to sleep; any key or mouse move wakes them.

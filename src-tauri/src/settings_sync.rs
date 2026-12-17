@@ -129,6 +129,9 @@ pub fn apply(app: &AppHandle, requested: AppSettings) -> Result<SettingsSnapshot
         recents::sync_with_settings(app, &previous.recents);
     }
     notch::sync_idle_visibility(app);
+    if next.notch.brightness_bar != previous.notch.brightness_bar {
+        crate::brightness_bar::sync(app);
+    }
     if next.dock != previous.dock {
         dock::settings_changed(app, &previous.dock);
     }

@@ -567,6 +567,10 @@ export const en = {
   "notchSettings.topEdge": "Open from the top of the screen",
   "notchSettings.topEdge.description":
     "Push the pointer against the top edge, in the middle of the screen, to open the hidden notch.",
+  "notchSettings.brightness": "Brightness in the notch",
+  "notchSettings.brightness.description":
+    "When the built-in screen's brightness changes (keyboard keys, Windows' slider), its level shows in the notch.",
+  "notch.brightness": "Brightness {level}",
   "notchSettings.topEdge.visibleHint": "For a hidden notch. A visible one opens on hover.",
   "general.theme": "App theme",
   "general.theme.label": "Settings window",

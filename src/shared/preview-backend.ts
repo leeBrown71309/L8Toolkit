@@ -283,6 +283,8 @@ export function createPreviewBackend(): Backend {
   const emit = (event: string, payload: unknown) => {
     listeners.get(event)?.forEach((handler) => handler(payload));
   };
+  // Lets the preview be driven from the console: l8PreviewEmit("notch:brightness", { level: 60 }).
+  (window as unknown as { l8PreviewEmit?: typeof emit }).l8PreviewEmit = emit;
   const setMedia = (next: NowPlaying | null) => {
     media = next;
     emit("media:changed", media);
