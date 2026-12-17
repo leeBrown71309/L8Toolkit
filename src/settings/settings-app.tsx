@@ -8,6 +8,9 @@ import { backend, BACKEND_EVENTS } from "../shared/backend";
 import { useBackendEvent } from "../shared/use-backend-event";
 import { SettingsNav } from "./components/settings-nav";
 import { isSectionKey, type SectionKey } from "./navigation";
+import { DesktopAnimationsSection } from "./sections/desktop-animations-section";
+import { DesktopAppearanceSection } from "./sections/desktop-appearance-section";
+import { DesktopSection } from "./sections/desktop-section";
 import { DockAnimationsSection } from "./sections/dock-animations-section";
 import { StatusAppearanceSection } from "./sections/status-appearance-section";
 import { StatusAreaSection } from "./sections/status-area-section";
@@ -111,6 +114,9 @@ export function SettingsApp() {
               {section === "dock" && <DockSection snapshot={snapshot} controller={controller} />}
               {section === "dockAppearance" && <DockAppearanceSection snapshot={snapshot} controller={controller} />}
               {section === "dockAnimations" && <DockAnimationsSection snapshot={snapshot} controller={controller} />}
+              {section === "desktop" && <DesktopSection snapshot={snapshot} controller={controller} />}
+              {section === "desktopAppearance" && <DesktopAppearanceSection snapshot={snapshot} controller={controller} />}
+              {section === "desktopAnimations" && <DesktopAnimationsSection snapshot={snapshot} controller={controller} />}
               {section === "general" && <GeneralSection snapshot={snapshot} controller={controller} />}
               {section === "updates" && <UpdatesSection snapshot={snapshot} updates={updates} controller={controller} />}
             </>

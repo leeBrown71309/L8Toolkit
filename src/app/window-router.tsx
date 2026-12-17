@@ -21,6 +21,10 @@ const StatusAreaApp = lazy(() =>
   import("../widgets/status-area/status-area-app").then((module) => ({ default: module.StatusAreaApp })),
 );
 
+const DesktopApp = lazy(() =>
+  import("../widgets/desktop/desktop-app").then((module) => ({ default: module.DesktopApp })),
+);
+
 /** Same bundle, several windows: the Tauri window label decides what to render. */
 export function resolveWindowKind(): WindowKind {
   const label = isTauriRuntime
@@ -47,6 +51,8 @@ export function WindowRouter({ windowKind }: { windowKind: WindowKind }) {
           <DockPopover />
         ) : windowKind === "status-area" ? (
           <StatusAreaApp />
+        ) : windowKind === "desktop" ? (
+          <DesktopApp />
         ) : (
           <NotchApp />
         )}

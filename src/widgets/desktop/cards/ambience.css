@@ -1,0 +1,40 @@
+/* Lights that wander behind what plays, in the cover's colors. */
+.desk-ambience {
+  --light: var(--lit);
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  overflow: hidden;
+  border-radius: inherit;
+  opacity: var(--ambience, 1);
+  pointer-events: none;
+}
+
+/* Gradients, not blurred shapes: nothing to compute again while they move. */
+.desk-ambience i {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 78%;
+  aspect-ratio: 1;
+  margin: -39% 0 0 -39%;
+  border-radius: 50%;
+  background: radial-gradient(
+    closest-side,
+    color-mix(in oklab, var(--light) 62%, transparent),
+    color-mix(in oklab, var(--light) 26%, transparent) 45%,
+    transparent
+  );
+  transform: translate(-40%, -35%);
+  will-change: transform, opacity;
+}
+
+.desk-ambience i:nth-child(2) {
+  --light: oklch(from var(--lit) l c calc(h + 24));
+  transform: translate(55%, 30%) scale(0.9);
+}
+
+.desk-ambience i:nth-child(3) {
+  --light: oklch(from var(--lit) calc(l - 0.12) c calc(h - 44));
+  transform: translate(25%, -45%) scale(1.1);
+}

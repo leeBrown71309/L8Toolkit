@@ -1,0 +1,629 @@
+/* Around the cards: the veil, the grid, the menu, and the panels of the edit mode. */
+.desk {
+  /* Text on the accent. */
+  --accent-ink: #0b0b0d;
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+  isolation: isolate;
+}
+
+/* In front of the windows: they step back, a press on them sends the cards home. */
+.desk-veil {
+  position: absolute;
+  inset: 0;
+  background: rgb(6 7 12 / 0.46);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 240ms var(--ease-out);
+}
+
+.desk-veil[data-on="true"] {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.desk-dots {
+  position: absolute;
+  background-image: radial-gradient(circle, rgb(255 255 255 / 0.7) 1.3px, transparent 1.8px);
+  background-size: 80px 80px;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 220ms ease;
+}
+
+.desk-dots[data-on="true"] {
+  opacity: 1;
+}
+
+/* Where the card will land. */
+.desk-ghost {
+  position: absolute;
+  top: 0;
+  left: 0;
+  border-radius: 24px;
+  background: rgb(255 255 255 / 0.16);
+  box-shadow: inset 0 0 0 1.5px rgb(255 255 255 / 0.6);
+  opacity: 0;
+  pointer-events: none;
+}
+
+.desk-ghost[data-on="true"] {
+  opacity: 1;
+  transition:
+    opacity 140ms ease,
+    transform 180ms var(--ease-out);
+}
+
+/* ---------- Popovers ---------- */
+/* What adds and edits the widgets has the dock's appearance, not theirs (useLook). */
+.desk-chrome {
+  display: contents;
+  color: var(--text-1);
+}
+
+.desk-menu,
+.desk-panel {
+  position: absolute;
+  z-index: 10;
+  box-shadow:
+    0 18px 40px -12px rgb(0 0 0 / 0.55),
+    0 2px 8px -2px rgb(0 0 0 / 0.3),
+    inset 0 0 0 1px var(--line-2),
+    inset 0 1px 0 var(--highlight);
+}
+
+.desk-menu {
+  width: 268px;
+  padding: 6px;
+  border-radius: 14px;
+  visibility: hidden;
+  opacity: 0;
+  transform: scale(0.96);
+}
+
+.desk-menu[data-ready="true"] {
+  visibility: visible;
+  opacity: 1;
+  transform: none;
+  transition:
+    opacity 140ms var(--ease-out),
+    transform 200ms var(--ease-out);
+}
+
+.desk-menu__sizes {
+  display: flex;
+  gap: 4px;
+  padding: 4px;
+}
+
+.desk-menu__size {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 7px;
+  align-items: center;
+  justify-content: flex-end;
+  height: 58px;
+  padding-bottom: 7px;
+  border-radius: 9px;
+  font-size: 11.5px;
+  color: var(--text-2);
+  transition:
+    background-color 120ms ease,
+    transform 140ms var(--ease-out);
+}
+
+.desk-menu__size i {
+  display: block;
+  border: 1.7px solid currentColor;
+  border-radius: 4px;
+}
+
+.desk-menu__size[aria-checked="true"] {
+  font-weight: 600;
+  color: var(--text-1);
+  background: var(--fill-4);
+}
+
+.desk-menu__size[aria-checked="true"] i {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.desk-menu__size:active,
+.desk-menu__entry:active {
+  transform: scale(0.98);
+}
+
+.desk-menu__designs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  padding: 4px;
+}
+
+.desk-menu__design {
+  height: 26px;
+  padding: 0 10px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--text-2);
+  background: var(--fill-2);
+  transition:
+    background-color 120ms ease,
+    transform 140ms var(--ease-out);
+}
+
+.desk-menu__design[aria-checked="true"] {
+  font-weight: 600;
+  color: var(--accent-ink);
+  background: var(--accent);
+}
+
+.desk-menu__design:active {
+  transform: scale(0.97);
+}
+
+/* What the widget shows: several at once, unlike the designs. */
+.desk-menu__parts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  padding: 4px;
+}
+
+.desk-menu__part {
+  display: inline-flex;
+  gap: 6px;
+  align-items: center;
+  height: 26px;
+  padding: 0 10px 0 8px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--text-3);
+  box-shadow: inset 0 0 0 1px var(--line-2);
+  transition:
+    color 120ms ease,
+    background-color 120ms ease,
+    transform 140ms var(--ease-out);
+}
+
+.desk-menu__part[aria-checked="true"] {
+  color: var(--text-1);
+  background: var(--accent-soft);
+  box-shadow: inset 0 0 0 1px var(--accent-line);
+}
+
+.desk-menu__part svg {
+  color: var(--text-4);
+}
+
+.desk-menu__part[aria-checked="true"] svg {
+  color: var(--accent-strong);
+}
+
+.desk-menu__note {
+  margin: 0;
+  padding: 2px 8px 6px;
+  font-size: 11.5px;
+  line-height: 1.35;
+  color: var(--text-3);
+}
+
+.desk-menu__fonts {
+  display: grid;
+  grid-template-columns: repeat(8, 1fr);
+  gap: 2px;
+  padding: 4px;
+}
+
+.desk-menu__font {
+  display: grid;
+  place-items: center;
+  height: 30px;
+  border-radius: 8px;
+  font-size: 15px;
+  line-height: 1;
+  color: var(--text-2);
+  transition:
+    background-color 120ms ease,
+    transform 140ms var(--ease-out);
+}
+
+.desk-menu__font[aria-checked="true"] {
+  color: var(--text-1);
+  background: var(--fill-4);
+  box-shadow: inset 0 0 0 1.5px var(--accent);
+}
+
+.desk-menu__part:active,
+.desk-menu__font:active {
+  transform: scale(0.96);
+}
+
+.desk-menu__line {
+  height: 1px;
+  margin: 6px 8px;
+  background: var(--line-1);
+}
+
+.desk-menu__entry {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  width: 100%;
+  height: 32px;
+  padding: 0 10px;
+  border-radius: 8px;
+  font-size: 13px;
+  text-align: left;
+  transition:
+    background-color 120ms ease,
+    transform 140ms var(--ease-out);
+}
+
+.desk-menu__entry svg {
+  flex: none;
+  color: var(--text-3);
+}
+
+.desk-menu__entry .desk-menu__tick {
+  color: var(--accent-strong);
+}
+
+.desk-menu__label {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.desk-label,
+.desk-notice {
+  position: absolute;
+  z-index: 11;
+  color: var(--text-1);
+  background: var(--ink-1);
+  box-shadow:
+    0 8px 20px -8px rgb(0 0 0 / 0.5),
+    inset 0 0 0 1px var(--line-2);
+  opacity: 0;
+  pointer-events: none;
+}
+
+.desk-label {
+  top: 0;
+  left: 0;
+  max-width: 260px;
+  padding: 5px 10px;
+  overflow: hidden;
+  border-radius: 9px;
+  font-size: 12px;
+  font-weight: 500;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  transition: opacity 120ms ease;
+}
+
+.desk-notice {
+  left: 50%;
+  max-width: 460px;
+  padding: 9px 16px;
+  border-radius: 14px;
+  font-size: 13px;
+  transform: translate(-50%, 8px);
+  transition:
+    opacity 160ms ease,
+    transform 220ms var(--ease-out);
+}
+
+.desk-label[data-on="true"],
+.desk-notice[data-on="true"] {
+  opacity: 1;
+}
+
+.desk-notice[data-on="true"] {
+  transform: translate(-50%, 0);
+}
+
+.desk-carried {
+  position: absolute;
+  z-index: 12;
+  top: 0;
+  left: 0;
+  width: 46px;
+  height: 46px;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.desk-carried[data-on="true"] {
+  opacity: 1;
+}
+
+/* ---------- Edit mode ---------- */
+/* A tongue rising from the dock, joined to it by two concave fillets. */
+.desk-editbar {
+  position: absolute;
+  z-index: 9;
+  right: 0;
+  left: 0;
+  display: flex;
+  gap: 4px;
+  align-items: center;
+  width: fit-content;
+  height: 44px;
+  margin-inline: auto;
+  padding: 6px 8px 4px;
+  visibility: hidden;
+  transform: translateY(110%);
+  transition:
+    transform 180ms var(--ease-out),
+    visibility 0s 180ms;
+}
+
+.desk-editbar[data-on="true"] {
+  visibility: visible;
+  transform: none;
+  transition: transform 320ms var(--ease-drawer) 60ms;
+}
+
+.desk-editbar__button {
+  display: inline-flex;
+  flex: 1;
+  gap: 7px;
+  align-items: center;
+  justify-content: center;
+  height: 30px;
+  padding: 0 18px;
+  border-radius: 999px;
+  font-size: 13px;
+  font-weight: 500;
+  transition:
+    background-color 120ms ease,
+    transform 140ms var(--ease-out);
+}
+
+.desk-editbar__button:active {
+  transform: scale(0.97);
+}
+
+.desk-editbar__plus {
+  transition: transform 260ms var(--ease-liquid);
+}
+
+/* The plus turns into the cross that closes the gallery. */
+[aria-expanded="true"] > .desk-editbar__plus {
+  transform: rotate(45deg);
+}
+
+.desk-editbar__button--primary {
+  font-weight: 600;
+  color: var(--accent-ink);
+  background: var(--accent);
+}
+
+.desk-panel {
+  border-radius: 22px;
+  transition:
+    opacity 180ms var(--ease-out),
+    transform 240ms var(--ease-drawer);
+
+  @starting-style {
+    opacity: 0;
+    transform: translateY(12px) scale(0.97);
+  }
+}
+
+.desk-editor {
+  --editor-height: min(520px, 100vh - 160px);
+  top: calc(50% - var(--editor-height) / 2);
+  left: calc(50% - 200px);
+  display: flex;
+  flex-direction: column;
+  width: 400px;
+  height: var(--editor-height);
+  padding: 16px;
+}
+
+.desk-editor__name,
+.desk-editor__search input {
+  min-width: 0;
+  border: 0;
+  outline: 0;
+  font: inherit;
+  color: var(--text-1);
+  background: none;
+  user-select: text;
+}
+
+.desk-editor__naming > span {
+  display: block;
+  margin: 0 2px 6px;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--text-2);
+}
+
+.desk-editor__naming small {
+  display: block;
+  margin: 6px 2px 0;
+  font-size: 12px;
+  color: var(--text-3);
+}
+
+.desk-editor__name {
+  width: 100%;
+  height: 40px;
+  padding: 0 12px;
+  border-radius: 10px;
+  font-size: 15px;
+  font-weight: 600;
+  background: var(--fill-2);
+  box-shadow: inset 0 0 0 1px var(--line-2);
+}
+
+.desk-editor__name:focus {
+  box-shadow: inset 0 0 0 1.5px var(--accent);
+}
+
+.desk-editor__name::placeholder,
+.desk-editor__search input::placeholder {
+  color: var(--text-3);
+}
+
+.desk-editor__search {
+  display: flex;
+  gap: 9px;
+  align-items: center;
+  height: 36px;
+  margin: 14px 0 8px;
+  padding: 0 12px;
+  border-radius: 10px;
+  color: var(--text-3);
+  background: var(--fill-2);
+  box-shadow: inset 0 0 0 1px var(--line-1);
+}
+
+.desk-editor__search:focus-within {
+  box-shadow: inset 0 0 0 1px var(--accent-line);
+}
+
+.desk-editor__search input {
+  flex: 1;
+  font-size: 13px;
+}
+
+.desk-editor__list {
+  flex: 1;
+  margin: 0 -6px;
+  padding: 0 6px;
+  overflow: hidden auto;
+  scrollbar-width: thin;
+  scrollbar-color: var(--line-3) transparent;
+}
+
+.desk-editor__choice {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  width: 100%;
+  height: 40px;
+  padding: 0 8px;
+  border-radius: 9px;
+  text-align: left;
+}
+
+.desk-editor__choice .desk-app__icon {
+  flex: none;
+  width: 26px;
+  height: 26px;
+}
+
+.desk-editor__choice .desk-app__icon svg {
+  width: 22px;
+  height: 22px;
+}
+
+.desk-editor__label {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  font-size: 13px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.desk-editor__tick {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 6px;
+  color: transparent;
+  box-shadow: inset 0 0 0 1.5px var(--line-3);
+  transition:
+    background-color 120ms ease,
+    color 120ms ease;
+}
+
+.desk-editor__choice[aria-checked="true"] .desk-editor__tick {
+  color: var(--accent-ink);
+  background: var(--accent);
+  box-shadow: none;
+}
+
+.desk-editor__none {
+  margin: 28px 0;
+  font-size: 13px;
+  text-align: center;
+  color: var(--text-3);
+}
+
+.desk-editor__actions {
+  display: flex;
+  justify-content: flex-end;
+  padding-top: 12px;
+}
+
+.desk-editor__actions .desk-editbar__button {
+  flex: none;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .desk-menu__font:hover,
+  .desk-menu__size:hover {
+    background: var(--fill-2);
+  }
+
+  .desk-menu__design:not([aria-checked="true"]):hover {
+    color: var(--text-1);
+    background: var(--fill-4);
+  }
+
+  .desk-menu__size[aria-checked="true"]:hover {
+    background: var(--fill-4);
+  }
+
+  .desk-menu__entry:hover,
+  .desk-editor__choice:hover,
+  .desk-editbar__button:not(.desk-editbar__button--primary):hover {
+    background: var(--fill-3);
+  }
+
+  .desk-menu__entry[data-danger]:hover {
+    color: #ff8d82;
+    background: rgb(224 72 60 / 0.16);
+  }
+
+  .desk-chrome[data-theme="light"] .desk-menu__entry[data-danger]:hover {
+    color: #b3261e;
+  }
+
+  .desk-menu__entry[data-danger]:hover svg {
+    color: inherit;
+  }
+
+  .desk-chrome[data-theme="dark"] .desk-editbar__button--primary:hover {
+    background: var(--accent-strong);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .desk-menu[data-ready="true"],
+  .desk-notice,
+  .desk-ghost[data-on="true"],
+  .desk-panel {
+    transition: opacity 160ms ease;
+  }
+
+  .desk-editbar,
+  .desk-editbar[data-on="true"] {
+    transition: none;
+  }
+}

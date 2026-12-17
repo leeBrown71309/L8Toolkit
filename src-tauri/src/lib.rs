@@ -8,6 +8,7 @@ mod audio;
 mod autostart;
 mod backdrop;
 mod commands;
+mod desktop;
 mod displays;
 mod dock;
 mod fullscreen_pause;
@@ -16,6 +17,7 @@ mod i18n;
 mod icons;
 mod indexer;
 mod json_file;
+mod lyrics;
 mod media;
 mod notch;
 mod platform;
@@ -26,12 +28,15 @@ mod settings;
 mod settings_sync;
 mod settings_window;
 mod start;
+mod start_image;
 mod status;
 mod status_area;
 mod timer;
 mod tray;
 mod updates;
 mod usage;
+mod weather;
+mod web_client;
 mod window_effects;
 
 use std::error::Error;
@@ -58,6 +63,7 @@ const USAGE_FILE_NAME: &str = "usage.json";
 const RECENTS_FOLDER_NAME: &str = "recents";
 const DISPLAYS_FOLDER_NAME: &str = "displays";
 const TOGGLE_SEARCH_ARGUMENT: &str = "--toggle-search";
+const TOGGLE_WIDGETS_ARGUMENT: &str = "--toggle-widgets";
 
 pub fn run() {
     // The dock's taskbar guard is this executable started again: it must not
@@ -69,10 +75,13 @@ pub fn run() {
     let app = tauri::Builder::default()
         // Launching the app a second time opens its settings instead of a
         // duplicate process fighting over the same hotkey. `--toggle-search`
-        // lets other tools (mouse buttons, Stream Deck, scripts) open the notch.
+        // lets other tools (mouse buttons, Stream Deck, scripts) open the notch,
+        // and `--toggle-widgets` shows or hides the desktop widgets.
         .plugin(tauri_plugin_single_instance::init(|app, args, _cwd| {
             if args.iter().any(|argument| argument == TOGGLE_SEARCH_ARGUMENT) {
                 notch::toggle_from_hotkey(app);
+            } else if args.iter().any(|argument| argument == TOGGLE_WIDGETS_ARGUMENT) {
+                desktop::toggle(app);
             } else if args.iter().any(|argument| argument == autostart::AT_SIGN_IN_ARGUMENT) {
                 log::info!("Started again at sign-in: already running");
             } else {
@@ -109,9 +118,10 @@ pub fn run() {
                 log::debug!("Close asked for the notch window: folding it instead");
                 notch::collapse(window.app_handle(), true);
             }
-            // Same for the dock and the status area: only their settings remove them.
+            // Same for the dock, the status area and the desktop widgets: only their settings remove them.
             tauri::WindowEvent::CloseRequested { api, .. }
                 if dock::is_dock_label(window.label())
+                    || desktop::is_desktop_label(window.label())
                     || window.label() == dock::POPOVER_WINDOW_LABEL
                     || window.label() == status_area::WINDOW_LABEL =>
             {
@@ -145,6 +155,9 @@ pub fn run() {
             commands::dock_activate,
             commands::dock_open_start,
             commands::start_all_apps,
+            commands::start_open_recent,
+            commands::start_image,
+            commands::start_open_settings,
             commands::dock_ready,
             commands::dock_context_menu,
             commands::dock_show_previews,
@@ -202,6 +215,24 @@ pub fn run() {
             commands::status_area_connect_wifi,
             commands::status_area_disconnect_wifi,
             commands::status_area_set_wifi,
+            commands::desktop_state,
+            commands::desktop_ready,
+            commands::desktop_settled,
+            commands::desktop_hit_area,
+            commands::desktop_save_layout,
+            commands::desktop_set_editing,
+            commands::desktop_send_back,
+            commands::desktop_items,
+            commands::desktop_open_item,
+            commands::desktop_open_settings,
+            commands::desktop_swell_notch,
+            commands::desktop_vitals,
+            commands::desktop_drives,
+            commands::desktop_power,
+            commands::lyrics_for,
+            commands::lyrics_translate,
+            commands::weather_forecast,
+            commands::weather_search,
             commands::recents_list,
             commands::recents_copy,
             commands::recents_open,
@@ -235,6 +266,7 @@ pub fn run() {
         RunEvent::Exit => {
             window_effects::shutdown(app);
             dock::shutdown(app);
+            desktop::shutdown(app);
         }
         _ => {}
     });
@@ -253,6 +285,8 @@ fn setup(app: &AppHandle) -> Result<(), Box<dyn Error>> {
     app.manage(FullscreenPause::default());
     app.manage(WallpaperCache::new(app.path().app_cache_dir()?));
     app.manage(MediaService::default());
+    app.manage(weather::WeatherService::default());
+    app.manage(lyrics::LyricsService::default());
     app.manage(AudioVisualizer::default());
     app.manage(UpdateService::default());
     app.manage(QuickAccentService::default());
@@ -265,6 +299,7 @@ fn setup(app: &AppHandle) -> Result<(), Box<dyn Error>> {
     dock::initialize(app, data_dir.clone());
     window_effects::initialize(app, data_dir.clone(), &app.state::<SettingsStore>().get());
     status_area::initialize(app);
+    desktop::initialize(app, data_dir.clone());
     settings_sync::apply_on_startup(app);
     indexer::spawn_full_index(app);
     indexer::spawn_periodic_refresh(app);

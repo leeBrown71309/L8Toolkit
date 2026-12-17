@@ -20,6 +20,8 @@ every piece is optional.
   ·
   <a href="#the-status-area">The status area</a>
   ·
+  <a href="#the-desktop">The desktop</a>
+  ·
   <a href="#install">Install</a>
 </p>
 
@@ -35,6 +37,8 @@ every piece is optional.
   accented letters.
 - **The system at a glance**: background apps, Wi-Fi, Bluetooth, sound mixer, battery and calendar,
   in a pill at the top right.
+- **Widgets on the desktop**: clock, calendar, weather, CPU and memory, drives, battery, music, lyrics and groups
+  of apps, each in several designs, always behind your windows or one shortcut away in front of them.
 
 Windows' taskbar is only hidden, never removed: it comes back when you turn the dock off or quit.
 
@@ -73,7 +77,7 @@ And beyond the colors:
 
 | | What you can change |
 | --- | --- |
-| **Dock** | Icon size, order, groups, folders, separators and spaces, badges, window marks (dots, dashes or a line), always shown or auto-hidden, one screen or all of them, L8's Start panel or Windows' own |
+| **Dock** | Icon size, order, groups, folders, separators and spaces, badges, window marks (dots, dashes or a line), always shown or auto-hidden, one screen or all of them, L8's Start panel (two layouts, widgets or your own picture or GIF, at the size you want) or Windows' own |
 | **Animations** | How much icons grow, the wave, the speed, the rebound, the delay before hiding, the genie effect |
 | **Notch** | Which widgets it holds, its shortcut, how it opens, visible or hidden at rest |
 | **Status area** | Its items and their order, its black shape, its glow, percentages, the date, visible or hidden at rest |
@@ -147,8 +151,16 @@ Fullscreen apps and apps run as administrator keep Windows' own behaviour.
 </p>
 
 The Start button, or the Windows key alone, opens L8's Start panel over a dimmed, softly blurred
-screen: search, your pinned and frequent apps, a focus timer, the PC at a glance, the current virtual
-desktop and what is playing. Its right-click menu has Windows' Win+X links. Prefer Windows' own Start
+screen, in one of two layouts:
+
+- **Dashboard** (the default): your profile and the search on top, a wide panel of widgets (clock,
+  calendar, weather, music, the PC's load, focus timer, pinned and frequent apps), the settings,
+  folders and power in one card on the right, and the apps you used last below. A picture of yours can
+  stand in the middle, best as a PNG without a background.
+- **Floating**: a smaller panel with a focus timer, the PC at a glance and the current virtual desktop,
+  and quick access, what is playing and power floating around it.
+
+The button's right-click menu has Windows' Win+X links. Prefer Windows' own Start
 menu? One setting switches back to it, and another leaves it the Windows key only. Shortcuts such as
 Win+E are untouched. While an app run as administrator is in front, Windows hides the keyboard from
 L8 Toolkit: the key opens Windows' own menu there.
@@ -206,8 +218,9 @@ beside it.
 </p>
 
 The last texts, images, screenshots and files you copied, plus a shelf: drag a file onto the
-notch, switch windows, drag it out later. Click an item to copy it again, drag it into any app,
-or pin it (`Ctrl+P`) so it stays at the head of the list. A new screenshot briefly peeks out of the
+notch, switch windows, drag it out later. They stand in a carousel: turn the mouse wheel or click
+a side card to bring it to the front, click the front card to copy it again, drag any card into an
+app, or pin it (`Ctrl+P`) so it stays at the head of the list. A new screenshot briefly peeks out of the
 notch. Copies from password managers are kept but never shown in clear, and texts that look like
 a password, an API key or a token are masked too.
 
@@ -272,11 +285,63 @@ theme and material in Settings › Status area.
 
 ---
 
+## The desktop
+
+Widgets on the wallpaper, off until you turn them on in **Settings › Desktop**. Each kind has
+several designs, and each design several sizes:
+
+| Widget | Designs |
+| --- | --- |
+| Clock | Digits, Poster (large stencil digits on the wallpaper), Time and month, Dial, Flaps, Stacked, Ring |
+| Calendar | Classic, Week, Arc, Dots, Year |
+| Weather | Right now, Sky, Next days, Dots |
+| System (CPU, memory, graphics card, network) | Rings, Curves, Lamps |
+| Drives | Bars, Ring, Blocks |
+| Battery | Cells, Ring, Level |
+| Music | Card, Photo, Disc, Glass, Bar |
+| Lyrics | Scrolling, Current line, Player and lyrics, Strip |
+| App group | Grid, Shelf, List |
+
+Two ways to show them:
+
+- **Fixed**: they sit on the desktop, always behind your windows. The shortcut hides them and shows
+  them again.
+- **On demand**: nothing on the desktop until the shortcut brings them in front of your windows.
+  `Esc`, a click beside them or another window sends them back where they came from.
+
+Either way:
+
+- **Drag them** anywhere on the grid, pull a corner to change the size, right-click for its design and options.
+  Most designs also go without their card: the text then turns white or dark to suit the wallpaper.
+  Nothing overlaps: a widget dropped on another goes to the nearest free spot.
+- **Choose what a widget shows**: the same menu turns the date, the seconds, the weather or the gauges
+  of a clock on and off, and offers eight fonts for clocks, calendars and lyrics.
+- **Lock** a widget (right-click, or the padlock while arranging) so that it is never moved by accident.
+- **Arrange the widgets** (right-click, the tray menu or Settings) adds and removes them, from a
+  carousel of every design.
+- **Groups** hold apps, folders and files: click one to open it, drag an app from a group to another
+  or onto the desktop. They only point to your files, which never move. **Tidy my desktop** makes
+  groups from what lies there, and Windows' own icons can be hidden. Right-click › **Edit the
+  group** changes its name and what it holds; the sizes with enough room show the name.
+- **Weather** needs a city, chosen in Settings › Desktop. [Open-Meteo](https://open-meteo.com) gets
+  the city you search and its coordinates, nothing else; without a city, nothing is sent.
+- **Lyrics** follow the song that plays, word by word when the song is timed that finely (otherwise the
+  pace is estimated within each line). [LRCLIB](https://lrclib.net) gets its title,
+  artist, album and length to find them; nothing is sent without a lyrics widget. Their translation is
+  off until you turn it on for a widget: the lines then go to Google Translate.
+- **Four ways to come and go**: out of the notch, from the edges, in a cascade or in a fade.
+
+They have their own colors, theme and material, and can be on one screen or on all of them. What adds
+and edits them looks like the dock.
+
+---
+
 ## Keyboard
 
 | Action | How |
 | --- | --- |
 | Open / close the notch on Search | `Alt+Space` (configurable), rest the pointer on the notch, click the tray icon, or run `l8-tools-kits.exe --toggle-search` |
+| Show / hide the desktop widgets | `Alt+Shift+Space` (configurable), or run `l8-tools-kits.exe --toggle-widgets` |
 | Switch widgets | the tabs, `Alt+←` / `Alt+→`, `Alt+1`, `Alt+2`… |
 | Settings | `Ctrl+,`, the gear in the notch, or the tray menu |
 
@@ -310,7 +375,7 @@ theme and material in Settings › Status area.
   the app name to bring the player to the front.
 - **Timer**: `Space` or `Enter` start/pause, `↑` `↓` adjust (or add/remove a minute while
   running), `Delete` stops, `Ctrl+→` skips to the next Pomodoro phase.
-- **Recents**: `←` `→` select (`Home` / `End` jump to the ends, the mouse wheel scrolls), `Enter`
+- **Recents**: `←` `→` select (`Home` / `End` jump to the ends, the mouse wheel steps), `Enter`
   copies, `Ctrl+Enter` opens, `Delete` removes, `Ctrl+P` pins.
 
 </details>
@@ -324,8 +389,8 @@ for the current user (no administrator rights). Later versions install from **Se
 The installer is not code-signed yet, so Windows SmartScreen may show "Windows protected your PC":
 choose **More info › Run anyway**.
 
-The notch is on from the start; the status area and the dock are off until you turn them on in
-Settings.
+The notch is on from the start; the status area, the dock and the desktop widgets are off until you
+turn them on in Settings.
 
 ---
 

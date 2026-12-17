@@ -1,0 +1,643 @@
+/* The music's designs. What they share comes first, then one section per design. */
+.desk-song {
+  position: absolute;
+  inset: 0;
+  /* Lights under words: present, never in the way. */
+  --ambience: 0.5;
+  isolation: isolate;
+}
+
+.desk-song__text {
+  min-width: 0;
+}
+
+.desk-song__title,
+.desk-song__artist {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.desk-song__title {
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.25;
+  letter-spacing: -0.015em;
+}
+
+.desk-song__artist {
+  font-size: 12.5px;
+  line-height: 1.35;
+  color: var(--text-2);
+}
+
+.desk-song__controls {
+  display: flex;
+  gap: 4px;
+  align-items: center;
+  justify-content: center;
+}
+
+.desk-song__controls--wide {
+  gap: 0;
+  justify-content: space-between;
+}
+
+.desk-song__row {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+}
+
+.desk-song__row > .desk-song__text {
+  flex: 1;
+}
+
+.desk-song__cover {
+  flex: none;
+  aspect-ratio: 1;
+  border-radius: var(--cover-radius, 12px);
+  background: var(--fill-3);
+}
+
+.desk-song__cover > div {
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  border-radius: inherit;
+}
+
+.desk-song__cover img,
+.desk-song__full img,
+.desk-disc__turn img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+/* ---------- Card: the cover in its own light ---------- */
+.desk-song--card {
+  --cover-radius: 16px;
+  display: flex;
+  gap: 16px;
+  align-items: center;
+  padding: 16px;
+}
+
+.desk-song--card .desk-song__cover {
+  width: 116px;
+  box-shadow: 0 14px 32px -8px color-mix(in srgb, var(--lit) 62%, transparent);
+  transition: box-shadow 500ms ease;
+}
+
+.desk-song--card[data-playing="false"] .desk-song__cover {
+  box-shadow: 0 10px 22px -12px var(--drop-shadow);
+}
+
+.desk-song--card .desk-play {
+  color: #0b0b0d;
+  background: var(--lit);
+  box-shadow: 0 6px 18px -6px var(--lit);
+}
+
+.desk-song__side {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  justify-content: space-between;
+  align-self: stretch;
+  min-width: 0;
+}
+
+.desk-song__state {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  height: 14px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--lit);
+}
+
+html[data-theme="light"] .desk-card:not([data-bare="true"]) .desk-song__state,
+html[data-theme="light"] .gallery-card .desk-song__state {
+  color: color-mix(in oklab, var(--lit), black 34%);
+}
+
+.desk-song__state .equalizer {
+  height: 11px;
+}
+
+.desk-song--card[data-size="small"] {
+  flex-direction: column;
+  gap: 0;
+  align-items: stretch;
+  justify-content: space-between;
+  padding: 15px;
+}
+
+.desk-song--card[data-size="small"] .desk-song__cover {
+  --cover-radius: 11px;
+  width: 50px;
+}
+
+.desk-song--card[data-size="small"] .desk-song__row {
+  align-items: flex-start;
+  justify-content: space-between;
+}
+
+.desk-song--card[data-size="small"] .desk-song__title,
+.desk-song--glass[data-size="small"] .desk-song__title {
+  font-size: 13.5px;
+}
+
+.desk-song--card[data-size="small"] .desk-song__artist,
+.desk-song--glass[data-size="small"] .desk-song__artist {
+  font-size: 12px;
+}
+
+.desk-song--card[data-size="large"] {
+  --cover-radius: 22px;
+  gap: 24px;
+  padding: 22px;
+}
+
+.desk-song--card[data-size="large"] .desk-song__cover {
+  width: 184px;
+  box-shadow: 0 20px 48px -8px color-mix(in srgb, var(--lit) 70%, transparent);
+}
+
+.desk-song--card[data-size="large"] .desk-song__title {
+  font-size: 24px;
+  line-height: 1.15;
+  letter-spacing: -0.03em;
+}
+
+.desk-song--card[data-size="large"] .desk-song__artist {
+  margin-top: 1px;
+  font-size: 13.5px;
+}
+
+.desk-song--card[data-size="large"] .desk-play {
+  width: 44px;
+  height: 44px;
+}
+
+/* ---------- Photo: the cover is the card ---------- */
+/* Its words stay white in both themes. */
+.desk-song--photo {
+  --text-1: #fff;
+  --text-2: rgb(255 255 255 / 0.82);
+  --text-3: rgb(255 255 255 / 0.66);
+  --fill-2: rgb(255 255 255 / 0.16);
+  --fill-4: rgb(255 255 255 / 0.2);
+  color: #fff;
+}
+
+.desk-song--photo .progress,
+.desk-song--photo .desk-switch {
+  --media-glow: #fff;
+  --lit: #fff;
+}
+
+.desk-song__full {
+  position: absolute;
+  inset: 0;
+  background: #1b1b1f;
+}
+
+.desk-song__full::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background:
+    linear-gradient(to top, rgb(8 9 14 / 0.86), rgb(8 9 14 / 0.5) 46%, transparent 82%),
+    linear-gradient(to bottom, rgb(8 9 14 / 0.34), transparent 34%);
+}
+
+.desk-song__source {
+  position: absolute;
+  top: 12px;
+  right: 14px;
+  left: 14px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 11.5px;
+  font-weight: 600;
+}
+
+.desk-song__source .desk-app__icon {
+  width: 20px;
+  height: 20px;
+}
+
+/* Better nothing than the icon of an unknown file. */
+.desk-song__source .desk-app__icon svg {
+  display: none;
+}
+
+.desk-song__source > span:last-child:not(.desk-app__icon) {
+  margin-left: auto;
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: rgb(8 9 14 / 0.4);
+}
+
+.desk-song--photo .desk-song__foot {
+  position: absolute;
+  right: 14px;
+  bottom: 10px;
+  left: 14px;
+}
+
+.desk-song--photo .desk-song__row {
+  justify-content: space-between;
+}
+
+.desk-song--photo .desk-play {
+  width: 40px;
+  height: 40px;
+  border-radius: 13px;
+  color: #fff;
+  background: rgb(255 255 255 / 0.24);
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.16);
+}
+
+.desk-song__line {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  margin: 4px -6px 0;
+}
+
+.desk-song__line .progress {
+  flex: 1;
+  margin: 0;
+}
+
+.desk-song--photo[data-size="small"] .desk-song__foot {
+  right: 12px;
+  bottom: 12px;
+}
+
+.desk-song--photo[data-size="small"] .desk-song__row {
+  gap: 8px;
+}
+
+.desk-song--photo[data-size="small"] .desk-song__title {
+  font-size: 13.5px;
+}
+
+.desk-song--photo[data-size="small"] .desk-song__artist {
+  font-size: 12px;
+}
+
+.desk-song--photo[data-size="small"] .desk-play {
+  width: 34px;
+  height: 34px;
+  border-radius: 11px;
+}
+
+.desk-song--photo[data-size="large"] .desk-song__foot {
+  right: 18px;
+  bottom: 14px;
+  left: 18px;
+}
+
+.desk-song--photo[data-size="large"] .desk-song__source {
+  top: 16px;
+  right: 18px;
+  left: 18px;
+  font-size: 12px;
+}
+
+.desk-song--photo[data-size="large"] .desk-song__source .desk-app__icon {
+  width: 26px;
+  height: 26px;
+}
+
+.desk-song--photo[data-size="large"] .desk-song__title {
+  font-size: 22px;
+  letter-spacing: -0.025em;
+}
+
+.desk-song--photo[data-size="large"] .desk-song__artist {
+  font-size: 14px;
+}
+
+.desk-song--photo[data-size="large"] .desk-play {
+  width: 50px;
+  height: 50px;
+  border-radius: 16px;
+}
+
+.desk-song--photo[data-size="large"] .desk-song__line {
+  margin-top: 10px;
+}
+
+.desk-song--photo[data-size="large"] .desk-song__full::after {
+  background:
+    linear-gradient(to top, rgb(8 9 14 / 0.84), rgb(8 9 14 / 0.42) 32%, transparent 58%),
+    linear-gradient(to bottom, rgb(8 9 14 / 0.3), transparent 24%);
+}
+
+/* ---------- Disc: a record half out of the card ---------- */
+.desk-song--disc {
+  --disc: 276px;
+  --disc-x: 50%;
+  --disc-y: 40px;
+  overflow: hidden;
+  font-family: var(--font-mono);
+}
+
+.desk-disc {
+  position: absolute;
+  top: calc(var(--disc-y) - var(--disc) / 2);
+  left: calc(var(--disc-x) - var(--disc) / 2);
+  width: var(--disc);
+  height: var(--disc);
+  border-radius: 999px;
+  box-shadow: 0 10px 30px -10px rgb(0 0 0 / 0.5);
+}
+
+.desk-disc__turn {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  border-radius: inherit;
+  background: #1b1b1f;
+  animation: desk-disc-turn 14s linear infinite;
+}
+
+.desk-song[data-playing="false"] .desk-disc__turn {
+  animation-play-state: paused;
+}
+
+@keyframes desk-disc-turn {
+  to {
+    transform: rotate(1turn);
+  }
+}
+
+/* The light does not turn with the record. */
+.desk-disc__shine {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: conic-gradient(
+    from 20deg,
+    transparent 0 8%,
+    rgb(255 255 255 / 0.28) 14%,
+    transparent 21% 48%,
+    rgb(255 255 255 / 0.2) 58%,
+    transparent 66%
+  );
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.16);
+}
+
+/* The clear ring around the hole, then the hole: the card shows through it. */
+.desk-disc__hub {
+  position: absolute;
+  inset: calc(50% - var(--disc) * 0.115);
+  border-radius: 999px;
+  background: radial-gradient(
+    circle,
+    var(--ink-1) 0 44%,
+    rgb(255 255 255 / 0.62) 45% 50%,
+    rgb(255 255 255 / 0.26) 51% 96%,
+    transparent 98%
+  );
+  box-shadow: 0 0 0 1px rgb(255 255 255 / 0.3);
+}
+
+/* The keys are on the record, once the pointer is on the card. */
+.desk-disc__keys {
+  position: absolute;
+  top: 102px;
+  left: var(--disc-x);
+  padding: 4px 6px;
+  border-radius: 999px;
+  color: #fff;
+  background: rgb(10 11 16 / 0.66);
+  opacity: 0;
+  transform: translate(-50%, 4px);
+  transition:
+    opacity 150ms ease,
+    transform 200ms var(--ease-out);
+}
+
+.desk-disc__keys .transport-button {
+  --text-1: #fff;
+  --ink-1: #0b0b0d;
+  --fill-2: rgb(255 255 255 / 0.16);
+}
+
+.desk-song--disc:hover .desk-disc__keys,
+.desk-disc__keys:focus-within {
+  opacity: 1;
+  transform: translate(-50%, 0);
+}
+
+.desk-song--disc .desk-song__foot {
+  position: absolute;
+  right: 22px;
+  bottom: 18px;
+  left: 22px;
+}
+
+.desk-song--disc .desk-song__title {
+  font-size: 17px;
+  font-weight: 700;
+  letter-spacing: -0.04em;
+}
+
+.desk-song--disc .desk-song__artist {
+  font-size: 12.5px;
+  letter-spacing: -0.03em;
+}
+
+.desk-song--disc .equalizer {
+  height: 11px;
+  margin-bottom: 6px;
+}
+
+.desk-song--disc .equalizer__bar {
+  background: var(--text-1);
+}
+
+.desk-song--disc .desk-track {
+  --track-played: var(--text-1);
+  display: flex;
+  flex-direction: column-reverse;
+  margin-top: 6px;
+}
+
+.desk-song--disc[data-size="medium"] {
+  --disc: 212px;
+  --disc-x: 26px;
+  --disc-y: 50%;
+}
+
+.desk-song--disc[data-size="medium"] .desk-disc__keys {
+  top: calc(50% - 21px);
+  left: 72px;
+}
+
+.desk-song--disc[data-size="medium"] .desk-song__foot {
+  right: 18px;
+  bottom: 16px;
+  left: 148px;
+}
+
+.desk-song--disc[data-size="medium"] .desk-song__title {
+  font-size: 15.5px;
+}
+
+.desk-song--disc[data-size="small"] {
+  --disc: 138px;
+  --disc-y: 20px;
+}
+
+.desk-song--disc[data-size="small"] .desk-disc__keys {
+  top: 38px;
+}
+
+.desk-song--disc[data-size="small"] .desk-disc__keys .transport-button {
+  width: 28px;
+  height: 28px;
+}
+
+.desk-song--disc[data-size="small"] .desk-song__foot {
+  right: 14px;
+  bottom: 8px;
+  left: 14px;
+}
+
+.desk-song--disc[data-size="small"] .desk-song__title {
+  font-size: 13.5px;
+}
+
+.desk-song--disc[data-size="small"] .desk-song__artist {
+  font-size: 11.5px;
+}
+
+.desk-song--disc[data-size="small"] .desk-track {
+  margin-top: 1px;
+}
+
+/* ---------- Glass ---------- */
+.desk-song--glass {
+  --cover-radius: 11px;
+  --track-played: var(--text-1);
+  --track-rest: color-mix(in srgb, var(--text-1) 24%, transparent);
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  padding: 14px 18px 10px;
+}
+
+.desk-song--glass .desk-song__cover {
+  width: 42px;
+  box-shadow: 0 6px 16px -6px rgb(0 0 0 / 0.4);
+}
+
+/* No disc under the play key: on glass, everything is drawn in the same ink. */
+.desk-song--glass .desk-play {
+  color: var(--text-1);
+  background: none;
+  box-shadow: none;
+}
+
+.desk-song--glass .desk-track__times {
+  color: var(--text-2);
+}
+
+.desk-song--glass .desk-song__controls--wide {
+  justify-content: center;
+  gap: 26px;
+}
+
+.desk-song--glass[data-size="small"] {
+  padding: 14px 15px 10px;
+}
+
+.desk-song--glass[data-size="small"] .desk-song__row {
+  justify-content: space-between;
+}
+
+.desk-song--glass[data-size="large"] {
+  --cover-radius: 16px;
+  padding: 22px 24px 16px;
+}
+
+.desk-song--glass[data-size="large"] .desk-song__row {
+  gap: 16px;
+}
+
+.desk-song--glass[data-size="large"] .desk-song__cover {
+  width: 64px;
+}
+
+.desk-song--glass[data-size="large"] .desk-song__title {
+  font-size: 20px;
+  letter-spacing: -0.025em;
+}
+
+.desk-song--glass[data-size="large"] .desk-song__artist {
+  font-size: 14px;
+}
+
+.desk-song--glass[data-size="large"] .desk-track__times {
+  font-size: 12.5px;
+}
+
+.desk-song--glass[data-size="large"] .desk-song__controls--wide {
+  justify-content: space-between;
+  gap: 0;
+}
+
+.desk-song--glass[data-size="large"] .transport-button {
+  width: 44px;
+  height: 44px;
+}
+
+/* ---------- Bar: one row ---------- */
+.desk-song--bar {
+  --cover-radius: 11px;
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  padding: 0 12px;
+}
+
+.desk-song--bar .desk-song__cover {
+  width: 44px;
+}
+
+.desk-song--bar .desk-song__text {
+  flex: 1;
+}
+
+.desk-song--bar .desk-song__title {
+  font-size: 13.5px;
+}
+
+.desk-song--bar .desk-song__artist {
+  font-size: 12px;
+}
+
+.desk-song--bar .desk-song__controls {
+  gap: 0;
+}
+
+.desk-song--bar .desk-waveform {
+  margin: 0 6px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .desk-disc__turn {
+    animation: none;
+  }
+}

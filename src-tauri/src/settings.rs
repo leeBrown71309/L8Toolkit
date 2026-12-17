@@ -11,6 +11,7 @@ use crate::platform;
 use crate::quick_accent::{AccentLanguage, AccentTrigger};
 
 pub const DEFAULT_SPOTLIGHT_HOTKEY: &str = "Alt+Space";
+pub const DEFAULT_DESKTOP_HOTKEY: &str = "Alt+Shift+Space";
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
@@ -253,6 +254,32 @@ pub enum StartMenuKind {
     Windows,
 }
 
+/// Percent. Keep in sync with `start-panel-group.tsx`.
+const START_IMAGE_MIN_SCALE: u16 = 50;
+const START_IMAGE_MAX_SCALE: u16 = 200;
+const START_IMAGE_DEFAULT_SCALE: u16 = 100;
+
+/// How L8's Start panel is laid out.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum StartLayout {
+    /// One wide panel between a top bar, a card of actions and the recent apps.
+    #[default]
+    Dashboard,
+    /// A smaller panel with separate pieces floating around it.
+    Floating,
+}
+
+/// What stands in the middle of the dashboard.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum StartCenter {
+    #[default]
+    Widgets,
+    /// A picture of the user's (`start_image`), widgets on each side of it.
+    Image,
+}
+
 /// L8's dock, in place of the Windows taskbar while enabled.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
@@ -282,6 +309,12 @@ pub struct DockSettings {
     /// A button opening L8 Toolkit's settings, next to Start.
     pub show_settings_button: bool,
     pub start_menu: StartMenuKind,
+    pub start_layout: StartLayout,
+    pub start_center: StartCenter,
+    /// The picture's file, best without a background (PNG, WebP).
+    pub start_image: Option<String>,
+    /// Its size, in percent of what fits the panel.
+    pub start_image_scale: u16,
     /// The Windows key alone opens L8's Start panel, not Windows' Start menu.
     pub start_windows_key: bool,
     /// The Start panel's phone card (Phone Link), for those who use it.
@@ -312,6 +345,10 @@ impl Default for DockSettings {
             show_desktops: false,
             show_settings_button: true,
             start_menu: StartMenuKind::L8,
+            start_layout: StartLayout::default(),
+            start_center: StartCenter::default(),
+            start_image: None,
+            start_image_scale: START_IMAGE_DEFAULT_SCALE,
             start_windows_key: true,
             start_show_phone: false,
             start_backdrop: true,
@@ -326,6 +363,7 @@ impl DockSettings {
     pub fn sanitized(mut self) -> Self {
         self.animation.hide_delay_ms =
             self.animation.hide_delay_ms.clamp(DOCK_MIN_HIDE_DELAY_MS, DOCK_MAX_HIDE_DELAY_MS);
+        self.start_image_scale = self.start_image_scale.clamp(START_IMAGE_MIN_SCALE, START_IMAGE_MAX_SCALE);
         self.group_size = self.group_size.clamp(DOCK_MIN_GROUP_SIZE, DOCK_MAX_GROUP_SIZE);
         let mut seen = std::collections::HashSet::new();
         self.pinned.retain(|app| !app.path.trim().is_empty() && seen.insert(app.path.to_lowercase()));
@@ -529,7 +567,7 @@ pub struct AppearanceSettings {
 }
 
 /// Bumped when stored settings need a migration (see `migrate`).
-pub const SETTINGS_SCHEMA_VERSION: u32 = 6;
+pub const SETTINGS_SCHEMA_VERSION: u32 = 7;
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
@@ -559,7 +597,115 @@ pub struct AppSettings {
     pub displays: DisplaysSettings,
     pub dock: DockSettings,
     pub status_area: StatusAreaSettings,
+    pub desktop: DesktopSettings,
     pub window_effects: WindowEffectsSettings,
+}
+
+/// How the widgets live with the windows of the other apps.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum DesktopDisplayMode {
+    /// On the desktop, always behind the windows; the shortcut hides and shows them there.
+    #[default]
+    Fixed,
+    /// Away until the shortcut brings them in front of the windows.
+    OnDemand,
+}
+
+/// How the widgets come and go.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum DesktopTransition {
+    /// Out of the notch, and back into it.
+    #[default]
+    Notch,
+    /// From the nearest side of the screen.
+    Edges,
+    /// One after the other, rising a little.
+    Cascade,
+    Fade,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum TemperatureUnit {
+    #[default]
+    Celsius,
+    Fahrenheit,
+}
+
+/// A city the user picked for the weather. Windows is never asked where the PC is.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct WeatherPlace {
+    pub name: String,
+    /// "Auvergne-Rhône-Alpes, France": tells apart cities of the same name.
+    #[serde(default)]
+    pub region: String,
+    pub latitude: f64,
+    pub longitude: f64,
+}
+
+impl WeatherPlace {
+    pub fn is_on_earth(&self) -> bool {
+        self.latitude.abs() <= 90.0 && self.longitude.abs() <= 180.0
+    }
+}
+
+/// The weather widgets'. Nothing is fetched until a city is chosen.
+#[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct WeatherSettings {
+    pub place: Option<WeatherPlace>,
+    pub unit: TemperatureUnit,
+}
+
+/// The lyrics widgets'. Whether lyrics are translated at all is up to each widget.
+#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct LyricsSettings {
+    /// Empty: the app's own language.
+    pub language: String,
+}
+
+/// The widgets on the desktop. Which ones, and where, is in a file of its
+/// own (see `desktop::layout`).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct DesktopSettings {
+    pub enabled: bool,
+    pub display_mode: DesktopDisplayMode,
+    /// Widgets on every screen, not only the primary one.
+    pub all_screens: bool,
+    pub hotkey: String,
+    /// Widgets cannot be moved or resized outside the edit mode.
+    pub locked: bool,
+    /// Explorer's desktop icons are hidden while the widgets are on.
+    pub hide_icons: bool,
+    pub weather: WeatherSettings,
+    pub lyrics: LyricsSettings,
+    /// The widgets only: what adds and edits them has the dock's.
+    pub appearance: AppearanceSettings,
+    pub transition: DesktopTransition,
+    pub speed: AnimationSpeed,
+}
+
+impl Default for DesktopSettings {
+    fn default() -> Self {
+        Self {
+            enabled: false,
+            display_mode: DesktopDisplayMode::default(),
+            all_screens: false,
+            hotkey: DEFAULT_DESKTOP_HOTKEY.to_string(),
+            locked: false,
+            hide_icons: false,
+            weather: WeatherSettings::default(),
+            lyrics: LyricsSettings::default(),
+            appearance: AppearanceSettings::default(),
+            transition: DesktopTransition::default(),
+            speed: AnimationSpeed::default(),
+        }
+    }
 }
 
 /// What moves with the windows of every app. Both draw through a function of
@@ -765,6 +911,7 @@ impl Default for AppSettings {
             displays: DisplaysSettings::default(),
             dock: DockSettings::default(),
             status_area: StatusAreaSettings::default(),
+            desktop: DesktopSettings::default(),
             window_effects: WindowEffectsSettings::default(),
         }
     }
@@ -800,6 +947,10 @@ pub fn migrate(settings: &mut AppSettings) -> bool {
     if settings.schema_version < 6 {
         // The status area has its own look from version 6: it starts with the notch's.
         settings.status_area.appearance = settings.appearance;
+    }
+    if settings.schema_version < 7 {
+        // The desktop widgets come with version 7: they start with the dock's look.
+        settings.desktop.appearance = settings.dock.appearance;
     }
     settings.schema_version = SETTINGS_SCHEMA_VERSION;
     true
@@ -963,9 +1114,25 @@ mod tests {
             ..DockSettings::default()
         };
         dock.animation.hide_delay_ms = 60_000;
+        dock.start_image_scale = 900;
         let dock = dock.sanitized();
+        assert_eq!(dock.start_image_scale, START_IMAGE_MAX_SCALE);
         assert_eq!(dock.pinned.len(), 1, "duplicates and blanks go");
         assert_eq!(dock.animation.hide_delay_ms, DOCK_MAX_HIDE_DELAY_MS);
+    }
+
+    #[test]
+    fn the_start_panel_opens_on_the_dashboard_unless_asked() {
+        let parsed: AppSettings = serde_json::from_str(r#"{"dock":{"startShowPhone":true}}"#).unwrap();
+        assert_eq!(parsed.dock.start_layout, StartLayout::Dashboard);
+        assert_eq!(parsed.dock.start_center, StartCenter::Widgets);
+        assert_eq!(parsed.dock.start_image_scale, START_IMAGE_DEFAULT_SCALE);
+        let chosen: AppSettings =
+            serde_json::from_str(r#"{"dock":{"startLayout":"floating","startCenter":"image","startImage":"C:\\a.png"}}"#)
+                .unwrap();
+        assert_eq!(chosen.dock.start_layout, StartLayout::Floating);
+        assert_eq!(chosen.dock.start_center, StartCenter::Image);
+        assert_eq!(chosen.dock.start_image.as_deref(), Some("C:\\a.png"));
     }
 
     #[test]
@@ -990,6 +1157,21 @@ mod tests {
         assert!(!parsed.appearance.compact_follows_theme, "the idle notch stays black unless asked");
         let json = serde_json::to_string(&StatusItem::Tray).unwrap();
         assert_eq!(json, "\"tray\"");
+    }
+
+    #[test]
+    fn desktop_widgets_start_off_with_the_docks_look() {
+        let mut settings: AppSettings = serde_json::from_str(
+            r#"{"schemaVersion":6,"dock":{"appearance":{"theme":"light","material":"mica"}}}"#,
+        )
+        .unwrap();
+        assert!(migrate(&mut settings));
+        assert_eq!(settings.desktop.appearance, settings.dock.appearance);
+        assert!(!settings.desktop.enabled, "an update must not put widgets on the desktop by itself");
+        assert_eq!(settings.desktop.display_mode, DesktopDisplayMode::Fixed);
+        assert!(settings.desktop.weather.place.is_none(), "no city, no request");
+        assert_eq!(settings.desktop.hotkey, DEFAULT_DESKTOP_HOTKEY);
+        assert_eq!(serde_json::to_string(&DesktopDisplayMode::OnDemand).unwrap(), "\"onDemand\"");
     }
 
     #[test]

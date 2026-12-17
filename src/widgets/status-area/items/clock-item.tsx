@@ -2,23 +2,9 @@ import { CaretLeft, CaretRight } from "@phosphor-icons/react";
 import { useMemo, useState } from "react";
 
 import { useI18n } from "../../../i18n/i18n-context";
+import { REGION, timeFormat } from "../../../shared/clock-format";
 import { PanelLink } from "../status-controls";
 import { firstDayOfWeek, isoWeek, isSameDay, monthGrid } from "./calendar";
-
-/** Windows' regional format decides 24 h or 12 h and the week's first day. */
-const REGION = typeof navigator === "undefined" ? "en-US" : navigator.language;
-
-function timeFormat(locale: string) {
-  // The app's language for words, the region for the clock style.
-  return new Intl.DateTimeFormat(`${locale}-u-hc-${usesTwelveHours() ? "h12" : "h23"}`, {
-    hour: "numeric",
-    minute: "2-digit",
-  });
-}
-
-function usesTwelveHours(): boolean {
-  return new Intl.DateTimeFormat(REGION, { hour: "numeric" }).resolvedOptions().hourCycle?.startsWith("h1") ?? false;
-}
 
 export function ClockPill({ now, showDate }: { now: Date; showDate: boolean }) {
   const { locale } = useI18n();

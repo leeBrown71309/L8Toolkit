@@ -4,6 +4,7 @@ use tauri::menu::{Menu, MenuItem, PredefinedMenuItem};
 use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
 use tauri::{AppHandle, Manager, Wry};
 
+use crate::desktop;
 use crate::i18n::{tr, tr_with, Text};
 use crate::notch::{self, OpenSource};
 use crate::settings::SettingsStore;
@@ -13,6 +14,7 @@ use crate::updates::UpdateService;
 const TRAY_ID: &str = "l8-tray";
 const MENU_OPEN_SEARCH: &str = "open-search";
 const MENU_SETTINGS: &str = "settings";
+const MENU_EDIT_WIDGETS: &str = "edit-widgets";
 const MENU_INSTALL_UPDATE: &str = "install-update";
 const MENU_QUIT: &str = "quit";
 
@@ -29,6 +31,10 @@ fn build_menu(app: &AppHandle) -> tauri::Result<Menu<Wry>> {
         let install = MenuItem::with_id(app, MENU_INSTALL_UPDATE, label, true, None::<&str>)?;
         menu.insert(&install, 2)?;
     }
+    if app.state::<SettingsStore>().read(|settings| settings.desktop.enabled) {
+        let edit = MenuItem::with_id(app, MENU_EDIT_WIDGETS, tr(language, Text::TrayEditWidgets), true, None::<&str>)?;
+        menu.insert(&edit, 1)?;
+    }
     Ok(menu)
 }
 
@@ -43,6 +49,7 @@ pub fn create(app: &AppHandle) -> tauri::Result<()> {
         .on_menu_event(|app, event| match event.id().as_ref() {
             MENU_OPEN_SEARCH => notch::open(app, OpenSource::Tray),
             MENU_SETTINGS => settings_window::open(app),
+            MENU_EDIT_WIDGETS => desktop::set_editing(app, true),
             MENU_INSTALL_UPDATE => settings_window::open_section(app, SettingsSection::Updates),
             MENU_QUIT => app.exit(0),
             other => log::warn!("Unknown tray menu item: {other}"),

@@ -1,8 +1,11 @@
+import { createPreviewDesktop, PREVIEW_WALLPAPER, PREVIEW_WEATHER } from "./preview-desktop";
+import { previewLyrics, previewTranslation } from "./preview-lyrics";
 import { createPreviewDisplays } from "./preview-displays";
 import { createPreviewDock } from "./preview-dock";
 import { previewIcon, previewIconTarget } from "./preview-icons";
 import { createPreviewRecents } from "./preview-recents";
 import { createPreviewStatusArea } from "./preview-status-area";
+import { openPreviewStart, previewStartAppearance, previewStartImage, previewStartSettings } from "./preview-start";
 import { createPreviewTimer } from "./preview-timer";
 import type { Backend, Unlisten } from "./backend";
 import type {
@@ -53,11 +56,19 @@ const PREVIEW_FILES = [
   { name: "Photos 2026", parent: "~\\Pictures", folder: true },
 ];
 
-/** Placeholder cover for the design preview: a plain gradient, no real art. */
+/** A sunset of plain shapes: no real art. */
 const PREVIEW_COVER =
   "data:image/svg+xml," +
   encodeURIComponent(
-    `<svg xmlns="http://www.w3.org/2000/svg" width="300" height="300"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#1b3a8f"/><stop offset="0.55" stop-color="#3d6fd8"/><stop offset="1" stop-color="#0d1b3d"/></linearGradient></defs><rect width="300" height="300" fill="url(#g)"/><circle cx="190" cy="120" r="54" fill="#9cc2ff" opacity="0.35"/></svg>`,
+    [
+      '<svg xmlns="http://www.w3.org/2000/svg" width="600" height="600"><defs>',
+      '<linearGradient id="sky" x2="0" y2="1"><stop stop-color="#16325c"/><stop offset=".42" stop-color="#d9703f"/>',
+      '<stop offset=".7" stop-color="#ffc46b"/></linearGradient>',
+      '<linearGradient id="near" x2="0" y2="1"><stop stop-color="#5b2f1e"/><stop offset="1" stop-color="#1c0f12"/></linearGradient>',
+      '</defs><rect width="600" height="600" fill="url(#sky)"/><circle cx="410" cy="300" r="62" fill="#ffe9b8"/>',
+      '<path d="M0 420 120 300l90 80 130-150 120 130 140-60v300H0z" fill="#a4512e"/>',
+      '<path d="M0 500l160-110 110 70 150-80 180 90v130H0z" fill="url(#near)"/></svg>',
+    ].join(""),
   );
 
 function previewTrack(): NowPlaying {
@@ -76,11 +87,13 @@ function previewTrack(): NowPlaying {
     canNext: true,
     canPrevious: true,
     canSeek: true,
+    shuffle: false,
+    repeat: "off",
   };
 }
 
 const DEFAULT_SETTINGS: AppSettings = {
-  schemaVersion: 6,
+  schemaVersion: 7,
   language: "system",
   appTheme: "dark",
   launchAtStartup: false,
@@ -112,7 +125,7 @@ const DEFAULT_SETTINGS: AppSettings = {
     enabled: false,
     allScreens: false,
     mode: "reserved",
-    appearance: { theme: "dark", material: "solid", accent: "ember", customAccent: null, surfaceColor: null, compactFollowsTheme: false },
+    appearance: previewStartAppearance({ theme: "dark", material: "solid", accent: "ember", customAccent: null, surfaceColor: null, compactFollowsTheme: false }),
     pinned: [{ path: "C:\\Apps\\Mail.exe", name: "Mail" }],
     stacks: [{ path: "C:\\Users\\you\\Downloads", name: "Downloads" }],
     iconSize: "medium",
@@ -122,6 +135,7 @@ const DEFAULT_SETTINGS: AppSettings = {
     showDesktops: true,
     showSettingsButton: true,
     startMenu: "l8",
+    ...previewStartSettings(),
     startWindowsKey: true,
     startShowPhone: false,
     runningIndicator: "dots",
@@ -140,6 +154,19 @@ const DEFAULT_SETTINGS: AppSettings = {
     appearance: { theme: "dark", material: "solid", accent: "ember", customAccent: null, surfaceColor: null, compactFollowsTheme: false },
     showShape: true,
     glow: true,
+  },
+  desktop: {
+    enabled: true,
+    displayMode: "fixed",
+    allScreens: false,
+    hotkey: "Alt+Shift+Space",
+    locked: false,
+    hideIcons: false,
+    weather: PREVIEW_WEATHER,
+    lyrics: { language: "" },
+    appearance: { theme: "dark", material: "solid", accent: "ember", customAccent: null, surfaceColor: null, compactFollowsTheme: false },
+    transition: "notch",
+    speed: "normal",
   },
   windowEffects: { genie: false, wobble: false },
   displays: {
@@ -243,7 +270,7 @@ export function createPreviewBackend(): Backend {
   const listeners = new Map<string, Set<(payload: unknown) => void>>();
   let snapshot: SettingsSnapshot = {
     settings: DEFAULT_SETTINGS,
-    status: { hotkeyError: null, appsIndexed: 214, filesIndexed: 48_213, indexingFiles: false, version: "0.2.0", devBuild: false, windowEffectsUnavailable: false },
+    status: { hotkeyError: null, desktopHotkeyError: null, appsIndexed: 214, filesIndexed: 48_213, indexingFiles: false, version: "0.2.0", devBuild: false, windowEffectsUnavailable: false },
     systemAccentColor: "#0078d4",
     effectiveLanguage: new URLSearchParams(location.search).get("lang") === "fr" ? "fr" : "en",
   };
@@ -301,9 +328,10 @@ export function createPreviewBackend(): Backend {
   const displays = createPreviewDisplays(emit);
   const dock = createPreviewDock(emit);
   const status = createPreviewStatusArea(emit);
+  const desktop = createPreviewDesktop(emit, () => snapshot.settings.desktop.displayMode);
   let eveningActive = false;
 
-  (window as unknown as { l8Preview: unknown }).l8Preview = { emit, setMedia, previewTrack, setRemoteAudio, setUpdateState, timer, recents, displays, dock, status };
+  (window as unknown as { l8Preview: unknown }).l8Preview = { emit, setMedia, previewTrack, setRemoteAudio, setUpdateState, timer, recents, displays, dock, status, desktop };
 
   return {
     search: async (query) => previewSearch(query),
@@ -315,7 +343,7 @@ export function createPreviewBackend(): Backend {
     resolveIcon: async (target) => previewIcon(target),
     notchState: async () => ({ isOpen: new URLSearchParams(location.search).get("state") === "open" }),
     notchCollapse: async () => emit("notch:closed", null),
-    getWallpaper: async () => null,
+    getWallpaper: async () => (new URLSearchParams(location.search).get("window") === "desktop" ? PREVIEW_WALLPAPER : null),
     mediaState: async () => media,
     mediaCommand: async (request) => {
       if (!media) return;
@@ -323,6 +351,8 @@ export function createPreviewBackend(): Backend {
       const position = media.playing ? media.positionMs + (now - media.updatedAtMs) : media.positionMs;
       if (request.type === "togglePlayPause") setMedia({ ...media, playing: !media.playing, positionMs: position, updatedAtMs: now });
       if (request.type === "seek") setMedia({ ...media, positionMs: request.positionMs, updatedAtMs: now });
+      if (request.type === "setShuffle") setMedia({ ...media, shuffle: request.active });
+      if (request.type === "setRepeat") setMedia({ ...media, repeat: request.mode });
       if (request.type === "next" || request.type === "previous") setMedia({ ...media, positionMs: 0, updatedAtMs: now });
     },
     mediaOpenSource: async () => console.info("[preview] open player"),
@@ -367,13 +397,16 @@ export function createPreviewBackend(): Backend {
     dockContextMenu: async (id) => console.info("[preview] dock menu", id),
     dockShowPreviews: async (id) => console.info("[preview] previews", id),
     dockHidePreviews: async () => console.info("[preview] hide the previews"),
-    dockPopoverReady: async () => undefined,
+    dockPopoverReady: async () => openPreviewStart(emit, PREVIEW_APPS.map((name) => previewResult("app", name, "Application"))),
     dockPopoverLayout: async () => undefined,
     dockPopoverClose: async () => undefined,
     dockPopoverAction: async (action) => console.info("[preview] menu action", action),
     dockPopoverJump: async (category, item) => console.info("[preview] jump", category, item),
     dockPreviewWindow: async (handle, close) => console.info("[preview] window", handle, close),
     dockStartMenu: async () => console.info("[preview] Start menu"),
+    startOpenRecent: async (id) => console.info("[preview] open the recent app", id),
+    startImage: previewStartImage,
+    startOpenSettings: async () => console.info("[preview] open the Start settings"),
     startAllApps: async () => PREVIEW_APPS.map((name) => previewResult("app", name, "Application")),
     dockStartAction: async (action) => console.info("[preview] Start action", action),
     dockDesktops: async () => console.info("[preview] desktops"),
@@ -432,6 +465,24 @@ export function createPreviewBackend(): Backend {
     statusAreaConnectWifi: (_adapter, ssid) => status.connectWifi(ssid),
     statusAreaDisconnectWifi: () => status.disconnectWifi(),
     statusAreaSetWifi: (_adapter, on) => status.setWifi(on),
+    desktopState: async () => desktop.snapshot(),
+    desktopReady: async () => desktop.ready(),
+    desktopSettled: async () => console.info("[preview] widgets settled"),
+    desktopHitArea: async () => undefined,
+    desktopSaveLayout: async (widgets) => desktop.save(widgets),
+    desktopSetEditing: async (editing) => desktop.setEditing(editing),
+    desktopSendBack: async () => desktop.sendBack(),
+    desktopItems: async () => desktop.items(),
+    desktopOpenItem: async (target) => console.info("[preview] open", target),
+    desktopOpenSettings: async () => console.info("[preview] open the widgets' settings"),
+    desktopSwellNotch: async () => undefined,
+    desktopVitals: async () => desktop.vitals(),
+    desktopDrives: async () => desktop.drives(),
+    desktopPower: async () => desktop.power(),
+    lyricsFor: async (track) => previewLyrics(track),
+    lyricsTranslate: async (lines, language) => previewTranslation(lines, language),
+    weatherForecast: async () => desktop.forecast(snapshot.settings.desktop.weather),
+    weatherSearch: async (query) => desktop.searchPlaces(query),
     recentsList: async () => recents.list(),
     displaysList: async () => displays.list(),
     displaysRefresh: async () => displays.refresh(),

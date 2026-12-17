@@ -6,6 +6,7 @@ mod apps;
 mod bluetooth;
 mod clipboard;
 mod com;
+mod desktop_level;
 mod displays;
 mod drop_zone;
 mod file_actions;
@@ -32,6 +33,7 @@ mod thumbnails;
 mod tray_host;
 mod tray_protocol;
 mod version;
+mod vitals;
 mod virtual_desktops;
 mod volume;
 mod window;
@@ -48,6 +50,7 @@ pub use clipboard::{
     write_clipboard_image, write_clipboard_text,
 };
 pub use com::enter_com;
+pub use desktop_level::{desktop_icons_visible, set_desktop_icons_visible, settle_on_desktop};
 pub use displays::{
     ddc_capabilities, ddc_get, ddc_set, internal_brightness, list_displays, set_internal_brightness, turn_off_displays,
 };
@@ -87,6 +90,7 @@ pub use thumbnails::{place_thumbnail, register_thumbnail, unregister_thumbnail, 
 pub use tray_host::{click_tray_icon, start_tray_host, stop_tray_host};
 pub use version::windows_build;
 pub use virtual_desktops::virtual_desktops;
+pub use vitals::{drives, memory_usage, network_totals, processor_times, GpuMeter};
 pub use volume::{change_master_volume, master_volume};
 pub use window::{
     cursor_position, force_foreground, foreground_window, foreground_window_class, fullscreen_foreground_rect,

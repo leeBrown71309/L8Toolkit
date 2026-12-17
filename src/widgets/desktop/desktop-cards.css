@@ -1,0 +1,791 @@
+/*
+ * The desktop's cards and what they show. The stage (motion/card-stage.ts)
+ * writes each card's place, size and opacity; nothing here moves a card.
+ * Radii stay concentric: card 24px, its tiles and covers inside 10 to 14px.
+ */
+.desk-card {
+  --card-radius: 24px;
+  position: absolute;
+  top: 0;
+  left: 0;
+  visibility: hidden;
+  touch-action: none;
+  will-change: transform;
+}
+
+.desk-card[data-tile="true"] {
+  --card-radius: 20px;
+}
+
+/* Lifted under the pointer, unfolded, or stepping back behind an unfolded group. */
+.desk-card__lift {
+  position: absolute;
+  inset: 0;
+  border-radius: var(--card-radius);
+  box-shadow:
+    0 14px 30px -14px rgb(0 0 0 / 0.5),
+    0 2px 6px -2px rgb(0 0 0 / 0.22);
+  transition:
+    transform 220ms var(--ease-out),
+    opacity 200ms var(--ease-out),
+    box-shadow 220ms var(--ease-out);
+}
+
+html[data-theme="light"] .desk-card__lift {
+  box-shadow:
+    0 14px 30px -16px rgb(0 0 0 / 0.26),
+    0 2px 6px -2px rgb(0 0 0 / 0.1);
+}
+
+.desk-card[data-open="true"],
+.desk-card[data-closing="true"] {
+  z-index: 2;
+}
+
+.desk-card[data-held="true"] {
+  z-index: 3;
+}
+
+.desk-card[data-held="true"] .desk-card__lift {
+  transform: scale(1.025);
+  box-shadow:
+    0 30px 60px -20px rgb(0 0 0 / 0.6),
+    0 6px 16px -6px rgb(0 0 0 / 0.3);
+}
+
+.desk-card[data-open="true"] .desk-card__lift {
+  box-shadow:
+    0 34px 70px -22px rgb(0 0 0 / 0.65),
+    0 6px 16px -6px rgb(0 0 0 / 0.3);
+}
+
+.desk-card[data-behind="true"] {
+  pointer-events: none;
+}
+
+.desk-card[data-behind="true"] .desk-card__lift {
+  opacity: 0;
+  transform: scale(0.95);
+}
+
+.desk-card__clip {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  border-radius: inherit;
+}
+
+/* Glass: the wallpaper, already blurred, that the card slides over. */
+.desk-card__wall {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100vw;
+  height: 100vh;
+  background-size: 100% 100%;
+  filter: saturate(var(--backdrop-saturation, 1.2));
+}
+
+.desk-card__tint {
+  position: absolute;
+  inset: 0;
+  background: var(--notch-surface);
+}
+
+html[data-theme="dark"][data-material="solid"] .desk-card__tint {
+  background: linear-gradient(to top, color-mix(in srgb, var(--ink-1), black 50%), var(--ink-1) 80px);
+}
+
+.desk-card__tint::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  opacity: var(--grain-opacity);
+  mix-blend-mode: screen;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+
+.desk-card__rim {
+  position: absolute;
+  z-index: 1;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  box-shadow:
+    inset 0 0 0 1px var(--line-2),
+    inset 0 1px 0 var(--highlight);
+  transition: box-shadow 160ms var(--ease-out);
+}
+
+/* An app held over this group: dropping it puts it in. */
+.desk-card[data-target="true"] .desk-card__rim {
+  box-shadow:
+    inset 0 0 0 2px var(--accent),
+    inset 0 0 22px -4px var(--accent-glow);
+}
+
+.desk-card__body {
+  position: absolute;
+  inset: 0;
+}
+
+/* Without its card: ink on the wallpaper, whatever the theme. White, or dark where the wallpaper is light. */
+.desk-card[data-bare="true"] .desk-card__lift,
+.desk-card[data-bare="true"] .desk-card__rim {
+  box-shadow: none;
+}
+
+.desk-card[data-bare="true"] .desk-card__wall,
+.desk-card[data-bare="true"] .desk-card__tint {
+  display: none;
+}
+
+.desk-card[data-glass="true"] .desk-card__body,
+.desk-card[data-bare="true"] .desk-card__body {
+  --text-1: #fff;
+  --text-2: rgb(255 255 255 / 0.9);
+  --text-3: rgb(255 255 255 / 0.74);
+  --text-4: rgb(255 255 255 / 0.5);
+  color: #fff;
+  text-shadow:
+    0 1px 12px rgb(0 0 0 / 0.34),
+    0 1px 2px rgb(0 0 0 / 0.22);
+}
+
+.desk-card[data-glass="true"][data-ink="dark"] .desk-card__body,
+.desk-card[data-bare="true"][data-ink="dark"] .desk-card__body {
+  --text-1: #17171b;
+  --text-2: rgb(23 23 27 / 0.8);
+  --text-3: rgb(23 23 27 / 0.62);
+  --text-4: rgb(23 23 27 / 0.38);
+  color: #17171b;
+  text-shadow: 0 0 14px rgb(255 255 255 / 0.28);
+}
+
+/* A pane of glass, whatever the other cards are made of: clear, with light running along its edge. */
+.desk-card[data-glass="true"] .desk-card__body {
+  text-shadow: none;
+}
+
+.desk-card[data-glass="true"] .desk-card__wall {
+  filter: saturate(1.5) brightness(1.04);
+}
+
+html .desk .desk-card[data-glass="true"] .desk-card__tint,
+.gallery-card__sample[data-glass] {
+  background: linear-gradient(150deg, rgb(255 255 255 / 0.26), rgb(255 255 255 / 0.06) 46%, rgb(255 255 255 / 0.16));
+}
+
+/* White words: the glass is smoked just enough for them. */
+html .desk .desk-card[data-glass="true"][data-ink="light"] .desk-card__tint,
+.gallery-card[data-ink="light"] .gallery-card__sample[data-glass] {
+  background:
+    linear-gradient(150deg, rgb(255 255 255 / 0.2), transparent 40%, rgb(255 255 255 / 0.08)),
+    rgb(22 26 46 / 0.3);
+}
+
+.desk-card[data-glass="true"] .desk-card__tint::after {
+  opacity: 0;
+}
+
+.desk-card[data-glass="true"] .desk-card__rim,
+.gallery-card__sample[data-glass] {
+  box-shadow:
+    inset 0 0 0 1px rgb(255 255 255 / 0.22),
+    inset 0 0 18px rgb(255 255 255 / 0.2);
+}
+
+.desk-card[data-glass="true"] .desk-card__rim::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  padding: 1.5px;
+  border-radius: inherit;
+  background: conic-gradient(
+    from 210deg,
+    rgb(255 255 255 / 0.9),
+    rgb(160 225 255 / 0.5) 12%,
+    rgb(255 255 255 / 0.08) 26%,
+    rgb(255 190 225 / 0.45) 44%,
+    rgb(255 255 255 / 0.85) 52%,
+    rgb(255 226 170 / 0.45) 62%,
+    rgb(255 255 255 / 0.08) 78%,
+    rgb(190 200 255 / 0.5) 90%,
+    rgb(255 255 255 / 0.9)
+  );
+  mask:
+    linear-gradient(#000 0 0) content-box exclude,
+    linear-gradient(#000 0 0);
+}
+
+.desk[data-editing="true"] .desk-card[data-bare="true"] .desk-card__rim {
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.28);
+}
+
+/* Corner grip: an arc concentric with the card's corner. */
+.desk-card__grip {
+  position: absolute;
+  z-index: 2;
+  right: -6px;
+  bottom: -6px;
+  width: 34px;
+  height: 34px;
+  cursor: nwse-resize;
+  opacity: 0;
+  touch-action: none;
+  transition: opacity 140ms ease;
+}
+
+.desk-card__grip svg {
+  position: absolute;
+  inset: 0;
+  overflow: visible;
+}
+
+.desk-card__grip path {
+  fill: none;
+  stroke: #fff;
+  stroke-width: 3.5;
+  stroke-linecap: round;
+  filter: drop-shadow(0 1px 3px rgb(0 0 0 / 0.55));
+  transition: stroke 140ms ease;
+}
+
+.desk[data-editing="true"] .desk-card__grip,
+.desk-card[data-resizing="true"] .desk-card__grip {
+  opacity: 1;
+}
+
+.desk-card[data-resizing="true"] .desk-card__grip path {
+  stroke: var(--accent);
+}
+
+.desk[data-locked="true"] .desk-card__grip,
+.desk-card[data-locked="true"] .desk-card__grip,
+.desk-card[data-open="true"] .desk-card__grip {
+  display: none;
+}
+
+.desk-card__remove,
+.desk-card__lock {
+  position: absolute;
+  z-index: 3;
+  top: -8px;
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 999px;
+  color: var(--text-1);
+  background: var(--ink-4);
+  box-shadow:
+    0 2px 8px rgb(0 0 0 / 0.4),
+    inset 0 0 0 1px var(--line-3);
+  opacity: 0;
+  visibility: hidden;
+  transform: scale(0.8);
+  transition:
+    opacity 150ms var(--ease-out),
+    transform 200ms var(--ease-out),
+    visibility 0s 150ms,
+    background-color 120ms ease;
+}
+
+.desk-card__remove {
+  left: -8px;
+}
+
+.desk-card__lock {
+  right: -8px;
+}
+
+.desk-card__lock[aria-pressed="true"] {
+  color: var(--accent-ink);
+  background: var(--accent);
+}
+
+/* A locked card has only its lock to offer. */
+.desk-card[data-locked="true"] .desk-card__remove {
+  display: none;
+}
+
+.desk[data-editing="true"] .desk-card__lock,
+.desk[data-editing="true"] .desk-card__remove {
+  opacity: 1;
+  visibility: inherit;
+  transform: none;
+  transition-delay: 0s;
+}
+
+.desk[data-editing="true"] .desk-card__lock:active,
+.desk[data-editing="true"] .desk-card__remove:active {
+  transform: scale(0.92);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .desk-card__grip:hover {
+    opacity: 1;
+  }
+
+  .desk-card__grip:hover path {
+    stroke: var(--accent);
+  }
+
+  .desk-card__remove:hover {
+    color: #fff;
+    background: #d9483b;
+  }
+
+  .desk-card[data-bare="true"]:not([data-locked="true"]):hover .desk-card__rim {
+    box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.28);
+  }
+}
+
+/* While arranging, a card is an object to move: its buttons do not answer. */
+.desk[data-editing="true"] .desk-card__body {
+  pointer-events: none;
+}
+
+/* ---------- One drawing per size, cross-faded while the card glides ---------- */
+.desk-view-slot,
+.desk-view {
+  position: absolute;
+  top: 0;
+  left: 0;
+}
+
+.desk-view-slot[data-state="entering"] {
+  transition:
+    opacity 220ms var(--ease-out) 60ms,
+    filter 220ms var(--ease-out) 60ms;
+
+  @starting-style {
+    opacity: 0;
+    filter: blur(5px);
+  }
+}
+
+.desk-view-slot[data-state="leaving"] {
+  opacity: 0;
+  filter: blur(5px);
+  pointer-events: none;
+  transition:
+    opacity 130ms var(--ease-out),
+    filter 130ms var(--ease-out);
+
+  @starting-style {
+    opacity: 1;
+    filter: none;
+  }
+}
+
+/* ---------- Clock ---------- */
+.desk-clock {
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  width: 100%;
+  height: 100%;
+  padding: 15px;
+}
+
+.desk-clock[data-size="medium"] {
+  padding: 18px;
+}
+
+/* Nothing but the time: it stands in the middle. */
+.desk-clock[data-alone] {
+  align-items: center;
+  justify-content: center;
+}
+
+.desk-clock__foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 18px;
+  margin-top: 14px;
+  font-size: 12.5px;
+  line-height: 1.3;
+  white-space: nowrap;
+  color: var(--text-2);
+}
+
+.desk-clock[data-size="medium"] .desk-clock__foot {
+  margin-top: 16px;
+  font-size: 14px;
+}
+
+.desk-clock__date {
+  display: inline-block;
+}
+
+.desk-clock__weather {
+  display: inline-flex;
+  gap: 6px;
+  align-items: center;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-1);
+}
+
+.desk-clock__date::first-letter,
+.desk-calendar__month::first-letter,
+.desk-today__weekday::first-letter,
+.desk-today__month::first-letter {
+  text-transform: uppercase;
+}
+
+.desk-dial {
+  position: absolute;
+  inset: 12px;
+}
+
+.desk-dial svg {
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+.desk-dial__tick {
+  stroke: var(--text-4);
+  stroke-width: 1.6;
+  stroke-linecap: round;
+}
+
+.desk-dial__tick[data-main="true"] {
+  stroke: var(--text-2);
+  stroke-width: 2.6;
+}
+
+.desk-dial__hand {
+  stroke: var(--text-1);
+  stroke-linecap: round;
+  transform-origin: 50px 50px;
+}
+
+.desk-dial__hand--hours {
+  stroke-width: 5;
+}
+
+.desk-dial__hand--minutes {
+  stroke-width: 3.6;
+}
+
+.desk-dial__hand--seconds {
+  stroke: var(--accent);
+  stroke-width: 1.5;
+}
+
+.desk-dial__pin {
+  fill: var(--accent);
+}
+
+/* ---------- Calendar ---------- */
+.desk-calendar {
+  width: 100%;
+  height: 100%;
+  padding: 13px 14px;
+}
+
+.desk-calendar__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 24px;
+  padding-left: 8px;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.desk-calendar__month {
+  display: inline-block;
+  font-family: var(--widget-font, inherit);
+  font-weight: var(--widget-weight, 600);
+}
+
+.desk-calendar__week {
+  padding-right: 8px;
+  font-size: 11.5px;
+  font-weight: 500;
+  color: var(--text-3);
+}
+
+.desk-calendar__nav {
+  display: flex;
+  gap: 2px;
+}
+
+.desk-calendar__row {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+}
+
+.desk-calendar__row span {
+  display: grid;
+  place-items: center;
+  border-radius: 9px;
+  font-size: 12.5px;
+  font-variant-numeric: tabular-nums;
+}
+
+.desk-calendar__row--names {
+  height: 18px;
+  margin: 5px 0 3px;
+}
+
+.desk-calendar__row--names span {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--text-3);
+}
+
+.desk-calendar__row span[data-out] {
+  color: var(--text-4);
+}
+
+.desk-calendar__row span[data-today] {
+  font-weight: 650;
+  color: var(--accent-ink);
+  background: var(--accent);
+}
+
+.desk-today {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  height: 100%;
+  padding: 14px 15px;
+}
+
+.desk-today__weekday {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--accent-strong);
+}
+
+.desk-today__day {
+  margin-top: auto;
+  margin-left: -4px;
+  font-family: var(--widget-font, inherit);
+  font-size: calc(64px * var(--widget-scale, 1));
+  font-weight: var(--widget-weight, 600);
+  font-variant-numeric: tabular-nums;
+  line-height: 0.95;
+  letter-spacing: -0.05em;
+}
+
+.desk-today__month {
+  margin-top: 8px;
+  font-size: 12.5px;
+  color: var(--text-2);
+}
+
+/* ---------- Nothing playing ---------- */
+.desk-music-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: flex-end;
+  width: 100%;
+  height: 100%;
+  padding: 14px 16px;
+}
+
+.desk-music-empty svg {
+  margin-bottom: auto;
+  color: var(--text-4);
+}
+
+/* One row: the note beside the words. */
+.desk-music-empty[data-slim] {
+  flex-direction: row;
+  gap: 12px;
+  align-items: center;
+  justify-content: flex-start;
+}
+
+.desk-music-empty[data-slim] svg {
+  margin-bottom: 0;
+}
+
+.desk-music-empty__title {
+  font-size: 13.5px;
+  font-weight: 600;
+}
+
+.desk-music-empty__hint {
+  margin-top: 3px;
+  font-size: 12.5px;
+  color: var(--text-3);
+}
+
+/* ---------- App groups ---------- */
+.desk-group {
+  position: absolute;
+  inset: 0;
+}
+
+.desk-group__name {
+  position: absolute;
+  top: 11px;
+  right: 14px;
+  left: 15px;
+  overflow: hidden;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.4;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--text-2);
+  transition: opacity 160ms var(--ease-out);
+}
+
+.desk-group[data-mode="small"] .desk-group__name {
+  opacity: 0;
+}
+
+.desk-group__empty {
+  position: absolute;
+  inset: 34px 12px 12px;
+  display: grid;
+  place-items: center;
+  font-size: 12px;
+  text-align: center;
+  color: var(--text-3);
+}
+
+.desk-group[data-design="shelf"] .desk-group__name {
+  opacity: 0;
+}
+
+.desk-group[data-design="shelf"] .desk-group__empty {
+  inset: 0;
+}
+
+/* Laid out at full size, placed and scaled down: icons glide between modes. */
+.desk-app {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 44px;
+  height: 44px;
+  touch-action: none;
+  transform-origin: 0 0;
+  transition:
+    transform 380ms var(--ease-drawer),
+    opacity 220ms var(--ease-out);
+}
+
+.desk-app[data-carried="true"] {
+  opacity: 0.22;
+}
+
+.desk-group[data-mode="small"] .desk-app {
+  pointer-events: none;
+}
+
+.desk-app__icon {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 100%;
+  color: var(--text-3);
+  transition: transform 160ms var(--ease-out);
+}
+
+.desk-app__icon img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  filter: drop-shadow(0 2px 4px rgb(0 0 0 / 0.3));
+}
+
+.desk-app__name {
+  position: absolute;
+  top: 49px;
+  left: 50%;
+  width: 70px;
+  margin-left: -35px;
+  overflow: hidden;
+  font-size: 11px;
+  line-height: 1.25;
+  text-align: center;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--text-2);
+  opacity: 0;
+  transition: opacity 180ms var(--ease-out);
+}
+
+.desk-group[data-mode="open"] .desk-app__name,
+.desk-group[data-mode="large"] .desk-app__name {
+  opacity: 1;
+}
+
+/* Beside its icon, at the scale the icon is drawn at (about 0.62). */
+.desk-group[data-design="list"] .desk-app__name {
+  top: 50%;
+  left: 60px;
+  margin: 0;
+  font-size: 20px;
+  text-align: left;
+  color: var(--text-1);
+  opacity: 1;
+  transform: translateY(-50%);
+}
+
+.desk-group__more {
+  position: absolute;
+  top: 0;
+  left: 0;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 13px;
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--text-2);
+  background: var(--fill-3);
+  box-shadow: inset 0 0 0 1px var(--line-2);
+  transform-origin: 0 0;
+  transition:
+    transform 380ms var(--ease-drawer),
+    opacity 160ms var(--ease-out),
+    background-color 120ms ease;
+}
+
+.desk-group__more[data-on="false"] {
+  opacity: 0;
+  pointer-events: none;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .desk-app:hover .desk-app__icon {
+    transform: scale(1.07);
+  }
+
+  .desk-group__more:hover {
+    color: var(--text-1);
+    background: var(--fill-4);
+  }
+}
+
+/* After the hover rule: the press wins. */
+.desk-app:active .desk-app__icon {
+  transform: scale(0.94);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .desk-app,
+  .desk-group__more {
+    transition: opacity 160ms ease;
+  }
+
+  .desk-card[data-held="true"] .desk-card__lift,
+  .desk-card[data-behind="true"] .desk-card__lift {
+    transform: none;
+  }
+}

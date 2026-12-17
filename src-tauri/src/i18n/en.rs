@@ -50,6 +50,7 @@ pub fn text(text: Text) -> &'static str {
 
         Text::TrayOpenSearch => "Open search",
         Text::TraySettings => "Settings…",
+        Text::TrayEditWidgets => "Edit the desktop widgets",
         Text::TrayInstallUpdate => "Install update {version}…",
         Text::TrayQuit => "Quit L8 Toolkit",
 

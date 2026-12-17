@@ -6,9 +6,10 @@ use tauri::{AppHandle, Emitter, Manager};
 
 use crate::appearance;
 use crate::audio::{self, AudioVisualizer};
+use crate::desktop;
 use crate::dock;
 use crate::fullscreen_pause;
-use crate::hotkey;
+use crate::hotkey::{self, HotkeyAction};
 use crate::i18n::Language;
 use crate::indexer;
 use crate::notch;
@@ -50,7 +51,10 @@ pub fn apply_on_startup(app: &AppHandle) {
     let settings = app.state::<SettingsStore>().get();
     if settings.spotlight.enabled {
         // A failure is recorded in the hotkey state and shown in Settings.
-        let _ = hotkey::register_spotlight(app, &settings.spotlight.hotkey);
+        let _ = hotkey::register(app, HotkeyAction::Spotlight, &settings.spotlight.hotkey);
+    }
+    if settings.desktop.enabled {
+        let _ = hotkey::register(app, HotkeyAction::DesktopWidgets, &settings.desktop.hotkey);
     }
     spawn_autostart_sync(app, settings.launch_at_startup);
     appearance::apply(app);
@@ -76,13 +80,17 @@ pub fn apply(app: &AppHandle, requested: AppSettings) -> Result<SettingsSnapshot
     let previous = store.get();
     let mut next = requested;
     next.spotlight.hotkey = next.spotlight.hotkey.trim().to_string();
+    next.desktop.hotkey = next.desktop.hotkey.trim().to_string();
     next.timer = next.timer.sanitized();
     next.recents = next.recents.sanitized();
     next.displays = next.displays.sanitized();
     next.dock = next.dock.sanitized();
     next.status_area = next.status_area.sanitized();
 
-    apply_spotlight_shortcut(app, &previous, &mut next);
+    let spotlight = (previous.spotlight.enabled, previous.spotlight.hotkey.as_str());
+    apply_shortcut(app, HotkeyAction::Spotlight, spotlight, next.spotlight.enabled, &mut next.spotlight.hotkey);
+    let widgets = (previous.desktop.enabled, previous.desktop.hotkey.as_str());
+    apply_shortcut(app, HotkeyAction::DesktopWidgets, widgets, next.desktop.enabled, &mut next.desktop.hotkey);
 
     if next.launch_at_startup != previous.launch_at_startup {
         if let Err(error) = crate::autostart::sync(app, next.launch_at_startup) {
@@ -96,11 +104,12 @@ pub fn apply(app: &AppHandle, requested: AppSettings) -> Result<SettingsSnapshot
     let themes_changed = next.appearance != previous.appearance
         || next.dock.appearance != previous.dock.appearance
         || next.status_area.appearance != previous.status_area.appearance
+        || next.desktop.appearance != previous.desktop.appearance
         || next.app_theme != previous.app_theme;
     if themes_changed {
         appearance::apply(app);
     }
-    if next.language != previous.language {
+    if next.language != previous.language || next.desktop.enabled != previous.desktop.enabled {
         tray::refresh_menu(app);
     }
     if !next.spotlight.enabled {
@@ -126,6 +135,9 @@ pub fn apply(app: &AppHandle, requested: AppSettings) -> Result<SettingsSnapshot
     if next.status_area != previous.status_area {
         status_area::settings_changed(app, &previous.status_area);
     }
+    if next.desktop != previous.desktop {
+        desktop::settings_changed(app, &previous.desktop);
+    }
     let (effects, effects_before) = (next.window_effects, previous.window_effects);
     if effects != effects_before
         || next.dock.enabled != previous.dock.enabled
@@ -148,19 +160,25 @@ pub fn apply(app: &AppHandle, requested: AppSettings) -> Result<SettingsSnapshot
     Ok(snapshot)
 }
 
-/// Keeps the previous shortcut when the new one cannot be registered; the
-/// error stays visible through `AppStatus::hotkey_error`.
-fn apply_spotlight_shortcut(app: &AppHandle, previous: &AppSettings, next: &mut AppSettings) {
-    if !next.spotlight.enabled {
-        hotkey::unregister_spotlight(app);
+/// Takes or releases an action's shortcut after a change. Keeps the previous
+/// one when the new one cannot be registered; the error stays visible through
+/// `AppStatus`.
+fn apply_shortcut(
+    app: &AppHandle,
+    action: HotkeyAction,
+    (was_enabled, previous): (bool, &str),
+    enabled: bool,
+    wanted: &mut String,
+) {
+    if !enabled {
+        hotkey::unregister(app, action);
         return;
     }
-    let shortcut_changed = next.spotlight.hotkey != previous.spotlight.hotkey;
-    let re_enabled = !previous.spotlight.enabled;
-    if !(shortcut_changed || re_enabled) {
+    let shortcut_changed = wanted.as_str() != previous;
+    if was_enabled && !shortcut_changed {
         return;
     }
-    if hotkey::register_spotlight(app, &next.spotlight.hotkey).is_err() && shortcut_changed {
-        next.spotlight.hotkey = previous.spotlight.hotkey.clone();
+    if hotkey::register(app, action, wanted).is_err() && shortcut_changed {
+        *wanted = previous.to_string();
     }
 }

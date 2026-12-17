@@ -269,6 +269,18 @@ pub fn force_foreground(_handle: isize) {}
 
 pub fn raise_window(_handle: isize) {}
 
+pub fn settle_on_desktop(_handle: isize) -> bool {
+    false
+}
+
+pub fn desktop_icons_visible() -> Option<bool> {
+    None
+}
+
+pub fn set_desktop_icons_visible(_visible: bool) -> Result<(), String> {
+    unsupported()
+}
+
 pub fn remove_window_frame(_handle: isize) {}
 
 /// No taskbar to give back here: the guard has nothing to wait for.
@@ -497,6 +509,35 @@ pub fn set_app_mute(_id: &str, _muted: bool) -> Result<(), String> {
 
 pub fn memory_load() -> Option<u8> {
     None
+}
+
+pub fn processor_times() -> Option<crate::platform::ProcessorTimes> {
+    None
+}
+
+pub fn memory_usage() -> Option<crate::platform::MemoryUsage> {
+    None
+}
+
+pub fn network_totals() -> Option<crate::platform::NetworkTotals> {
+    None
+}
+
+pub fn drives() -> Vec<crate::platform::DriveUsage> {
+    Vec::new()
+}
+
+/// Not read on this system: nothing ever makes one.
+pub enum GpuMeter {}
+
+impl GpuMeter {
+    pub fn open() -> Option<Self> {
+        None
+    }
+
+    pub fn read(&self) -> Option<f32> {
+        match *self {}
+    }
 }
 
 pub fn uptime_ms() -> u64 {

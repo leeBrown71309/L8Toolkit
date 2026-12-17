@@ -141,6 +141,13 @@ export interface DockSettings {
   showSettingsButton: boolean;
   /** What the Start button opens: L8's Start panel or Windows' Start menu. */
   startMenu: StartMenuKind;
+  startLayout: StartLayout;
+  /** What stands in the middle of the dashboard layout. */
+  startCenter: StartCenter;
+  /** The picture's file, best without a background (PNG, WebP). */
+  startImage: string | null;
+  /** Its size, in percent of what fits the panel. */
+  startImageScale: number;
   /** The Windows key alone opens L8's Start panel, not Windows' Start menu. */
   startWindowsKey: boolean;
   runningIndicator: RunningIndicator;
@@ -176,6 +183,187 @@ export interface StatusAreaSettings {
   showShape: boolean;
   /** A faint light along the pill's lower edge. */
   glow: boolean;
+}
+
+/** Always behind the windows, or away until the shortcut brings them in front. */
+export type DesktopDisplayMode = "fixed" | "onDemand";
+
+/** How the desktop widgets come and go. */
+export type DesktopTransition = "notch" | "edges" | "cascade" | "fade";
+
+export type TemperatureUnit = "celsius" | "fahrenheit";
+
+/** A city picked for the weather. */
+export interface WeatherPlace {
+  name: string;
+  /** "Auvergne-Rhône-Alpes, France". */
+  region: string;
+  latitude: number;
+  longitude: number;
+}
+
+export interface WeatherSettings {
+  /** null: no city yet, and nothing is asked to the weather service. */
+  place: WeatherPlace | null;
+  unit: TemperatureUnit;
+}
+
+export interface LyricsSettings {
+  /** The language lyrics are translated into; empty: the app's. */
+  language: string;
+}
+
+/** The desktop widgets' settings; the widgets themselves are in DesktopSnapshot. */
+export interface DesktopSettings {
+  enabled: boolean;
+  displayMode: DesktopDisplayMode;
+  /** Widgets on every screen, not only the primary one. */
+  allScreens: boolean;
+  hotkey: string;
+  /** Widgets cannot be moved or resized outside the edit mode. */
+  locked: boolean;
+  /** Explorer's desktop icons are hidden while the widgets are on. */
+  hideIcons: boolean;
+  weather: WeatherSettings;
+  lyrics: LyricsSettings;
+  /** The widgets only: what adds and edits them looks like the dock. */
+  appearance: AppearanceSettings;
+  transition: DesktopTransition;
+  speed: AnimationSpeed;
+}
+
+export type WidgetKind =
+  | "clock"
+  | "calendar"
+  | "weather"
+  | "system"
+  | "storage"
+  | "battery"
+  | "music"
+  | "lyrics"
+  | "group";
+
+/** What a design can show or leave out (which ones it has: widget-kinds.ts). */
+export type WidgetPart = "date" | "seconds" | "weather" | "gauges" | "translation";
+
+/** What each one covers depends on the kind and its design (widget-kinds.ts). */
+export type WidgetSize = "small" | "medium" | "wide" | "large" | "huge";
+
+/** An app, a folder or a file a group opens. It is only referred to, never moved. */
+export interface GroupItem {
+  name: string;
+  target: string;
+  /** What its icon is read from, when it is not `target`. */
+  icon?: string;
+}
+
+/** A widget and its place on the grid of its screen. */
+export interface DesktopWidget {
+  id: string;
+  kind: WidgetKind;
+  size: WidgetSize;
+  column: number;
+  row: number;
+  /** One of the kind's designs (widget-kinds.ts); empty: its first one. */
+  design: string;
+  /** Without its card, written on the wallpaper. */
+  bare: boolean;
+  /** Neither moved, resized nor removed by a drag or a stray click, even in the edit mode. */
+  locked: boolean;
+  /** One of the fonts of layout/fonts.ts; empty: the design's own. */
+  font: string;
+  /** The parts switched on or off by hand; the others follow the design. */
+  parts: Partial<Record<WidgetPart, boolean>>;
+  /** A group's name. */
+  name: string;
+  items: GroupItem[];
+}
+
+/** Where the widgets should be now. */
+export interface DesktopStage {
+  shown: boolean;
+  /** Above the other windows. */
+  front: boolean;
+  editing: boolean;
+}
+
+export interface DesktopSnapshot {
+  /** null: this screen never had widgets. */
+  widgets: DesktopWidget[] | null;
+  stage: DesktopStage;
+  /** Height taken at the bottom by the dock or the taskbar (CSS px). */
+  bottomInset: number;
+  primary: boolean;
+}
+
+/** How busy the PC is right now. */
+export interface Vitals {
+  /** Share of the processor in use, 0 to 100. */
+  cpu: number;
+  /** Physical memory, in bytes. */
+  memory: { used: number; total: number } | null;
+  /** null where Windows does not count it. */
+  gpu: number | null;
+  /** Bytes per second. */
+  network: { down: number; up: number };
+  uptimeMinutes: number;
+}
+
+/** A drive and what is left on it, in bytes. */
+export interface DriveUsage {
+  /** "C:". */
+  letter: string;
+  /** Empty when the drive has no name. */
+  label: string;
+  free: number;
+  total: number;
+  /** The one Windows runs from. */
+  system: boolean;
+}
+
+export type Sky = "clear" | "partlyCloudy" | "cloudy" | "fog" | "drizzle" | "rain" | "snow" | "storm";
+
+export interface HourWeather {
+  atMs: number;
+  temperature: number;
+  sky: Sky;
+  daylight: boolean;
+}
+
+export interface DayWeather {
+  atMs: number;
+  high: number;
+  low: number;
+  sky: Sky;
+  /** Percent; null when the forecast does not say. */
+  rainChance: number | null;
+}
+
+export interface Forecast {
+  place: string;
+  /** The place's own time zone (IANA name): its hours and days are read in it. */
+  timeZone: string;
+  unit: TemperatureUnit;
+  updatedAtMs: number;
+  now: {
+    temperature: number;
+    feelsLike: number;
+    sky: Sky;
+    daylight: boolean;
+    humidity: number;
+    /** km/h. */
+    wind: number;
+  };
+  hours: HourWeather[];
+  /** Today first. */
+  days: DayWeather[];
+}
+
+/** Something lying on the user's Desktop. */
+export interface DesktopItem {
+  name: string;
+  path: string;
+  kind: "app" | "folder" | "file";
 }
 
 export interface BatteryDetails {
@@ -451,6 +639,13 @@ export interface DesktopView {
 
 export type StartMenuKind = "l8" | "windows";
 
+/**
+ * How L8's Start panel is laid out: one wide panel between a top bar, a card
+ * of actions and the recent apps, or a smaller one with pieces floating around.
+ */
+export type StartLayout = "dashboard" | "floating";
+export type StartCenter = "widgets" | "image";
+
 /** How the dock marks the apps with open windows. */
 export type RunningIndicator = "dots" | "dashes" | "line";
 
@@ -476,11 +671,29 @@ export interface DesktopsGlance {
   currentName: string | null;
 }
 
+/** The Start panel's picture, as Rust read it. */
+export interface StartImageFile {
+  /** A data URL. */
+  source: string;
+  /** GIF, animated WebP or PNG: only drawn while the panel is open. */
+  animated: boolean;
+}
+
+export interface RecentApp {
+  id: string;
+  name: string;
+  executable: string;
+  /** It has a window open: choosing it brings that window forward. */
+  running: boolean;
+}
+
 /** What L8's Start panel opens with. */
 export interface StartOverview {
   userName: string | null;
   /** Pinned first (from the notch's search), then the most used. */
   frequent: SearchResult[];
+  /** The apps worked in last, most recent first. */
+  recent: RecentApp[];
   system: SystemGlance;
   desktops: DesktopsGlance;
 }
@@ -703,6 +916,7 @@ export interface AppSettings {
   displays: DisplaysSettings;
   dock: DockSettings;
   statusArea: StatusAreaSettings;
+  desktop: DesktopSettings;
   windowEffects: WindowEffectsSettings;
 }
 
@@ -724,6 +938,8 @@ export interface DockIcon {
 
 export interface AppStatus {
   hotkeyError: string | null;
+  /** Same for the desktop widgets' shortcut. */
+  desktopHotkeyError: string | null;
   appsIndexed: number;
   filesIndexed: number;
   indexingFiles: boolean;
@@ -761,13 +977,52 @@ export interface NowPlaying {
   canNext: boolean;
   canPrevious: boolean;
   canSeek: boolean;
+  /** null: the player has no such thing to switch. */
+  shuffle: boolean | null;
+  repeat: RepeatMode | null;
 }
+
+/** What starts again: nothing, the track, the whole list. */
+export type RepeatMode = "off" | "track" | "list";
 
 export type PlaybackRequest =
   | { type: "togglePlayPause" }
   | { type: "next" }
   | { type: "previous" }
-  | { type: "seek"; positionMs: number };
+  | { type: "seek"; positionMs: number }
+  | { type: "setShuffle"; active: boolean }
+  | { type: "setRepeat"; mode: RepeatMode };
+
+export interface LyricLine {
+  /** When it is sung, from the start of the track; 0 when the lyrics are not timed. */
+  atMs: number;
+  /** Empty between two verses. */
+  text: string;
+  /** When each word is sung; empty when only the line is timed. */
+  words: LyricWord[];
+}
+
+export interface LyricWord {
+  atMs: number;
+  endMs: number;
+  /** With the space that follows it. */
+  text: string;
+}
+
+export interface Lyrics {
+  /** Each line comes with its time. */
+  synced: boolean;
+  instrumental: boolean;
+  lines: LyricLine[];
+}
+
+/** What lyrics are looked for with. */
+export interface TrackQuery {
+  title: string;
+  artist: string;
+  album: string;
+  durationMs: number;
+}
 
 export type WidgetTab = "search" | "music" | "timer" | "recents" | "displays";
 

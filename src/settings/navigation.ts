@@ -14,7 +14,7 @@ import {
 import type { ComponentType } from "react";
 
 import type { MessageKey } from "../i18n/messages/en";
-import { DockGlyph, NotchGlyph, StatusGlyph } from "./components/nav-glyphs";
+import { DesktopGlyph, DockGlyph, NotchGlyph, StatusGlyph } from "./components/nav-glyphs";
 
 export type SectionKey =
   | "general"
@@ -31,6 +31,9 @@ export type SectionKey =
   | "statusArea"
   | "statusAppearance"
   | "dock"
+  | "desktop"
+  | "desktopAppearance"
+  | "desktopAnimations"
   | "updates";
 
 /** Phosphor icons and the custom glyphs share this shape. */
@@ -44,7 +47,7 @@ export interface NavigationItem {
   captionKey?: MessageKey;
 }
 
-export type NavigationGroupKey = "notch" | "statusArea" | "dock";
+export type NavigationGroupKey = "notch" | "statusArea" | "dock" | "desktop";
 
 /** Features grouped by where they live on screen; each group folds. */
 export interface NavigationGroup {
@@ -89,6 +92,16 @@ export const NAVIGATION_GROUPS: NavigationGroup[] = [
       { key: "dock", labelKey: "nav.dock", icon: DockGlyph },
       { key: "dockAppearance", labelKey: "nav.dockAppearance", icon: Palette },
       { key: "dockAnimations", labelKey: "nav.dockAnimations", icon: Sparkle },
+    ],
+  },
+  {
+    key: "desktop",
+    labelKey: "nav.group.desktop",
+    icon: DesktopGlyph,
+    items: [
+      { key: "desktop", labelKey: "nav.desktop", icon: DesktopGlyph },
+      { key: "desktopAppearance", labelKey: "nav.desktopAppearance", icon: Palette },
+      { key: "desktopAnimations", labelKey: "nav.desktopAnimations", icon: Sparkle },
     ],
   },
 ];

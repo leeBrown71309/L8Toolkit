@@ -17,6 +17,7 @@ const NAVIGATE_EVENT: &str = "settings:navigate";
 pub enum SettingsSection {
     Updates,
     Dock,
+    Desktop,
 }
 
 impl SettingsSection {
@@ -24,6 +25,7 @@ impl SettingsSection {
         match self {
             SettingsSection::Updates => "updates",
             SettingsSection::Dock => "dock",
+            SettingsSection::Desktop => "desktop",
         }
     }
 }

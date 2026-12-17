@@ -1,0 +1,221 @@
+/* How busy the PC is: its designs. */
+
+/* ---------- Rings ---------- */
+.desk-rings {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 20px;
+}
+
+.desk-rings__gauge {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  align-items: center;
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1;
+  color: var(--text-2);
+}
+
+.desk-rings__gauge .desk-ring {
+  width: 80px;
+}
+
+.desk-rings__gauge strong {
+  font-size: 25px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.04em;
+  color: var(--text-1);
+}
+
+/* Two gauges on a desktop without a counted graphics card. */
+.desk-rings[data-size="medium"]:not(:has(.desk-rings__gauge:nth-child(3))) {
+  justify-content: space-evenly;
+}
+
+.desk-rings[data-size="small"] {
+  flex-direction: column;
+  justify-content: space-between;
+  padding: 13px 14px 13px;
+}
+
+.desk-rings__outer {
+  width: 98px;
+}
+
+.desk-rings__outer > .desk-ring__center {
+  position: absolute;
+  inset: 12.5px;
+}
+
+.desk-rings__inner {
+  width: 100%;
+}
+
+.desk-rings__inner:not([data-alert]) .desk-ring__level {
+  stroke: var(--text-1);
+}
+
+.desk-rings__legend {
+  display: flex;
+  justify-content: space-between;
+  width: 100%;
+  font-size: 11px;
+  font-weight: 500;
+  line-height: 1;
+  color: var(--text-2);
+}
+
+.desk-rings__legend b {
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-1);
+}
+
+.desk-rings__legend [data-key="cpu"] b {
+  color: var(--accent-strong);
+}
+
+/* ---------- Curves ---------- */
+.desk-graph {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+}
+
+.desk-graph[data-size="small"] {
+  grid-template-columns: 1fr;
+}
+
+.desk-graph__panel {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  overflow: hidden;
+}
+
+.desk-graph__panel:nth-child(even) {
+  box-shadow: inset 1px 0 0 var(--line-1);
+}
+
+.desk-graph__panel:nth-child(n + 3) {
+  border-top: 1px solid var(--line-1);
+}
+
+.desk-graph__head {
+  position: relative;
+  z-index: 1;
+  padding: 13px 14px 0 16px;
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1.25;
+  color: var(--text-2);
+}
+
+.desk-graph__head > * {
+  display: block;
+}
+
+.desk-graph__head b {
+  margin-top: 1px;
+  font-size: 25px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.1;
+  letter-spacing: -0.04em;
+  white-space: nowrap;
+  color: var(--text-1);
+}
+
+.desk-graph__head small {
+  overflow: hidden;
+  font-size: 11px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--text-3);
+}
+
+.desk-graph[data-size="large"] .desk-graph__head b {
+  font-size: 22px;
+}
+
+.desk-graph__head b svg {
+  margin: 0 3px 0 -2px;
+  vertical-align: -1px;
+  color: var(--accent);
+}
+
+.desk-graph__head small svg {
+  vertical-align: -1px;
+}
+
+.desk-graph__plot {
+  position: relative;
+  flex: 1;
+  margin-top: 8px;
+}
+
+/* ---------- Lamps ---------- */
+.desk-lamps {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 17px;
+  justify-content: center;
+  padding: 0 20px;
+}
+
+.desk-lamps__gauge {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  font-size: 12.5px;
+  line-height: 1;
+}
+
+.desk-lamps__gauge span {
+  width: 30px;
+  font-weight: 500;
+  color: var(--text-2);
+}
+
+.desk-lamps__gauge b {
+  width: 38px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+.desk-lamps[data-size="small"] {
+  flex-direction: row;
+  gap: 15px;
+  justify-content: space-between;
+  padding: 15px 18px 14px;
+}
+
+.desk-lamps[data-size="small"] .desk-lamps__gauge {
+  flex: 1;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.desk-lamps[data-size="small"] .desk-lamps__gauge :is(b, span) {
+  width: auto;
+  text-align: center;
+}
+
+.desk-lamps[data-size="small"] .desk-lamps__gauge b {
+  font-size: 14px;
+}
+
+.desk-lamps[data-size="small"] .desk-lamps__gauge span {
+  font-size: 11px;
+}

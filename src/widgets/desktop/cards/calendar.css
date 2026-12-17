@@ -1,0 +1,515 @@
+/* The calendar's designs. The classic page is in desktop-cards.css. */
+
+/* The titles take the widget's own font (see fontStyle in widget-view.tsx). */
+.desk-font {
+  display: contents;
+}
+
+/* ---------- The week ---------- */
+.desk-week {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  padding: 13px 12px 12px;
+}
+
+.desk-week__title {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  padding: 0 7px;
+  font-family: var(--widget-font, inherit);
+  font-size: calc(36px * var(--widget-scale, 1));
+  font-weight: var(--widget-weight, 500);
+  line-height: 1.1;
+  letter-spacing: -0.045em;
+}
+
+.desk-week__title span::first-letter,
+.desk-week__days small::first-letter,
+.desk-month-dots__date b::first-letter,
+.desk-month-dots__date small::first-letter {
+  text-transform: uppercase;
+}
+
+.desk-week__title b {
+  font-weight: inherit;
+  font-variant-numeric: tabular-nums;
+  color: var(--accent);
+}
+
+.desk-week__days {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+}
+
+.desk-week__days > span {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  align-items: center;
+  padding: 7px 0 8px;
+  border-radius: 12px;
+  font-size: 15px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.1;
+}
+
+.desk-week__days small {
+  display: block;
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--text-3);
+}
+
+.desk-week__days [data-out] {
+  color: var(--text-3);
+}
+
+.desk-week__days [data-today] {
+  color: var(--accent-ink);
+  text-shadow: none;
+  background: var(--accent);
+}
+
+.desk-week__days [data-today] small {
+  color: inherit;
+  opacity: 0.72;
+}
+
+/* ---------- The month in dots ---------- */
+.desk-month-dots {
+  --dot: 13px;
+  --dot-gap: 7px;
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 16px 20px 16px 18px;
+}
+
+.desk-month-dots__date {
+  display: flex;
+  flex-direction: column;
+  align-self: stretch;
+  justify-content: space-between;
+}
+
+.desk-month-dots__date strong {
+  margin-left: -3px;
+  font-family: var(--widget-font, var(--font-display));
+  font-size: calc(92px * var(--widget-scale, 1));
+  font-weight: var(--widget-weight, 800);
+  font-variant-numeric: tabular-nums;
+  line-height: 0.78;
+}
+
+.desk-month-dots__date b,
+.desk-month-dots__date small {
+  display: block;
+  font-size: 13px;
+  line-height: 1.35;
+}
+
+.desk-month-dots__date b {
+  font-weight: 600;
+}
+
+.desk-month-dots__date small {
+  color: var(--text-2);
+}
+
+.desk-month-dots__grid {
+  display: grid;
+  grid-template-columns: repeat(7, var(--dot));
+  gap: var(--dot-gap);
+}
+
+.desk-month-dots__grid i {
+  width: var(--dot);
+  height: var(--dot);
+  border-radius: 999px;
+}
+
+.desk-month-dots__grid [data-state="past"] {
+  background: var(--text-1);
+}
+
+.desk-month-dots__grid [data-state="today"] {
+  background: var(--accent);
+}
+
+.desk-month-dots__grid [data-state="coming"] {
+  box-shadow: inset 0 0 0 1.5px var(--text-4);
+}
+
+.desk-month-dots[data-size="small"] {
+  --dot: 9px;
+  --dot-gap: 5.5px;
+  flex-direction: column;
+  align-items: flex-start;
+  padding: 14px 15px 15px;
+}
+
+.desk-month-dots[data-size="small"] .desk-month-dots__date {
+  flex-direction: row;
+  align-items: baseline;
+}
+
+.desk-month-dots[data-size="small"] .desk-month-dots__date strong {
+  font-size: calc(38px * var(--widget-scale, 1));
+}
+
+.desk-month-dots[data-size="small"] .desk-month-dots__grid {
+  align-self: center;
+}
+
+.desk-month-dots[data-size="large"] {
+  --dot: 26px;
+  --dot-gap: 12px;
+  flex-direction: column;
+  align-items: stretch;
+  padding: 22px 24px 24px;
+}
+
+.desk-month-dots[data-size="large"] .desk-month-dots__date {
+  flex-direction: row-reverse;
+  align-items: flex-start;
+}
+
+.desk-month-dots[data-size="large"] .desk-month-dots__date strong {
+  font-size: calc(66px * var(--widget-scale, 1));
+}
+
+.desk-month-dots[data-size="large"] .desk-month-dots__date b,
+.desk-month-dots[data-size="large"] .desk-month-dots__date small {
+  font-size: 17px;
+}
+
+.desk-month-dots[data-size="large"] .desk-month-dots__grid {
+  align-self: center;
+}
+
+/* ---------- The year ---------- */
+.desk-year {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  padding: 14px 18px 14px;
+}
+
+.desk-year__head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+}
+
+.desk-year__head b {
+  font-family: var(--widget-font, inherit);
+  font-size: calc(24px * var(--widget-scale, 1));
+  font-weight: var(--widget-weight, 600);
+  letter-spacing: -0.035em;
+}
+
+.desk-year__head span {
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--accent-strong);
+}
+
+.desk-year__weeks {
+  display: grid;
+  grid-template-columns: repeat(13, 1fr);
+  row-gap: 5px;
+  justify-items: center;
+}
+
+.desk-year__weeks i {
+  width: 11px;
+  height: 11px;
+  border-radius: 999px;
+  background: var(--fill-4);
+}
+
+.desk-year__weeks [data-state="past"] {
+  background: var(--text-1);
+}
+
+.desk-year__weeks [data-state="now"] {
+  background: var(--accent);
+}
+
+.desk-year__left {
+  font-size: 12.5px;
+  line-height: 1;
+  color: var(--text-2);
+}
+
+.desk-year[data-size="small"] {
+  padding: 15px;
+}
+
+.desk-year[data-size="small"] .desk-year__head {
+  flex-direction: column;
+  gap: 5px;
+}
+
+.desk-year[data-size="small"] .desk-year__head b {
+  font-size: 21px;
+}
+
+.desk-year[data-size="small"] .desk-year__head span {
+  font-size: 13px;
+}
+
+.desk-year[data-size="small"] .desk-year__weeks {
+  row-gap: 4.5px;
+  margin: 0 -1px;
+}
+
+.desk-year[data-size="small"] .desk-year__weeks i {
+  width: 6.5px;
+  height: 6.5px;
+}
+
+/* ---------- The days on an arc ---------- */
+/* Its own light, turned away from the accent: white words read on it in both themes. */
+.desk-arc {
+  --from: oklch(from var(--accent) 0.5 calc(max(c, 0.09) * 1.15) calc(h - 52));
+  --to: oklch(from var(--accent) 0.64 max(c, 0.09) h);
+  --text-1: #fff;
+  --text-2: rgb(255 255 255 / 0.84);
+  --text-3: rgb(255 255 255 / 0.7);
+  --fill-2: rgb(255 255 255 / 0.16);
+
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  overflow: hidden;
+  color: #fff;
+  background:
+    radial-gradient(ellipse 80% 60% at 84% 104%, var(--to), transparent 78%),
+    radial-gradient(ellipse 70% 60% at 8% 4%, oklch(from var(--from) calc(l + 0.06) c calc(h - 24)), transparent 80%),
+    linear-gradient(165deg, var(--from), color-mix(in oklab, var(--from), var(--to) 70%));
+}
+
+.desk-arc__title {
+  font-family: var(--widget-font, inherit);
+  font-size: calc(var(--title) * var(--widget-scale, 1));
+  font-weight: var(--widget-weight, 600);
+  font-variant-numeric: lining-nums;
+  line-height: 1;
+  letter-spacing: -0.04em;
+  white-space: nowrap;
+}
+
+.desk-arc__days {
+  position: absolute;
+  left: 50%;
+}
+
+.desk-arc__days svg {
+  position: absolute;
+  top: 0;
+  left: 0;
+  overflow: visible;
+}
+
+.desk-arc__days path {
+  fill: none;
+  stroke: rgb(255 255 255 / 0.3);
+  stroke-width: 1px;
+}
+
+.desk-arc__day {
+  position: absolute;
+  top: 0;
+  left: 0;
+  display: grid;
+  gap: 3px;
+  place-items: center;
+  align-content: center;
+  width: var(--day);
+  height: calc(var(--day) * 1.28);
+  margin: calc(var(--day) * -0.64) 0 0 calc(var(--day) * -0.5);
+  border-radius: 999px;
+  font-size: calc(var(--day) * 0.4);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+}
+
+.desk-arc__day small {
+  font-size: 0.68em;
+  font-weight: 500;
+  line-height: 1;
+  color: var(--text-3);
+}
+
+.desk-arc__day[data-today] {
+  color: #17171b;
+  background: #fff;
+  box-shadow: 0 8px 20px -8px rgb(0 0 0 / 0.5);
+}
+
+.desk-arc__day[data-today] small {
+  color: rgb(23 23 27 / 0.66);
+}
+
+.desk-arc[data-size="small"] {
+  --title: 58px;
+  --day: 8px;
+  padding-top: 15px;
+}
+
+.desk-arc__weekday {
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.2;
+  color: var(--text-2);
+}
+
+.desk-arc__weekday::first-letter {
+  text-transform: uppercase;
+}
+
+.desk-arc[data-size="small"] .desk-arc__title {
+  margin-top: 9px;
+}
+
+/* No room for numbers: a dot per day. */
+.desk-arc[data-size="small"] .desk-arc__day {
+  width: 7px;
+  height: 7px;
+  margin: -3.5px 0 0 -3.5px;
+  background: rgb(255 255 255 / 0.5);
+}
+
+.desk-arc[data-size="small"] .desk-arc__day[data-today] {
+  background: #fff;
+  box-shadow: 0 0 0 4px rgb(255 255 255 / 0.28);
+}
+
+.desk-arc[data-size="medium"] {
+  --title: 34px;
+  --day: 33px;
+  padding-top: 18px;
+}
+
+.desk-arc[data-size="large"] {
+  --title: 46px;
+  --day: 38px;
+  padding: 16px 16px 14px;
+}
+
+.desk-arc__views {
+  display: flex;
+  padding: 2px;
+  border-radius: 999px;
+  background: rgb(0 0 0 / 0.18);
+}
+
+.desk-arc__views button {
+  height: 26px;
+  padding: 0 14px;
+  border-radius: 999px;
+  font-size: 12.5px;
+  font-weight: 500;
+  color: var(--text-2);
+  transition: background-color 150ms ease;
+}
+
+.desk-arc__views [aria-checked="true"] {
+  font-weight: 600;
+  color: #17171b;
+  background: #fff;
+}
+
+.desk-arc[data-size="large"] .desk-arc__title {
+  margin-top: 26px;
+}
+
+.desk-arc[data-view="month"] .desk-arc__title {
+  --title: 27px;
+  margin-top: 15px;
+}
+
+.desk-arc__title::first-letter {
+  text-transform: uppercase;
+}
+
+.desk-arc__month {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  width: 100%;
+  margin-top: 10px;
+  text-align: center;
+}
+
+.desk-arc__month > * {
+  display: grid;
+  place-items: center;
+  justify-self: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 999px;
+  font-size: 12.5px;
+  font-style: normal;
+  font-variant-numeric: tabular-nums;
+}
+
+.desk-arc__month i {
+  height: 18px;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--text-3);
+}
+
+.desk-arc__month [data-out] {
+  opacity: 0.45;
+}
+
+.desk-arc__month [data-today] {
+  font-weight: 700;
+  color: #17171b;
+  background: #fff;
+}
+
+.desk-arc__foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  align-self: stretch;
+  margin-top: auto;
+}
+
+.desk-arc__foot .icon-button {
+  width: 28px;
+  height: 28px;
+  border-radius: 999px;
+  color: #fff;
+}
+
+.desk-arc__back {
+  padding: 5px 12px;
+  border-radius: 999px;
+  font-size: 12.5px;
+  font-weight: 500;
+  color: var(--text-2);
+  transition: background-color 150ms ease;
+}
+
+.desk-arc__back:not(:disabled) {
+  color: #fff;
+  background: var(--fill-2);
+}

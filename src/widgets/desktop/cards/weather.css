@@ -1,0 +1,568 @@
+/* The weather's designs. */
+.desk-weather__range {
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.desk-weather__range i {
+  font-style: normal;
+  color: var(--text-3);
+}
+
+/* ---------- Conditions ---------- */
+.desk-weather {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  padding: 12px 14px 13px;
+}
+
+.desk-weather__top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+}
+
+.desk-weather__place {
+  min-width: 0;
+  padding-top: 3px;
+  overflow: hidden;
+  font-size: 13px;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.desk-weather__degrees {
+  font-size: 48px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  line-height: 0.9;
+  letter-spacing: -0.055em;
+}
+
+.desk-weather__foot {
+  display: flex;
+  gap: 6px;
+  align-items: baseline;
+  justify-content: space-between;
+  font-size: 12px;
+  color: var(--text-2);
+}
+
+.desk-weather__foot > span:first-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.desk-weather[data-size="medium"] {
+  padding: 12px 18px 13px;
+}
+
+.desk-weather[data-size="large"] {
+  padding: 18px 20px 19px;
+}
+
+.desk-weather__main {
+  display: flex;
+  gap: 13px;
+  align-items: center;
+}
+
+.desk-weather__what {
+  flex: 1;
+  min-width: 0;
+  font-size: 13px;
+  line-height: 1.35;
+}
+
+.desk-weather__what > * {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.desk-weather__what b {
+  font-size: 14.5px;
+  font-weight: 600;
+}
+
+.desk-weather__what span {
+  color: var(--text-2);
+}
+
+.desk-weather[data-size="large"] .desk-weather__degrees {
+  font-size: 60px;
+}
+
+.desk-weather__facts {
+  display: flex;
+  justify-content: space-between;
+  font-size: 12px;
+  color: var(--text-2);
+}
+
+.desk-weather__facts b {
+  font-weight: 600;
+  color: var(--text-1);
+}
+
+.desk-weather__hours {
+  display: flex;
+  justify-content: space-between;
+}
+
+.desk-weather__hours > div {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  align-items: center;
+  font-size: 12.5px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.2;
+}
+
+.desk-weather__hours small {
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--text-3);
+}
+
+.desk-weather[data-size="large"] .desk-weather__hours {
+  padding: 13px 0;
+  border: solid var(--line-1);
+  border-width: 1px 0;
+}
+
+/* ---------- The sky ---------- */
+/* Its own colors, the same in both themes: day and night belong to the place. */
+.desk-sky {
+  --text-1: #fff;
+  --text-3: rgb(255 255 255 / 0.7);
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  color: #fff;
+  background: linear-gradient(170deg, #2f7fd6, #7db9ee);
+}
+
+.desk-sky[data-sky="partlyCloudy"] {
+  background: linear-gradient(170deg, #3d7fc4, #8db7dc);
+}
+
+.desk-sky[data-sky="cloudy"],
+.desk-sky[data-sky="drizzle"] {
+  background: linear-gradient(170deg, #5b7490, #93a7ba);
+}
+
+.desk-sky[data-sky="rain"] {
+  background: linear-gradient(170deg, #37506c, #68849f);
+}
+
+.desk-sky[data-sky="storm"] {
+  background: linear-gradient(170deg, #2a3047, #59648a);
+}
+
+.desk-sky[data-sky="snow"] {
+  background: linear-gradient(170deg, #5f83aa, #a3bdd6);
+}
+
+.desk-sky[data-sky="fog"] {
+  background: linear-gradient(170deg, #66737f, #98a4ad);
+}
+
+.desk-sky[data-night] {
+  background: linear-gradient(170deg, #0e1530, #2c3b6b);
+}
+
+.desk-sky[data-night]:is([data-sky="cloudy"], [data-sky="drizzle"], [data-sky="rain"], [data-sky="fog"]) {
+  background: linear-gradient(170deg, #171e30, #3b4860);
+}
+
+.desk-sky__scene {
+  position: absolute;
+  top: 0;
+  right: 0;
+  height: 100%;
+  overflow: visible;
+}
+
+.desk-sky__halo {
+  fill: rgb(255 226 150 / 0.22);
+}
+
+.desk-sky__star {
+  fill: #ffd35c;
+}
+
+.desk-sky[data-night] .desk-sky__halo {
+  fill: rgb(200 212 255 / 0.08);
+}
+
+.desk-sky[data-night] .desk-sky__star {
+  fill: #e9ecfa;
+}
+
+.desk-sky__cloud {
+  fill: #fff;
+  opacity: 0.92;
+}
+
+.desk-sky__cloud[data-far] {
+  opacity: 0.45;
+}
+
+.desk-sky:is([data-sky="rain"], [data-sky="storm"], [data-sky="cloudy"], [data-sky="drizzle"]) .desk-sky__cloud {
+  fill: #dbe3ec;
+}
+
+.desk-sky[data-night] .desk-sky__cloud {
+  fill: #8f9cbd;
+}
+
+.desk-sky__rain,
+.desk-sky__fog {
+  fill: none;
+  stroke: rgb(255 255 255 / 0.75);
+  stroke-width: 2.6;
+  stroke-linecap: round;
+}
+
+.desk-sky__fog {
+  stroke: rgb(255 255 255 / 0.38);
+  stroke-width: 9;
+}
+
+.desk-sky__text {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  padding: 14px 15px 13px;
+  text-shadow: 0 1px 8px rgb(10 20 50 / 0.3);
+}
+
+.desk-sky__text > b {
+  font-size: 13.5px;
+  font-weight: 600;
+}
+
+.desk-sky__text strong {
+  margin-top: auto;
+  font-size: 46px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+  letter-spacing: -0.055em;
+}
+
+.desk-sky__foot {
+  display: flex;
+  gap: 8px;
+  justify-content: space-between;
+  margin-top: 3px;
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1.3;
+}
+
+.desk-sky__foot > span:first-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.desk-sky[data-size="small"] .desk-sky__scene {
+  right: -14px;
+  top: -20px;
+}
+
+/* Alone in the sky, the sun or the moon is shown whole. */
+.desk-sky[data-size="small"][data-sky="clear"] .desk-sky__scene {
+  right: -2px;
+  top: -12px;
+}
+
+/* The small card writes over the drawing: it steps back at the bottom. */
+.desk-sky[data-size="small"] .desk-sky__scene {
+  mask-image: linear-gradient(to bottom, black 52%, rgb(0 0 0 / 0.16) 78%);
+}
+
+.desk-sky[data-size="medium"] .desk-sky__text {
+  padding: 16px 18px 15px;
+}
+
+.desk-sky[data-size="medium"] .desk-sky__text > b {
+  font-size: 15px;
+}
+
+.desk-sky[data-size="medium"] .desk-sky__text strong {
+  font-size: 62px;
+}
+
+.desk-sky[data-size="medium"] .desk-sky__foot {
+  justify-content: flex-start;
+  font-size: 13px;
+}
+
+.desk-sky[data-size="medium"] .desk-sky__scene {
+  right: 8px;
+}
+
+/* ---------- The next days ---------- */
+.desk-days {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 2px;
+  padding: 10px;
+}
+
+.desk-days__day {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px 0 9px;
+  border-radius: 14px;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.1;
+}
+
+.desk-days__day b {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-2);
+}
+
+.desk-days__day b::first-letter,
+.desk-ranges__row b::first-letter {
+  text-transform: uppercase;
+}
+
+.desk-days__day strong {
+  margin-bottom: -5px;
+  font-size: 16px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+}
+
+.desk-days__day span {
+  font-size: 12.5px;
+  color: var(--text-3);
+}
+
+.desk-days__day[data-today] {
+  background: var(--fill-4);
+}
+
+.desk-days__day[data-today] b {
+  color: var(--text-1);
+}
+
+.desk-day-rows {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  padding: 18px 20px 16px;
+}
+
+.desk-day-rows__head {
+  display: flex;
+  gap: 10px;
+  align-items: baseline;
+  justify-content: space-between;
+  margin-bottom: 8px;
+  font-size: 13px;
+  color: var(--text-2);
+}
+
+.desk-day-rows__head b {
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--text-1);
+}
+
+.desk-day-rows .desk-ranges {
+  flex: 1;
+}
+
+.desk-ranges {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+}
+
+.desk-ranges__row {
+  display: grid;
+  grid-template-columns: 82px 26px 30px 1fr 30px;
+  gap: 6px;
+  align-items: center;
+  height: 31px;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+
+.desk-ranges__row b {
+  overflow: hidden;
+  font-weight: 500;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.desk-ranges__row span {
+  text-align: right;
+  color: var(--text-3);
+}
+
+.desk-ranges__row strong {
+  font-weight: 600;
+  text-align: right;
+}
+
+.desk-ranges__row > i {
+  position: relative;
+  height: 5px;
+  border-radius: 999px;
+  background: var(--fill-4);
+}
+
+.desk-ranges__row > i > i {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  border-radius: inherit;
+  background: var(--accent);
+}
+
+.desk-weather .desk-ranges__row {
+  height: 27px;
+}
+
+/* ---------- In dots ---------- */
+.desk-dotted {
+  position: absolute;
+  inset: 0;
+}
+
+.desk-dotted__text {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  padding: 14px 15px;
+}
+
+.desk-dotted__text strong {
+  font-size: 30px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  line-height: 0.9;
+  letter-spacing: -0.05em;
+}
+
+.desk-dotted__text b,
+.desk-dotted__text small {
+  display: block;
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1.3;
+}
+
+.desk-dotted__text small {
+  color: var(--text-2);
+}
+
+.desk-dotted[data-size="small"] .desk-dotted__text {
+  gap: 9px;
+  align-items: flex-start;
+  justify-content: space-between;
+}
+
+.desk-dotted[data-size="small"] .desk-dotted__text span {
+  text-align: right;
+}
+
+.desk-dotted[data-size="small"] .desk-dots-sky {
+  position: absolute;
+  right: 12px;
+  bottom: 12px;
+  left: 12px;
+}
+
+.desk-dotted[data-size="medium"] .desk-dotted__text {
+  flex-direction: column;
+  padding: 18px 20px 16px;
+}
+
+.desk-dotted[data-size="medium"] .desk-dotted__text strong {
+  margin-bottom: auto;
+  font-size: 58px;
+}
+
+.desk-dotted[data-size="medium"] .desk-dotted__text b {
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.desk-dotted[data-size="medium"] .desk-dotted__text small,
+.desk-dotted[data-size="medium"] .desk-weather__range {
+  font-size: 13px;
+}
+
+.desk-dotted[data-size="medium"] .desk-dots-sky {
+  position: absolute;
+  top: 18px;
+  right: 18px;
+  height: 112px;
+}
+
+/* ---------- No weather yet ---------- */
+.desk-weather-empty {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  padding: 14px 15px;
+}
+
+.desk-weather-empty svg {
+  margin-bottom: auto;
+  color: var(--text-4);
+}
+
+.desk-weather-empty b {
+  font-size: 13.5px;
+  font-weight: 600;
+  line-height: 1.3;
+}
+
+.desk-weather-empty span {
+  margin-top: 3px;
+  font-size: 12.5px;
+  color: var(--text-3);
+}
+
+.desk-weather-empty__button {
+  height: 28px;
+  margin-top: 8px;
+  padding: 0 14px;
+  border-radius: 999px;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--accent-ink);
+  background: var(--accent);
+  transition: transform 140ms var(--ease-out);
+}
+
+.desk-weather-empty__button:active {
+  transform: scale(0.97);
+}

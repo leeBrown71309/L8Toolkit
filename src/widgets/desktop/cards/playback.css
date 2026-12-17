@@ -1,0 +1,143 @@
+/* Buttons and progress lines shared by the music and the lyrics cards. */
+.desk-playback {
+  /* An average of the cover is always a little dull: brought back to a color that glows. */
+  --lit: oklch(from var(--media-glow, var(--media-neutral)) max(l, 0.7) calc(c * 1.45) h);
+}
+
+.desk-playback .transport-button {
+  flex: none;
+  width: 30px;
+  height: 30px;
+}
+
+.desk-playback .desk-play {
+  width: 34px;
+  height: 34px;
+}
+
+.desk-switch {
+  color: var(--text-3);
+}
+
+/* On: in the cover's color, with a dot under it as the dock has for a running app. */
+.desk-switch[aria-pressed="true"] {
+  color: var(--lit);
+}
+
+.desk-switch[aria-pressed="true"]::after {
+  content: "";
+  position: absolute;
+  bottom: 2px;
+  left: calc(50% - 1.5px);
+  width: 3px;
+  height: 3px;
+  border-radius: 999px;
+  background: currentColor;
+}
+
+/* ---------- Straight line ---------- */
+.desk-track__times {
+  display: flex;
+  justify-content: space-between;
+  font-size: 11px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.2;
+  color: var(--text-3);
+}
+
+.desk-track__hit {
+  position: relative;
+  display: flex;
+  align-items: center;
+  height: 14px;
+  outline: none;
+  touch-action: none;
+}
+
+.desk-track[data-seekable="true"] .desk-track__hit,
+.desk-waveform[data-seekable="true"] .desk-waveform__hit {
+  cursor: pointer;
+}
+
+.desk-track__line {
+  flex: 1;
+  height: 3px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: var(--track-rest, var(--fill-4));
+}
+
+.desk-track__line i {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--track-played, var(--lit));
+  transform: scaleX(var(--share));
+  transform-origin: 0 50%;
+}
+
+.desk-track[data-look="groove"] .desk-track__hit {
+  height: 20px;
+}
+
+.desk-track[data-look="groove"] .desk-track__line {
+  height: 7px;
+}
+
+.desk-track__knob {
+  position: absolute;
+  top: 50%;
+  left: calc(var(--share) * (100% - 22px));
+  width: 22px;
+  height: 14px;
+  margin-top: -7px;
+  border-radius: 999px;
+  background: #fff;
+  box-shadow:
+    0 1px 5px rgb(0 0 0 / 0.34),
+    inset 0 0 0 0.5px rgb(0 0 0 / 0.12);
+  transition: transform 140ms var(--ease-out);
+}
+
+.desk-track[data-dragging="true"] .desk-track__knob {
+  transform: scale(1.14);
+}
+
+.desk-track__hit:focus-visible .desk-track__line,
+.desk-waveform__hit:focus-visible {
+  outline: 2px solid var(--lit);
+  outline-offset: 3px;
+}
+
+/* ---------- Sound wave ---------- */
+.desk-waveform__hit {
+  position: relative;
+  display: grid;
+  border-radius: 4px;
+  outline: none;
+  touch-action: none;
+}
+
+.desk-waveform__hit svg {
+  grid-area: 1 / 1;
+  display: block;
+}
+
+.desk-waveform__hit path {
+  fill: none;
+  stroke-width: 2.6px;
+  stroke-linecap: round;
+}
+
+.desk-waveform__all {
+  stroke: color-mix(in srgb, var(--lit) 22%, var(--fill-4));
+}
+
+.desk-waveform__played {
+  stroke: var(--lit);
+}
+
+.desk-waveform .desk-track__times {
+  margin-top: 4px;
+}

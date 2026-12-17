@@ -1,0 +1,221 @@
+/* How full the drives are: its designs. */
+.desk-drive__name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--text-2);
+}
+
+.desk-drive__name b {
+  font-weight: 650;
+  color: var(--text-1);
+}
+
+.desk-drive__bar {
+  height: 8px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: var(--fill-4);
+}
+
+.desk-drive__bar i {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--accent);
+}
+
+.desk-drive__bar[data-alert] i {
+  background: var(--alert);
+}
+
+/* ---------- Bars ---------- */
+.desk-bars {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 15px;
+  justify-content: center;
+  padding: 0 20px;
+}
+
+.desk-bars__line {
+  display: flex;
+  gap: 10px;
+  justify-content: space-between;
+  margin-bottom: 6px;
+  font-size: 12.5px;
+  line-height: 1.1;
+}
+
+.desk-bars__line > span:last-child {
+  flex: none;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-2);
+}
+
+.desk-bars[data-size="small"] {
+  gap: 18px;
+  padding: 0 15px;
+}
+
+.desk-bars[data-size="small"] .desk-bars__line {
+  flex-direction: column;
+  gap: 3px;
+  margin-bottom: 8px;
+}
+
+/* ---------- Ring ---------- */
+.desk-drive-ring {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  gap: 20px;
+  align-items: center;
+  padding: 0 20px 0 18px;
+}
+
+.desk-drive-ring .desk-ring {
+  width: 112px;
+}
+
+.desk-drive-ring strong {
+  font-size: 24px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+  letter-spacing: -0.045em;
+}
+
+.desk-drive-ring small {
+  margin-top: 4px;
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1;
+  color: var(--text-2);
+}
+
+.desk-drive-ring__list {
+  flex: 1;
+  min-width: 0;
+}
+
+.desk-drive-ring__list > div {
+  display: flex;
+  flex-direction: column;
+  padding: 6px 0;
+  font-size: 12.5px;
+  line-height: 1.3;
+}
+
+.desk-drive-ring__list > div + div {
+  border-top: 1px solid var(--line-1);
+}
+
+.desk-drive-ring__list > div > span:last-child {
+  font-variant-numeric: tabular-nums;
+  color: var(--text-2);
+}
+
+.desk-drive-ring[data-size="small"] {
+  flex-direction: column;
+  gap: 0;
+  justify-content: space-between;
+  padding: 13px 10px 12px;
+}
+
+.desk-drive-ring[data-size="small"] .desk-ring {
+  width: 98px;
+}
+
+.desk-drive-ring[data-size="small"] strong {
+  font-size: 22px;
+}
+
+.desk-drive-ring__free {
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.2;
+  color: var(--text-2);
+}
+
+/* ---------- Blocks ---------- */
+.desk-blocks {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  gap: 26px;
+  padding: 14px 15px 13px;
+}
+
+.desk-blocks__drive {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  justify-content: space-between;
+  min-width: 0;
+  line-height: 1;
+}
+
+.desk-blocks__head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  font-size: 15px;
+  font-variant-numeric: tabular-nums;
+}
+
+.desk-blocks__head b {
+  font-weight: 650;
+}
+
+.desk-blocks__head span {
+  font-weight: 600;
+  color: var(--accent-strong);
+}
+
+.desk-blocks__grid {
+  display: grid;
+  grid-template-columns: repeat(10, 1fr);
+  gap: 3px;
+}
+
+.desk-blocks__grid i {
+  height: 9px;
+  border-radius: 2.5px;
+  background: var(--fill-4);
+}
+
+.desk-blocks__grid i[data-full] {
+  background: var(--accent);
+}
+
+.desk-blocks__drive[data-alert] .desk-blocks__grid i[data-full] {
+  background: var(--alert);
+}
+
+.desk-blocks__drive[data-alert] .desk-blocks__head span {
+  color: var(--alert);
+}
+
+.desk-blocks__drive small {
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-2);
+}
+
+.desk-storage-empty {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: space-between;
+  padding: 14px 15px;
+  font-size: 13px;
+}
+
+.desk-storage-empty svg {
+  color: var(--text-4);
+}
