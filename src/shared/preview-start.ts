@@ -16,10 +16,14 @@ import type {
  * the middle (`&image=none`: not chosen yet; `&image=test.gif`: that file of
  * `preview-icons.local/`), `&scale=150` its size. `&material=acrylic`,
  * `&theme=light`, `&surface=4a1424` and `&phone` change the rest.
+ * Console: `l8Preview.start.close()` and `l8Preview.start.open()` play its motions again.
  */
 
 const DOCK_HEIGHT = 70;
-const START_GENERATION = 1;
+/** Each opening is a new popover, as when Rust shows it again. */
+let startGeneration = 0;
+/** The popover closes its card this long before Rust would empty it. */
+const START_CLOSE_MS = 420;
 
 /** A cut-out figure, transparent all around, standing in for the user's picture. */
 const PREVIEW_START_IMAGE = `data:image/svg+xml;utf8,${encodeURIComponent(`
@@ -112,6 +116,15 @@ export function openPreviewStart(emit: (event: string, payload: unknown) => void
     dockHeight: DOCK_HEIGHT,
     backdrop: { dim: true, stage: PREVIEW_WALLPAPER, frost: frosted ? PREVIEW_WALLPAPER : null },
   };
-  emit("dock-popover:content", [START_GENERATION, content]);
-  window.setTimeout(() => emit("dock-popover:shown", START_GENERATION), 60);
+  startGeneration += 1;
+  const generation = startGeneration;
+  emit("dock-popover:content", [generation, content]);
+  window.setTimeout(() => emit("dock-popover:shown", generation), 60);
+}
+
+/** Puts the Start panel away, as a second press of the Windows key would. */
+export function closePreviewStart(emit: (event: string, payload: unknown) => void): void {
+  const generation = startGeneration;
+  emit("dock-popover:closing", generation);
+  window.setTimeout(() => emit("dock-popover:content", [generation, null]), START_CLOSE_MS);
 }

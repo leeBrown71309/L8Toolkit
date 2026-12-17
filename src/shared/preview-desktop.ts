@@ -84,6 +84,16 @@ const LAYOUTS: Record<string, DesktopWidget[] | null> = {
     widget({ id: "grp-w", kind: "group", size: "wide", column: 14, row: 2, name: "Travail", items: WORK }),
     widget({ id: "grp-l", kind: "group", size: "large", column: 14, row: 4, name: "Tout", items: EVERYTHING }),
   ],
+  /** A tidy desk for the presentation video and the README (a 1280 × 720 page). */
+  showcase: [
+    widget({ id: "clock", kind: "clock", design: "digits" }),
+    widget({ id: "weather", kind: "weather", design: "sky", row: 2 }),
+    widget({ id: "music", kind: "music", design: "photo", row: 4 }),
+    widget({ id: "system", kind: "system", design: "rings", column: 11 }),
+    widget({ id: "calendar", kind: "calendar", design: "week", column: 11, row: 2 }),
+    widget({ id: "battery", kind: "battery", design: "ring", size: "small", column: 11, row: 4 }),
+    widget({ id: "storage", kind: "storage", design: "ring", size: "small", column: 13, row: 4 }),
+  ],
   new: null,
 };
 
