@@ -1,7 +1,7 @@
 {
   "name": "l8-tools-kits",
   "private": true,
-  "version": "0.2.5",
+  "version": "0.3.0",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -17,8 +17,14 @@
     "version:next": "bun scripts/bump-version.ts"
   },
   "dependencies": {
+    "@fontsource-variable/big-shoulders": "^5.3.1",
+    "@fontsource-variable/big-shoulders-stencil": "^5.3.1",
+    "@fontsource-variable/bodoni-moda": "^5.3.0",
+    "@fontsource-variable/doto": "^5.3.0",
     "@fontsource-variable/geist": "^5.3.0",
     "@fontsource-variable/geist-mono": "^5.3.0",
+    "@fontsource-variable/quicksand": "^5.3.0",
+    "@fontsource-variable/unbounded": "^5.3.0",
     "@phosphor-icons/react": "^2.1.10",
     "@tauri-apps/api": "^2.12.5",
     "@tauri-apps/plugin-dialog": "^2.8.4",
