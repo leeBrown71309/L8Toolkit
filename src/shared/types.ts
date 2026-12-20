@@ -184,7 +184,21 @@ export interface DockSettings {
 }
 
 /** An item of the status area, the pill in the top-right corner. */
-export type StatusItem = "tray" | "bluetooth" | "network" | "sound" | "battery" | "clock";
+export type StatusItem =
+  | "tray"
+  | "bluetooth"
+  | "network"
+  | "sound"
+  | "battery"
+  | "clock"
+  // Optional ones, off until the user adds them.
+  | "nightLight"
+  | "airplane"
+  | "doNotDisturb"
+  | "keyboard"
+  | "project"
+  | "hotspot"
+  | "vpn";
 
 export interface StatusAreaSettings {
   enabled: boolean;
@@ -198,6 +212,10 @@ export interface StatusAreaSettings {
   volumePercent: boolean;
   /** The date beside the time. */
   clockDate: boolean;
+  /** L8's warm screen tint, applied while its item is on the pill. */
+  nightLight: boolean;
+  /** Its warmth, 10 to 100. */
+  nightLightWarmth: number;
   /** The status area's own theme, material and accent. */
   appearance: AppearanceSettings;
   /** The pill's body is drawn; off, the icons float on the wallpaper. */
@@ -526,12 +544,43 @@ export interface BluetoothSnapshot {
   devices: BluetoothDevice[];
 }
 
+/** The keyboard layout typed into the focused window. */
+export interface KeyboardLayout {
+  /** Short code of the language ("FR"). */
+  code: string;
+  /** Full name ("Français (France)"). */
+  name: string;
+  /** How many layouts can be switched between. */
+  count: number;
+}
+
+/**
+ * The optional quick settings. A switch the PC does not have (no radio, no
+ * connection to share) is null, and its item stays off the pill.
+ */
+export interface QuickSettings {
+  /** L8's own warm tint (not Windows' night light, which apps cannot switch). */
+  nightLight: boolean | null;
+  /** Its warmth, 10 to 100. */
+  nightLightWarmth: number;
+  airplaneMode: boolean | null;
+  doNotDisturb: boolean;
+  keyboard: KeyboardLayout;
+  /** The VPN connections that are up. */
+  vpn: { name: string }[];
+  hotspot: boolean | null;
+}
+
+/** How the screens are used (Windows' Win+P menu). */
+export type ProjectionMode = "pcScreenOnly" | "duplicate" | "extend" | "secondScreenOnly";
+
 export interface StatusAreaSnapshot {
   power: PowerStatus | null;
   sound: SoundView;
   network: NetworkSnapshot;
   tray: TrayIconView[];
   bluetooth: BluetoothSnapshot;
+  quick: QuickSettings;
 }
 
 /** A rectangle the status area draws, in CSS px from its window's top left. */
@@ -551,7 +600,11 @@ export type SystemPage =
   | "notifications"
   | "wifiNetworks"
   | "location"
-  | "bluetooth";
+  | "bluetooth"
+  | "airplaneMode"
+  | "vpn"
+  | "hotspot"
+  | "language";
 
 export interface DockWindow {
   handle: number;

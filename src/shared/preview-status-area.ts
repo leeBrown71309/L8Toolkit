@@ -6,6 +6,7 @@ import type {
   NetworkSnapshot,
   PowerMode,
   PowerStatus,
+  QuickSettings,
   SoundSnapshot,
   StatusAreaSnapshot,
   TrayClick,
@@ -94,6 +95,16 @@ export function createPreviewStatusArea(emit: Emit) {
       { id: "keyboard", name: "Desk Keyboard", connected: false },
     ],
   };
+  let quick: QuickSettings = {
+    nightLight: false,
+    nightLightWarmth: 50,
+    airplaneMode: false,
+    doNotDisturb: false,
+    keyboard: { code: "FR", name: "Français (France)", count: 2 },
+    vpn: [],
+    hotspot: false,
+  };
+  const publishQuick = () => emit("status-area:quick", quick);
   let network: NetworkSnapshot = {
     adapters: [],
     kind: "wifi",
@@ -140,7 +151,20 @@ export function createPreviewStatusArea(emit: Emit) {
       network,
       tray: await previewTray(),
       bluetooth,
+      quick,
     }),
+    setQuick: async (patch: Partial<QuickSettings>) => {
+      quick = { ...quick, ...patch };
+      publishQuick();
+    },
+    nextKeyboardLayout: async () => {
+      const french = quick.keyboard.code === "FR";
+      quick = {
+        ...quick,
+        keyboard: { code: french ? "EN" : "FR", name: french ? "English (United States)" : "Français (France)", count: 2 },
+      };
+      publishQuick();
+    },
     setBluetooth: async (on: boolean) => {
       bluetooth = { ...bluetooth, on, devices: bluetooth.devices.map((device) => ({ ...device, connected: on && device.connected })) };
       emit("status-area:bluetooth", bluetooth);

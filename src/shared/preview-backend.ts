@@ -171,6 +171,8 @@ const DEFAULT_SETTINGS: AppSettings = {
     batteryPercent: true,
     volumePercent: true,
     clockDate: false,
+    nightLight: false,
+    nightLightWarmth: 50,
     appearance: { theme: "dark", material: "solid", accent: "ember", customAccent: null, surfaceColor: null, compactFollowsTheme: false },
     showShape: true,
     glow: true,
@@ -481,6 +483,13 @@ export function createPreviewBackend(): Backend {
     statusAreaSetAppMute: (id, muted) => status.setAppMute(id, muted),
     statusAreaTrayClick: (id, click) => status.trayClick(id, click),
     statusAreaSetBluetooth: (on) => status.setBluetooth(on),
+    statusAreaSetNightLight: (on) => status.setQuick({ nightLight: on }),
+    statusAreaSetNightLightWarmth: (warmth) => status.setQuick({ nightLightWarmth: warmth }),
+    statusAreaSetAirplaneMode: (on) => status.setQuick({ airplaneMode: on }),
+    statusAreaSetDoNotDisturb: (on) => status.setQuick({ doNotDisturb: on }),
+    statusAreaSetHotspot: (on) => status.setQuick({ hotspot: on }),
+    statusAreaNextKeyboardLayout: () => status.nextKeyboardLayout(),
+    statusAreaProjectScreen: async (mode) => console.info("[preview] project screen", mode),
     statusAreaSetItems: async (items) => {
       snapshot = { ...snapshot, settings: { ...snapshot.settings, statusArea: { ...snapshot.settings.statusArea, items } } };
       emit("settings:changed", snapshot);

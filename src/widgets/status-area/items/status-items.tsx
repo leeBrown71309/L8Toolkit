@@ -6,6 +6,7 @@ import type {
   BluetoothSnapshot,
   NetworkSnapshot,
   PowerStatus,
+  QuickSettings,
   SoundSnapshot,
   StatusAreaSettings,
   StatusItem,
@@ -16,6 +17,32 @@ import { connectionName, connectionState, NetworkPanel, NetworkPill, NetworkSumm
 import { BatteryPanel, BatteryPill, BatterySummary, describeBattery, formatPercent } from "./battery-item";
 import { ClockPanel, ClockPill, ClockSummary } from "./clock-item";
 import { describeOutput, SoundPanel, SoundPill, SoundSummary } from "./sound-item";
+import {
+  describeSwitch,
+  describeVpn,
+  KeyboardPanel,
+  KeyboardPill,
+  KeyboardSummary,
+  ProjectPanel,
+  ProjectPill,
+  ProjectSummary,
+  switchState,
+  SwitchPanel,
+  SwitchPill,
+  SwitchSummary,
+  switchTitle,
+  VpnPanel,
+  VpnPill,
+  VpnSummary,
+  type SwitchItem,
+} from "./quick-items";
+
+/** The optional items that are a plain on/off switch of Windows. */
+const SWITCH_ITEMS: readonly StatusItem[] = ["nightLight", "airplane", "doNotDisturb", "hotspot"];
+
+function isSwitchItem(item: StatusItem): item is SwitchItem {
+  return SWITCH_ITEMS.includes(item);
+}
 
 /** Everything the status area draws for one item. */
 export interface StatusItemView {
@@ -38,6 +65,7 @@ interface ItemSources {
   network: NetworkSnapshot | null;
   tray: TrayIconView[];
   bluetooth: BluetoothSnapshot | null;
+  quick: QuickSettings | null;
   now: Date;
   /** Folds the open panel (after a click that hands over to another app). */
   closePanel: () => void;
@@ -54,13 +82,60 @@ export function useStatusItems({
   network,
   tray,
   bluetooth,
+  quick,
   now,
   closePanel,
 }: ItemSources): StatusItemView[] {
   const { t, locale } = useI18n();
   const views: StatusItemView[] = [];
   for (const key of settings.items) {
+    if (isSwitchItem(key)) {
+      // Nothing to show before the first read, or on a PC without this switch.
+      const on = quick ? switchState(key, quick) : null;
+      if (on === null) continue;
+      views.push({
+        key,
+        label: `${switchTitle(t, key)}, ${describeSwitch(t, on)}`,
+        pill: <SwitchPill item={key} on={on} />,
+        summary: <SwitchSummary item={key} on={on} />,
+        title: switchTitle(t, key),
+        panel: quick && <SwitchPanel item={key} quick={quick} on={on} />,
+      });
+      continue;
+    }
     switch (key) {
+      case "keyboard":
+        if (!quick) break;
+        views.push({
+          key,
+          label: `${t("status.keyboard.title")}, ${quick.keyboard.name || quick.keyboard.code}`,
+          pill: <KeyboardPill keyboard={quick.keyboard} />,
+          summary: <KeyboardSummary keyboard={quick.keyboard} />,
+          title: t("status.keyboard.title"),
+          panel: <KeyboardPanel keyboard={quick.keyboard} />,
+        });
+        break;
+      case "project":
+        views.push({
+          key,
+          label: t("status.project.title"),
+          pill: <ProjectPill />,
+          summary: <ProjectSummary />,
+          title: t("status.project.title"),
+          panel: <ProjectPanel onDone={closePanel} />,
+        });
+        break;
+      case "vpn":
+        if (!quick) break;
+        views.push({
+          key,
+          label: `${t("status.vpn.title")}, ${describeVpn(t, quick)}`,
+          pill: <VpnPill quick={quick} />,
+          summary: <VpnSummary quick={quick} />,
+          title: t("status.vpn.title"),
+          panel: <VpnPanel quick={quick} />,
+        });
+        break;
       case "battery": {
         const battery = power?.battery;
         if (!power || !battery) break;

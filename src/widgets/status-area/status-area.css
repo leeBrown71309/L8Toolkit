@@ -214,11 +214,37 @@
     color 200ms var(--ease-out),
     transform 140ms var(--ease-out),
     translate 220ms var(--ease-out),
+    opacity 200ms var(--ease-out),
     filter 200ms var(--ease-out);
 }
 
 .status-item:hover {
   background: var(--status-hover);
+}
+
+/* The arrows between the pill's pages: solid, narrower than an item. */
+.status-item--page {
+  padding: 0 5px;
+}
+
+/* One shape for both arrows: the one back is the mirror image. */
+.page-arrow[data-direction="previous"] {
+  transform: scaleX(-1);
+}
+
+/* A page's items slide in from the side it was turned toward. */
+.status-row .status-item {
+  @starting-style {
+    opacity: 0;
+    translate: 6px 0;
+  }
+}
+
+.status-row[data-page-direction="previous"] .status-item {
+  @starting-style {
+    opacity: 0;
+    translate: -6px 0;
+  }
 }
 
 /* An item being carried along the pill (use-status-reorder): it follows the

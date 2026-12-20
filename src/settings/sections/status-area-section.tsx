@@ -1,4 +1,20 @@
-import { AppWindow, ArrowDown, ArrowUp, BatteryHigh, Bluetooth, Clock, SpeakerHigh, WifiHigh } from "@phosphor-icons/react";
+import {
+  Airplane,
+  AppWindow,
+  ArrowDown,
+  ArrowUp,
+  BatteryHigh,
+  Bell,
+  Bluetooth,
+  Broadcast,
+  Clock,
+  Keyboard,
+  Monitor,
+  Moon,
+  Shield,
+  SpeakerHigh,
+  WifiHigh,
+} from "@phosphor-icons/react";
 import type { ComponentType } from "react";
 
 import { useI18n } from "../../i18n/i18n-context";
@@ -12,8 +28,25 @@ interface StatusAreaSectionProps {
   controller: SettingsController;
 }
 
-/** Every item, in the order offered when none is chosen yet. */
-const ALL_ITEMS: StatusItem[] = ["tray", "bluetooth", "network", "sound", "battery", "clock"];
+/**
+ * Every item, in the order offered. The last seven are optional: they are not
+ * on the pill until the user switches them on (Rust's `StatusItem::DEFAULT`).
+ */
+const ALL_ITEMS: StatusItem[] = [
+  "tray",
+  "bluetooth",
+  "network",
+  "sound",
+  "battery",
+  "clock",
+  "nightLight",
+  "airplane",
+  "doNotDisturb",
+  "keyboard",
+  "project",
+  "hotspot",
+  "vpn",
+];
 
 const ITEM_TEXTS: Record<StatusItem, { label: MessageKey; description: MessageKey }> = {
   tray: { label: "statusSettings.item.tray", description: "statusSettings.item.tray.description" },
@@ -22,6 +55,13 @@ const ITEM_TEXTS: Record<StatusItem, { label: MessageKey; description: MessageKe
   sound: { label: "statusSettings.item.sound", description: "statusSettings.item.sound.description" },
   battery: { label: "statusSettings.item.battery", description: "statusSettings.item.battery.description" },
   clock: { label: "statusSettings.item.clock", description: "statusSettings.item.clock.description" },
+  nightLight: { label: "statusSettings.item.nightLight", description: "statusSettings.item.nightLight.description" },
+  airplane: { label: "statusSettings.item.airplane", description: "statusSettings.item.airplane.description" },
+  doNotDisturb: { label: "statusSettings.item.doNotDisturb", description: "statusSettings.item.doNotDisturb.description" },
+  keyboard: { label: "statusSettings.item.keyboard", description: "statusSettings.item.keyboard.description" },
+  project: { label: "statusSettings.item.project", description: "statusSettings.item.project.description" },
+  hotspot: { label: "statusSettings.item.hotspot", description: "statusSettings.item.hotspot.description" },
+  vpn: { label: "statusSettings.item.vpn", description: "statusSettings.item.vpn.description" },
 };
 
 const ITEM_ICONS: Record<StatusItem, ComponentType<{ size?: number }>> = {
@@ -31,6 +71,13 @@ const ITEM_ICONS: Record<StatusItem, ComponentType<{ size?: number }>> = {
   sound: SpeakerHigh,
   battery: BatteryHigh,
   clock: Clock,
+  nightLight: Moon,
+  airplane: Airplane,
+  doNotDisturb: Bell,
+  keyboard: Keyboard,
+  project: Monitor,
+  hotspot: Broadcast,
+  vpn: Shield,
 };
 
 /** The shown items in their order, then the hidden ones. */

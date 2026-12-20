@@ -42,6 +42,11 @@ export const PILL_HEIGHT = 28;
 export const PILL_MARGIN = 10;
 /** The narrowest open panel (its content stays readable); otherwise as wide as the pill. */
 export const PANEL_WIDTH = 288;
+/**
+ * The widest open panel. A pill holding many items is wider: the panel then
+ * hangs under its right end, and the rest of the pill keeps its height.
+ */
+export const PANEL_MAX_WIDTH = 360;
 /** The notch's radii: shoulders, the pill's and tongue's corners, the panel's. */
 const SHOULDER = 8;
 const CORNER = 12;
@@ -100,11 +105,12 @@ export function pillRightEdge(windowWidth: number): number {
 
 /**
  * The open panel: exactly as wide as the pill (no empty strip before its
- * first item), never narrower than PANEL_WIDTH.
+ * first item), never narrower than PANEL_WIDTH nor wider than PANEL_MAX_WIDTH.
  */
 export function panelWidth(windowWidth: number, pillContentWidth: number): number {
   const right = pillRightEdge(windowWidth);
-  return Math.min(right - WINDOW_PADDING - SHOULDER - PANEL_CORNER, Math.max(PANEL_WIDTH, pillContentWidth));
+  const wanted = Math.min(PANEL_MAX_WIDTH, Math.max(PANEL_WIDTH, pillContentWidth));
+  return Math.min(right - WINDOW_PADDING - SHOULDER - PANEL_CORNER, wanted);
 }
 
 function idleShape(right: number, left: number, anchorX: number): StatusShape {
@@ -117,9 +123,25 @@ function idleShape(right: number, left: number, anchorX: number): StatusShape {
   };
 }
 
-function panelShape(input: GeometryInput, right: number): StatusShape {
+function panelShape(input: GeometryInput, right: number, naturalLeft: number): StatusShape {
   const left = right - panelWidth(input.windowWidth, input.pillContentWidth);
   const bottom = PILL_HEIGHT + Math.max(0, input.panelHeight);
+  const between = widthOf(bottom - PILL_HEIGHT, PANEL_CORNER);
+  // The pill reaches well past the panel: it keeps its height there, and the
+  // panel hangs from its right end with its own curve.
+  if (left - between >= naturalLeft + MIN_STRAIGHT) {
+    return {
+      steps: [
+        step(naturalLeft - widthOf(PILL_HEIGHT), 0, PILL_HEIGHT),
+        step(left - between, PILL_HEIGHT, bottom, PANEL_CORNER),
+        flat(right, bottom),
+        step(right, bottom, 0, PANEL_CORNER),
+      ],
+      pillLeft: naturalLeft,
+      pillRight: right,
+      tongue: { left, right, bottom },
+    };
+  }
   return {
     steps: [
       step(left - widthOf(bottom, PANEL_CORNER), 0, bottom, PANEL_CORNER),
@@ -181,7 +203,7 @@ export function computeShape(input: GeometryInput): StatusShape {
       steps: idle.steps.map((part) => ({ ...part, from: 0, to: 0, shoulder: 0, corner: 0 })) as StatusShape["steps"],
     };
   }
-  if (input.mode === "panel") return panelShape(input, right);
+  if (input.mode === "panel") return panelShape(input, right, naturalLeft);
   if (input.mode === "hover" && input.tongueContent.height > 0) return hoverShape(input, right, naturalLeft);
   return idleShape(right, naturalLeft, input.anchorX);
 }
@@ -232,8 +254,10 @@ export function shapePath(shape: StatusShape): string {
  */
 export function bodyBox(shape: StatusShape): { left: number; right: number; bottom: number } | null {
   if (!shape.tongue) return null;
-  const [first, , , last] = shape.steps;
-  return { left: first.x + first.shoulder, right: last.x + last.corner, bottom: shape.tongue.bottom };
+  const [first, second, , last] = shape.steps;
+  // A panel hanging under part of the pill starts at its own step, not the pill's.
+  const start = first.to === shape.tongue.bottom ? first : second;
+  return { left: start.x + start.shoulder, right: last.x + last.corner, bottom: shape.tongue.bottom };
 }
 
 /** What Rust treats as "on" the status area: the pill and the tongue or panel under it. */

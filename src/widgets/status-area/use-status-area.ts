@@ -6,6 +6,7 @@ import type {
   BluetoothSnapshot,
   NetworkSnapshot,
   PowerStatus,
+  QuickSettings,
   SoundSnapshot,
   TrayIconView,
   WifiScan,
@@ -19,6 +20,8 @@ export interface StatusSources {
   network: NetworkSnapshot | null;
   tray: TrayIconView[];
   bluetooth: BluetoothSnapshot | null;
+  /** The optional quick settings; null until the first read. */
+  quick: QuickSettings | null;
 }
 
 /** The system's state, read once and then kept current by Rust's events. */
@@ -28,6 +31,7 @@ export function useStatusSources(): StatusSources {
   const [network, setNetwork] = useState<NetworkSnapshot | null>(null);
   const [tray, setTray] = useState<TrayIconView[]>([]);
   const [bluetooth, setBluetooth] = useState<BluetoothSnapshot | null>(null);
+  const [quick, setQuick] = useState<QuickSettings | null>(null);
 
   useEffect(() => {
     let alive = true;
@@ -40,6 +44,7 @@ export function useStatusSources(): StatusSources {
         setNetwork(snapshot.network);
         setTray(snapshot.tray);
         setBluetooth(snapshot.bluetooth);
+        setQuick(snapshot.quick);
       })
       .catch((error: unknown) => console.error("Cannot read the status area", error));
     return () => {
@@ -52,7 +57,8 @@ export function useStatusSources(): StatusSources {
   useBackendEvent<NetworkSnapshot>(BACKEND_EVENTS.statusNetwork, setNetwork);
   useBackendEvent<TrayIconView[]>(BACKEND_EVENTS.statusTray, setTray);
   useBackendEvent<BluetoothSnapshot>(BACKEND_EVENTS.statusBluetooth, setBluetooth);
-  return { power, sound, network, tray, bluetooth };
+  useBackendEvent<QuickSettings>(BACKEND_EVENTS.statusQuick, setQuick);
+  return { power, sound, network, tray, bluetooth, quick };
 }
 
 /**

@@ -511,6 +511,34 @@ pub fn set_bluetooth(_on: bool) -> Result<(), String> {
     Err(UNSUPPORTED.to_string())
 }
 
+pub fn quick_settings(_wanted: crate::platform::QuickWanted) -> crate::platform::QuickSettings {
+    crate::platform::QuickSettings::default()
+}
+
+pub fn set_screen_tint(_warmth: Option<f32>) -> Result<(), String> {
+    Err(UNSUPPORTED.to_string())
+}
+
+pub fn set_airplane_mode(_on: bool) -> Result<(), String> {
+    Err(UNSUPPORTED.to_string())
+}
+
+pub fn set_do_not_disturb(_on: bool) -> Result<(), String> {
+    Err(UNSUPPORTED.to_string())
+}
+
+pub fn set_hotspot(_on: bool) -> Result<(), String> {
+    Err(UNSUPPORTED.to_string())
+}
+
+pub fn next_keyboard_layout() -> Result<(), String> {
+    Err(UNSUPPORTED.to_string())
+}
+
+pub fn project_screen(_mode: crate::platform::ProjectionMode) -> Result<(), String> {
+    Err(UNSUPPORTED.to_string())
+}
+
 pub fn start_tray_host(_on_change: crate::platform::TrayChangeHandler) -> Result<(), String> {
     Err(UNSUPPORTED.to_string())
 }

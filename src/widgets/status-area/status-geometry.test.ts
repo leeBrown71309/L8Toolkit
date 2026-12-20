@@ -4,6 +4,7 @@ import {
   bodyBox,
   computeShape,
   drawnRects,
+  PANEL_MAX_WIDTH,
   PANEL_WIDTH,
   PILL_HEIGHT,
   pillRightEdge,
@@ -14,7 +15,7 @@ import {
 } from "./status-geometry";
 
 /** WINDOW_WIDTH in status_area/geometry.rs. */
-const WINDOW_WIDTH = 460;
+const WINDOW_WIDTH = 520;
 const RIGHT = pillRightEdge(WINDOW_WIDTH);
 
 function input(patch: Partial<GeometryInput>): GeometryInput {
@@ -116,6 +117,20 @@ describe("status area shape", () => {
   test("a wide pill opens into a panel exactly as wide, with no empty strip before its items", () => {
     const shape = computeShape(input({ mode: "panel", pillContentWidth: 300 }));
     expect(shape.pillRight - shape.pillLeft).toBe(300);
+  });
+
+  test("a pill with many items keeps its height where the capped panel does not reach", () => {
+    const windowWidth = 900;
+    const right = pillRightEdge(windowWidth);
+    const shape = computeShape(input({ windowWidth, mode: "panel", pillContentWidth: 600 }));
+    expect(shape.pillRight - shape.pillLeft).toBe(600);
+    expect(shape.tongue).toEqual({ left: right - PANEL_MAX_WIDTH, right, bottom: PILL_HEIGHT + 300 });
+    expect(shape.steps[0].to).toBe(PILL_HEIGHT);
+    expect(shape.steps[1].to).toBe(PILL_HEIGHT + 300);
+    expect(isOrdered(shape) && isContinuous(shape)).toBe(true);
+    const [pill, panel] = drawnRects(shape);
+    expect(pill?.left).toBeLessThan(panel?.left ?? 0);
+    expect(bodyBox(shape)?.left).toBeGreaterThan(shape.pillLeft);
   });
 
   test("the panel's shadow box is its outer body, not the content inside it", () => {
