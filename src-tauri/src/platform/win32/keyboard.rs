@@ -16,7 +16,9 @@ use std::thread::{self, JoinHandle};
 
 use windows::Win32::Foundation::{LPARAM, LRESULT, WPARAM};
 use windows::Win32::System::LibraryLoader::GetModuleHandleW;
-use windows::Win32::System::Threading::GetCurrentThreadId;
+use windows::Win32::System::Threading::{
+    GetCurrentThread, GetCurrentThreadId, SetThreadPriority, THREAD_PRIORITY_HIGHEST,
+};
 use windows::Win32::UI::Input::KeyboardAndMouse::{
     GetAsyncKeyState, GetKeyState, SendInput, INPUT, INPUT_0, INPUT_KEYBOARD, KEYBDINPUT, KEYBD_EVENT_FLAGS,
     KEYEVENTF_KEYUP, KEYEVENTF_UNICODE, VIRTUAL_KEY, VK_BACK, VK_CAPITAL, VK_CONTROL, VK_LWIN, VK_MENU, VK_RWIN,
@@ -115,6 +117,13 @@ fn start_hook_thread() -> Result<HookThread, String> {
         .spawn(move || {
             // SAFETY: the hook is installed, pumped and removed on this thread.
             unsafe {
+                // Windows waits for this thread at every key, and lets the key
+                // through without it when it answers late (a busy PC, a build):
+                // the Windows key then opens Windows' Start menu. It only
+                // ever wakes for a key, so running first costs nothing.
+                if let Err(error) = SetThreadPriority(GetCurrentThread(), THREAD_PRIORITY_HIGHEST) {
+                    log::debug!("The keyboard hook keeps a normal priority: {error}");
+                }
                 let module = match GetModuleHandleW(None) {
                     Ok(module) => module,
                     Err(error) => {

@@ -591,8 +591,9 @@ pub struct KeyStroke {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub enum KeyVerdict {
     Pass,
-    /// Passes, right after a key that does not exist: Windows then takes the
-    /// Windows key being released for a shortcut, and opens no Start menu.
+    /// Passes, with a key that does not exist typed around it: Windows then
+    /// takes the Windows key held or released for a shortcut, and opens no
+    /// Start menu.
     PassMasked,
     /// Never reaches applications.
     Swallow,
