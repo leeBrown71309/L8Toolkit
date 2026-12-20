@@ -1,14 +1,9 @@
-L8 Toolkit 0.3.1 shows your screen's brightness in the notch, puts the volume keys on the dock's bar and reaches apps run as administrator.
+L8 Toolkit 0.3.2 adds Windows' quick settings to the status area, puts apps first in search and keeps Windows' Start menu out of the way.
 
-- **Brightness in the notch**: when the laptop screen's brightness changes (keyboard keys, Windows' slider), its level shows in a bar of its own in the notch. Settings › Notch.
-- **Volume keys**: the keyboard's volume keys show the dock's volume bar instead of Windows' own; an auto-hidden dock comes in for a moment. Settings › Dock.
-- **Apps run as administrator**: an optional helper (Settings › General, off by default) lets the Windows key, the volume keys and the genie effect work over apps such as Task Manager. Windows asks for your permission when you turn it on, and again after each update.
-- **Your own Start panel**: right-click a widget of the dashboard to change it or take it out, or beside them to fill a free place. The picture slides aside in All apps.
-- **Desktop widgets**: a locked widget stays on the desktop while the others come and go; clocks take any colour, typed as a code if you like.
-- **Pinned apps that update themselves** (Store apps and others that move to a new folder) keep their icon and still open.
-- **Lighter**: L8 Toolkit uses about half the memory it did, and hidden windows give theirs back.
-- **Genie effect** now also catches the Minimise button of apps that draw their own title bar.
-
-Coming from 0.2.5? Version 0.3.0 brought desktop widgets (clocks, calendar, weather, system, music, lyrics and more, in about 35 designs), the new Start panel with its dashboard and floating layouts, and the Recents carousel.
+- **Quick settings in the status area**: night light, airplane mode, do not disturb, keyboard layout, project (Win+P), mobile hotspot and VPN can join the pill at the top right. All are off by default: turn on the ones you want in Settings › Status area.
+- **Night light by L8**: a warm tint over the whole screen, with its own warmth slider. Windows' own Night light switch does not show it, and it stays on only while L8 Toolkit runs.
+- **A pill in two pages**: with more than eight items, the pill shows the first ones and an arrow to the others, so it never runs into the notch.
+- **Apps first in search**: in the notch and the Start panel, a matching app now always comes before files and folders.
+- **Windows key**: Windows' own Start menu no longer opens over L8's Start panel when the PC is busy.
 
 Installed copies update from Settings › Updates, from "Install update" in the tray menu, or from the notice in the notch.
