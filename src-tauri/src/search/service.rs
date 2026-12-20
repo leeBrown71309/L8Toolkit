@@ -17,7 +17,8 @@ const MAX_FOLDERS: usize = 4;
 const MAX_FILES: usize = 6;
 /// Single-letter file queries match half the disk and are never useful.
 const MIN_FILE_QUERY_CHARS: usize = 2;
-/// Files compete with apps for the top hit, but apps win on equal relevance.
+/// Files rank below commands of equal relevance when they compete for the top
+/// hit (apps always take it when one matches).
 const FILE_SCORE_PERCENT: u32 = 75;
 const KEYWORD_SCORE_PERCENT: u32 = 50;
 const POINTS_PER_LAUNCH: u32 = 8;
@@ -164,7 +165,15 @@ impl SearchService {
         let mut commands = rank_commands(&mut fuzzy, usage, language);
         let (mut folders, mut files) = self.rank_files(&mut fuzzy, usage);
 
-        if let Some(top_hit) = take_top_hit([&mut apps, &mut commands, &mut folders, &mut files]) {
+        // Apps lead whenever one matches: the best app is the top hit, even
+        // over a file or folder that matches better. The other categories
+        // compete for it only when no app does.
+        let top_hit = if apps.is_empty() {
+            take_top_hit([&mut commands, &mut folders, &mut files])
+        } else {
+            Some(apps.remove(0).result)
+        };
+        if let Some(top_hit) = top_hit {
             sections.push(section(SectionId::TopHit, vec![top_hit]));
         }
         for (id, candidates) in [
@@ -481,6 +490,30 @@ mod tests {
         service.replace_files(index_roots(std::slice::from_ref(&root), 100));
         service.forget_path(&root.join("old").to_string_lossy());
         assert_eq!(service.file_count(), 1);
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn a_matching_app_leads_even_over_a_better_matching_file() {
+        use crate::search::files::index_roots;
+        let root = std::env::temp_dir().join("l8-apps-first-test");
+        let _ = std::fs::remove_dir_all(&root);
+        std::fs::create_dir_all(root.join("Notes")).unwrap();
+        std::fs::write(root.join("notes.txt"), "x").unwrap();
+        let service = service_with_apps(&["Microsoft Sticky Notes"]);
+        service.replace_files(index_roots(std::slice::from_ref(&root), 100));
+
+        // "notes" is the folder's and the file's whole name, only a word of the app's.
+        let sections = service.search("notes", &no_launches, WebSearchEngine::Google, Language::En);
+        assert_eq!(sections[0].id, SectionId::TopHit);
+        assert_eq!(sections[0].items[0].title, "Microsoft Sticky Notes");
+        let found = sections.iter().filter(|section| matches!(section.id, SectionId::Folders | SectionId::Files));
+        assert_eq!(found.count(), 2, "the folder and the file still follow");
+
+        // With no app matching, a file or folder can still be the top hit.
+        let without_app = service.search("notes.txt", &no_launches, WebSearchEngine::Google, Language::En);
+        assert_eq!(without_app[0].id, SectionId::TopHit);
+        assert_eq!(without_app[0].items[0].title, "notes.txt");
         let _ = std::fs::remove_dir_all(&root);
     }
 
