@@ -9,6 +9,8 @@ import { useWallpaper } from "../dock/use-dock";
 import { useStatusItems } from "./items/status-items";
 import { levelForWheel } from "./level";
 import { reorderShown } from "./status-order";
+import { PageArrow } from "./status-controls";
+import { pageCount, statusPage } from "./status-pages";
 import { useStatusReorder } from "./use-status-reorder";
 import {
   bodyBox,
@@ -30,6 +32,8 @@ const FALLBACK_SETTINGS: StatusAreaSettings = {
   batteryPercent: true,
   volumePercent: true,
   clockDate: false,
+  nightLight: false,
+  nightLightWarmth: 50,
   appearance: { theme: "dark", material: "solid", accent: "ember", customAccent: null, surfaceColor: null, compactFollowsTheme: false },
   showShape: true,
   glow: true,
@@ -135,7 +139,7 @@ export function StatusAreaApp() {
   // Hidden at rest, the pill folds into the edge (the notch has its own setting).
   const visibleAtRest = settings.idleDisplay !== "hidden";
 
-  const { power, sound, network, tray, bluetooth } = useStatusSources();
+  const { power, sound, network, tray, bluetooth, quick } = useStatusSources();
   const now = useMinuteClock();
   const [mode, setMode] = useState<StatusMode>("idle");
   const closePanel = useCallback(() => setMode("idle"), []);
@@ -153,10 +157,29 @@ export function StatusAreaApp() {
     () => (pendingOrder ? { ...settings, items: pendingOrder } : settings),
     [settings, pendingOrder],
   );
-  const items = useStatusItems({ settings: shownSettings, power, sound, network, tray, bluetooth, now, closePanel });
+  const items = useStatusItems({
+    settings: shownSettings,
+    power,
+    sound,
+    network,
+    tray,
+    bluetooth,
+    quick,
+    now,
+    closePanel,
+  });
 
   const [hovered, setHovered] = useState<StatusItem | null>(null);
   const [panelItem, setPanelItem] = useState<StatusItem | null>(null);
+  // Many items are shown a page at a time; the direction slides the new ones in.
+  const [page, setPage] = useState(0);
+  const [pageDirection, setPageDirection] = useState<"next" | "previous">("next");
+  const shownPage = statusPage(items, page);
+  // Items removed (settings changed): stay on a page that exists.
+  const lastPage = pageCount(items.length) - 1;
+  useEffect(() => {
+    if (page > lastPage) setPage(lastPage);
+  }, [page, lastPage]);
   const [anchorX, setAnchorX] = useState(0);
   const entered = useEntrance();
   // An item being carried keeps the pill out, even when it folds at rest: it folds after the drop.
@@ -190,7 +213,7 @@ export function StatusAreaApp() {
     if (!element) return;
     const box = element.getBoundingClientRect();
     setAnchorX(box.left + box.width / 2);
-  }, [anchorItem, row.width, items.length]);
+  }, [anchorItem, row.width, items.length, page]);
 
   // Rust lets the pointer through everywhere but on what is drawn; folded
   // away, it watches the top edge above where the pill would be.
@@ -241,7 +264,7 @@ export function StatusAreaApp() {
     },
     onEnd: () => setCarrying(false),
     onMove: (key, to) => {
-      const next = reorderShown(settings.items, items.map((view) => view.key), key, to);
+      const next = reorderShown(settings.items, shownPage.items.map((view) => view.key), key, to);
       if (!next) return;
       setPendingOrder(next);
       runAction(backend.statusAreaSetItems(next), "move the status item");
@@ -318,6 +341,14 @@ export function StatusAreaApp() {
     setMode("panel");
   };
 
+  // Another page: whatever the old one had open folds, the new items slide in.
+  const turnPage = (step: -1 | 1) => {
+    cancelFold();
+    setMode("idle");
+    setPageDirection(step > 0 ? "next" : "previous");
+    setPage((current) => Math.max(0, Math.min(lastPage, current + step)));
+  };
+
   const hoveredView = items.find((view) => view.key === hovered);
   const panelView = items.find((view) => view.key === panelItem);
 
@@ -376,8 +407,24 @@ export function StatusAreaApp() {
         <div className="status-surface__tint" />
       </div>
 
-      <div ref={rowRef} className="status-row" role="toolbar" aria-label={t("status.label")}>
-        {items.map((view) => (
+      <div
+        ref={rowRef}
+        className="status-row"
+        role="toolbar"
+        aria-label={t("status.label")}
+        data-page-direction={pageDirection}
+      >
+        {shownPage.hasPrevious && (
+          <button
+            type="button"
+            className="status-item status-item--page"
+            aria-label={t("status.page.previous")}
+            onClick={() => turnPage(-1)}
+          >
+            <PageArrow direction="previous" />
+          </button>
+        )}
+        {shownPage.items.map((view) => (
           <button
             key={view.key}
             type="button"
@@ -391,6 +438,16 @@ export function StatusAreaApp() {
             {view.pill}
           </button>
         ))}
+        {shownPage.hasNext && (
+          <button
+            type="button"
+            className="status-item status-item--page"
+            aria-label={t("status.page.next")}
+            onClick={() => turnPage(1)}
+          >
+            <PageArrow direction="next" />
+          </button>
+        )}
       </div>
 
       <div ref={summaryRef} className="status-summary" aria-live="polite">

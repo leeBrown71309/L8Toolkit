@@ -5,9 +5,10 @@
 //! - the rest: the keyboard hook around it, and the thread that opens the panel.
 //!
 //! No key is ever held back, so the Windows key cannot stay stuck and every
-//! shortcut reaches Windows untouched. A lone press only gets a key that does
-//! not exist slipped in just before its release: Windows then sees a shortcut
-//! it does not know, and leaves its Start menu closed.
+//! shortcut reaches Windows untouched. A lone press gets a key that does not
+//! exist slipped in while it is held, and again at its release: Windows then
+//! sees a shortcut it does not know, and leaves its Start menu closed. Sent
+//! only at the release, it sometimes arrived after it (a busy PC), too late.
 //!
 //! Windows hides the keyboard from apps that are not elevated while an
 //! administrator's window has the focus: its own Start menu opens there.
@@ -22,6 +23,17 @@ use crate::fullscreen_pause;
 use crate::platform::{self, HookKey, KeyStroke, KeyVerdict, KeyboardHook, PressedModifiers};
 use crate::settings::{DockSettings, StartMenuKind};
 
+/// What a stroke means for the Windows key.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum KeyMoment {
+    /// Nothing for us.
+    Other,
+    /// A Windows key just went down with nothing else held: it may be a tap.
+    LonePress,
+    /// A lone press ends: the tap.
+    Tap,
+}
+
 /// Follows the Windows keys, to tell when one is pressed and released alone.
 #[derive(Debug, Default)]
 struct TapDetector {
@@ -30,26 +42,31 @@ struct TapDetector {
 }
 
 impl TapDetector {
-    /// `modifiers`: what was held just before this stroke. True when it ends a lone press.
-    fn handle(&mut self, stroke: &KeyStroke, modifiers: PressedModifiers) -> bool {
+    /// `modifiers`: what was held just before this stroke.
+    fn handle(&mut self, stroke: &KeyStroke, modifiers: PressedModifiers) -> KeyMoment {
         if stroke.event.key != HookKey::Windows {
             // Any other key makes it a shortcut. A release does not: it may be
             // the last letter typed before reaching for the Windows key.
             if stroke.event.down {
                 self.alone = None;
             }
-            return false;
+            return KeyMoment::Other;
         }
         if !stroke.event.down {
-            return self.alone.take() == Some(stroke.code);
+            return if self.alone.take() == Some(stroke.code) { KeyMoment::Tap } else { KeyMoment::Other };
         }
         // Held down, a key repeats. Windows' own idea of "held" is what counts,
         // not ours: after Win+L the release happens on the lock screen, unseen.
-        if !stroke.already_down {
-            let PressedModifiers { shift, control, alt, windows } = modifiers;
-            self.alone = (!(shift || control || alt || windows)).then_some(stroke.code);
+        if stroke.already_down {
+            return KeyMoment::Other;
         }
-        false
+        let PressedModifiers { shift, control, alt, windows } = modifiers;
+        self.alone = (!(shift || control || alt || windows)).then_some(stroke.code);
+        if self.alone.is_some() {
+            KeyMoment::LonePress
+        } else {
+            KeyMoment::Other
+        }
     }
 
     fn reset(&mut self) {
@@ -110,11 +127,13 @@ fn hook_handler(app: AppHandle, taps: mpsc::Sender<()>) -> platform::KeyHandler 
         }
         // Keys typed by other programs count too: the on-screen keyboard,
         // remapped keys, a remote session.
-        let tapped = detector.handle(&stroke, platform::pressed_modifiers());
-        if tapped && taps.send(()).is_ok() {
-            return KeyVerdict::PassMasked;
+        match detector.handle(&stroke, platform::pressed_modifiers()) {
+            // Masked while held: whatever comes next, Windows already saw a
+            // "shortcut", even if the mask sent at the release lands late.
+            KeyMoment::LonePress => KeyVerdict::PassMasked,
+            KeyMoment::Tap if taps.send(()).is_ok() => KeyVerdict::PassMasked,
+            KeyMoment::Tap | KeyMoment::Other => KeyVerdict::Pass,
         }
-        KeyVerdict::Pass
     })
 }
 
@@ -144,17 +163,18 @@ mod tests {
         KeyStroke { event: HookEvent { key, down }, code, already_down, simulated: false }
     }
 
+    /// True when the stroke is a tap (never for a press).
     fn press(detector: &mut TapDetector, code: u32) -> bool {
-        detector.handle(&stroke(HookKey::Windows, code, true, false), NOTHING_HELD)
+        detector.handle(&stroke(HookKey::Windows, code, true, false), NOTHING_HELD) == KeyMoment::Tap
     }
 
     fn release(detector: &mut TapDetector, code: u32) -> bool {
-        detector.handle(&stroke(HookKey::Windows, code, false, true), NOTHING_HELD)
+        detector.handle(&stroke(HookKey::Windows, code, false, true), NOTHING_HELD) == KeyMoment::Tap
     }
 
     fn type_key(detector: &mut TapDetector, key: HookKey) {
-        assert!(!detector.handle(&stroke(key, 0x45, true, false), NOTHING_HELD));
-        assert!(!detector.handle(&stroke(key, 0x45, false, true), NOTHING_HELD));
+        assert_eq!(detector.handle(&stroke(key, 0x45, true, false), NOTHING_HELD), KeyMoment::Other);
+        assert_eq!(detector.handle(&stroke(key, 0x45, false, true), NOTHING_HELD), KeyMoment::Other);
     }
 
     #[test]
@@ -165,6 +185,18 @@ mod tests {
             assert!(release(&mut detector, code));
             assert!(!release(&mut detector, code), "one press, one tap");
         }
+    }
+
+    #[test]
+    fn a_lone_press_is_reported_as_it_goes_down_so_it_can_be_masked_early() {
+        let mut detector = TapDetector::default();
+        let down = stroke(HookKey::Windows, LEFT_WIN, true, false);
+        assert_eq!(detector.handle(&down, NOTHING_HELD), KeyMoment::LonePress);
+        let repeat = stroke(HookKey::Windows, LEFT_WIN, true, true);
+        assert_eq!(detector.handle(&repeat, NOTHING_HELD), KeyMoment::Other, "masked once, not at every repeat");
+        let mut with_control = TapDetector::default();
+        let control = PressedModifiers { control: true, ..NOTHING_HELD };
+        assert_eq!(with_control.handle(&down, control), KeyMoment::Other, "Ctrl+Win is left alone");
     }
 
     #[test]
@@ -184,7 +216,10 @@ mod tests {
         let mut detector = TapDetector::default();
         press(&mut detector, LEFT_WIN);
         for _ in 0..5 {
-            assert!(!detector.handle(&stroke(HookKey::Windows, LEFT_WIN, true, true), NOTHING_HELD));
+            assert_eq!(
+                detector.handle(&stroke(HookKey::Windows, LEFT_WIN, true, true), NOTHING_HELD),
+                KeyMoment::Other
+            );
         }
         assert!(release(&mut detector, LEFT_WIN));
     }
@@ -225,7 +260,7 @@ mod tests {
     fn the_last_letter_released_late_does_not_spoil_the_tap() {
         let mut detector = TapDetector::default();
         press(&mut detector, LEFT_WIN);
-        assert!(!detector.handle(&stroke(HookKey::Letter('o'), 0x4F, false, true), NOTHING_HELD));
+        assert_eq!(detector.handle(&stroke(HookKey::Letter('o'), 0x4F, false, true), NOTHING_HELD), KeyMoment::Other);
         assert!(release(&mut detector, LEFT_WIN));
     }
 
@@ -233,7 +268,7 @@ mod tests {
     fn a_release_missed_on_the_lock_screen_does_not_spoil_the_next_tap() {
         let mut detector = TapDetector::default();
         press(&mut detector, LEFT_WIN);
-        assert!(!detector.handle(&stroke(HookKey::Letter('l'), 0x4C, true, false), NOTHING_HELD));
+        assert_eq!(detector.handle(&stroke(HookKey::Letter('l'), 0x4C, true, false), NOTHING_HELD), KeyMoment::Other);
         // Both releases go to the lock screen; back on the desktop:
         press(&mut detector, LEFT_WIN);
         assert!(release(&mut detector, LEFT_WIN));

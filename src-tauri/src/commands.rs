@@ -23,7 +23,7 @@ use crate::settings::{AppSettings, SettingsStore, WeatherPlace};
 use crate::settings_sync::{self, SettingsSnapshot};
 use crate::settings_window::{self, SettingsSection};
 use crate::start_image::{self, StartImage};
-use crate::status_area::{self, bluetooth, network, sound, tray, DrawnRect, StatusAreaSnapshot, SystemPage};
+use crate::status_area::{self, bluetooth, network, quick, sound, tray, DrawnRect, StatusAreaSnapshot, SystemPage};
 use crate::timer::{self, TimerRequest, TimerService, TimerSnapshot};
 use crate::updates::{self, UpdateService, UpdateState};
 use crate::usage::UsageStore;
@@ -530,8 +530,9 @@ pub fn dock_set_icons(app: AppHandle, window: tauri::WebviewWindow, icons: Vec<d
 
 /// What the status area shows when its page loads (then events keep it current).
 #[tauri::command]
-pub fn status_area_state(app: AppHandle) -> StatusAreaSnapshot {
-    status_area::snapshot(&app)
+pub async fn status_area_state(app: AppHandle) -> Result<StatusAreaSnapshot, String> {
+    // The quick settings are read through blocking system calls.
+    off_main_thread(move || Ok(status_area::snapshot(&app))).await
 }
 
 /// The status area's page has drawn itself: its window can be shown.
@@ -626,6 +627,48 @@ pub fn status_area_set_items(app: AppHandle, items: Vec<crate::settings::StatusI
 #[tauri::command]
 pub async fn status_area_set_bluetooth(on: bool) -> Result<(), String> {
     off_main_thread(move || bluetooth::set(on)).await
+}
+
+/// Switches night light.
+#[tauri::command]
+pub async fn status_area_set_night_light(app: AppHandle, on: bool) -> Result<(), String> {
+    off_main_thread(move || quick::set_night_light(&app, on)).await
+}
+
+/// How warm L8's night light is, 10 to 100.
+#[tauri::command]
+pub async fn status_area_set_night_light_warmth(app: AppHandle, warmth: u8) -> Result<(), String> {
+    off_main_thread(move || quick::set_night_light_warmth(&app, warmth)).await
+}
+
+/// Switches airplane mode (Windows' system-wide radio state).
+#[tauri::command]
+pub async fn status_area_set_airplane_mode(app: AppHandle, on: bool) -> Result<(), String> {
+    off_main_thread(move || quick::set_airplane_mode(&app, on)).await
+}
+
+/// Switches do not disturb.
+#[tauri::command]
+pub async fn status_area_set_do_not_disturb(app: AppHandle, on: bool) -> Result<(), String> {
+    off_main_thread(move || quick::set_do_not_disturb(&app, on)).await
+}
+
+/// Switches the mobile hotspot.
+#[tauri::command]
+pub async fn status_area_set_hotspot(app: AppHandle, on: bool) -> Result<(), String> {
+    off_main_thread(move || quick::set_hotspot(&app, on)).await
+}
+
+/// Moves the focused window to the next keyboard layout.
+#[tauri::command]
+pub async fn status_area_next_keyboard_layout(app: AppHandle) -> Result<(), String> {
+    off_main_thread(move || quick::next_keyboard_layout(&app)).await
+}
+
+/// Picks a Win+P screen mode.
+#[tauri::command]
+pub async fn status_area_project_screen(mode: platform::ProjectionMode) -> Result<(), String> {
+    off_main_thread(move || quick::project_screen(mode)).await
 }
 
 /// Joins a Wi-Fi network Windows already knows.

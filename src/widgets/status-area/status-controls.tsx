@@ -113,6 +113,26 @@ export function StatusSwitch({ label, checked, onChange }: StatusSwitchProps) {
   );
 }
 
+/**
+ * A solid triangle with rounded corners, pointing to the pill's next page or
+ * back to the previous one. Icon sets only offer sharp ones: the stroke, as
+ * thick as the corners are round, softens them.
+ */
+export function PageArrow({ direction }: { direction: "next" | "previous" }) {
+  return (
+    <svg
+      className="page-arrow"
+      data-direction={direction}
+      width={16}
+      height={16}
+      viewBox="0 0 16 16"
+      aria-hidden="true"
+    >
+      <path d="M6 4 L11.5 8 L6 12 Z" fill="currentColor" stroke="currentColor" strokeWidth={2.4} strokeLinejoin="round" />
+    </svg>
+  );
+}
+
 /** The panel's way out to the matching page of Windows' Settings. */
 export function PanelLink({ page, label }: { page: SystemPage; label: string }) {
   return (

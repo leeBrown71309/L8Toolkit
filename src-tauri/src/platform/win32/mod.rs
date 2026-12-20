@@ -26,7 +26,11 @@ mod packages;
 mod pipes;
 mod power;
 mod process;
+mod quick_settings;
+mod quiet_hours;
+mod radio_manager;
 mod screen;
+mod screen_tint;
 mod shell;
 mod sign_in_task;
 mod sound;
@@ -84,7 +88,11 @@ pub use network::{connect_wifi, disconnect_wifi, network_snapshot, set_wifi_radi
 pub use packages::package_location;
 pub use pipes::{create_pipe, open_pipe, pipe_peer_path, wait_for_peer};
 pub use power::{power_status, set_power_mode};
+pub use quick_settings::{
+    next_keyboard_layout, project_screen, quick_settings, set_airplane_mode, set_do_not_disturb, set_hotspot,
+};
 pub use screen::{capture_screen_rgba, capture_screen_scaled_rgba, desktop_wallpaper_path};
+pub use screen_tint::set_screen_tint;
 pub use shell::{lock_workstation, reveal_in_file_manager, shell_open};
 pub use sign_in_task::{disable_sign_in_task, enable_sign_in_task};
 pub use sound::{

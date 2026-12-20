@@ -9,8 +9,9 @@ use serde::Deserialize;
 
 use crate::platform::ScreenRect;
 
-/// Room for the widest panel and its shadow (logical pixels).
-pub const WINDOW_WIDTH: f64 = 460.0;
+/// Room for a full page of the pill's items, and for the widest panel and its
+/// shadow (logical pixels). More items go to another page of the pill.
+pub const WINDOW_WIDTH: f64 = 520.0;
 pub const WINDOW_HEIGHT: f64 = 640.0;
 
 /// A rectangle the page draws, in CSS pixels from the window's top left.
@@ -103,8 +104,8 @@ mod tests {
     #[test]
     fn window_sits_in_the_top_right_corner() {
         let frame = WindowFrame::top_right((1920, 0, 3840, 1080), 1.5);
-        assert_eq!(frame.width, 690);
-        assert_eq!(frame.left, 3840 - 690);
+        assert_eq!(frame.width, 780);
+        assert_eq!(frame.left, 3840 - 780);
         assert_eq!(frame.top, 0);
     }
 

@@ -38,6 +38,7 @@ import type {
   StartImageFile,
   StatusAreaSnapshot,
   StatusItem,
+  ProjectionMode,
   SystemPage,
   TimerRequest,
   TimerSnapshot,
@@ -113,6 +114,8 @@ export const BACKEND_EVENTS = {
   statusTray: "status-area:tray",
   /** The Bluetooth radio or a paired device changed (BluetoothSnapshot). */
   statusBluetooth: "status-area:bluetooth",
+  /** An optional quick setting changed (QuickSettings). */
+  statusQuick: "status-area:quick",
   /** Where the desktop widgets should be now (DesktopStage). */
   desktopStage: "desktop:stage",
   /** A press beside the widgets: the open menu or group folds. */
@@ -264,6 +267,15 @@ export interface Backend {
   statusAreaSetAppVolume(id: string, volume: number): Promise<void>;
   statusAreaSetAppMute(id: string, muted: boolean): Promise<void>;
   statusAreaSetBluetooth(on: boolean): Promise<void>;
+  statusAreaSetNightLight(on: boolean): Promise<void>;
+  /** How warm L8's night light is, 10 to 100. */
+  statusAreaSetNightLightWarmth(warmth: number): Promise<void>;
+  statusAreaSetAirplaneMode(on: boolean): Promise<void>;
+  statusAreaSetDoNotDisturb(on: boolean): Promise<void>;
+  statusAreaSetHotspot(on: boolean): Promise<void>;
+  /** The focused window takes the next keyboard layout. */
+  statusAreaNextKeyboardLayout(): Promise<void>;
+  statusAreaProjectScreen(mode: ProjectionMode): Promise<void>;
   /** The shown items in the order the user dragged them into on the pill. */
   statusAreaSetItems(items: StatusItem[]): Promise<void>;
   /** A click on a background app's icon, at a point of the status area (CSS px). */
@@ -424,6 +436,13 @@ const tauriBackend: Backend = {
   statusAreaSetAppVolume: (id, volume) => invoke("status_area_set_app_volume", { id, volume }),
   statusAreaSetAppMute: (id, muted) => invoke("status_area_set_app_mute", { id, muted }),
   statusAreaSetBluetooth: (on) => invoke("status_area_set_bluetooth", { on }),
+  statusAreaSetNightLight: (on) => invoke("status_area_set_night_light", { on }),
+  statusAreaSetNightLightWarmth: (warmth) => invoke("status_area_set_night_light_warmth", { warmth }),
+  statusAreaSetAirplaneMode: (on) => invoke("status_area_set_airplane_mode", { on }),
+  statusAreaSetDoNotDisturb: (on) => invoke("status_area_set_do_not_disturb", { on }),
+  statusAreaSetHotspot: (on) => invoke("status_area_set_hotspot", { on }),
+  statusAreaNextKeyboardLayout: () => invoke("status_area_next_keyboard_layout"),
+  statusAreaProjectScreen: (mode) => invoke("status_area_project_screen", { mode }),
   statusAreaSetItems: (items) => invoke("status_area_set_items", { items }),
   statusAreaTrayClick: (id, click, x, y) => invoke("status_area_tray_click", { id, click, x, y }),
   statusAreaWatchNetworks: (watched, adapter) => invoke("status_area_watch_networks", { watched, adapter }),

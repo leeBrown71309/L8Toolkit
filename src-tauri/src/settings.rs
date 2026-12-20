@@ -440,10 +440,44 @@ pub enum StatusItem {
     Sound,
     Battery,
     Clock,
+    /// Optional, off until the user adds it: Windows' night light.
+    NightLight,
+    /// Optional: airplane mode.
+    Airplane,
+    /// Optional: do not disturb.
+    DoNotDisturb,
+    /// Optional: the keyboard layout in use.
+    Keyboard,
+    /// Optional: the Win+P screen modes.
+    Project,
+    /// Optional: the mobile hotspot.
+    Hotspot,
+    /// Optional: VPN connections.
+    Vpn,
 }
 
 impl StatusItem {
-    pub const ALL: [StatusItem; 6] = [
+    /// Every item the pill can hold, in the order offered in the settings
+    /// (the page keeps the same list; this one guards the defaults in tests).
+    #[cfg(test)]
+    pub const ALL: [StatusItem; 13] = [
+        StatusItem::Tray,
+        StatusItem::Bluetooth,
+        StatusItem::Network,
+        StatusItem::Sound,
+        StatusItem::Battery,
+        StatusItem::Clock,
+        StatusItem::NightLight,
+        StatusItem::Airplane,
+        StatusItem::DoNotDisturb,
+        StatusItem::Keyboard,
+        StatusItem::Project,
+        StatusItem::Hotspot,
+        StatusItem::Vpn,
+    ];
+
+    /// What the pill shows until the user chooses: the optional items stay out.
+    pub const DEFAULT: [StatusItem; 6] = [
         StatusItem::Tray,
         StatusItem::Bluetooth,
         StatusItem::Network,
@@ -469,6 +503,11 @@ pub struct StatusAreaSettings {
     pub volume_percent: bool,
     /// The date beside the time.
     pub clock_date: bool,
+    /// L8's warm screen tint (the night light item), applied while the item
+    /// is on the pill.
+    pub night_light: bool,
+    /// Its warmth, from `NIGHT_LIGHT_MIN_WARMTH` to 100.
+    pub night_light_warmth: u8,
     /// Theme, material and accent of the status area: the notch has its own.
     pub appearance: AppearanceSettings,
     /// The pill's body is drawn; off, the icons float on the wallpaper (the
@@ -484,10 +523,12 @@ impl Default for StatusAreaSettings {
         Self {
             enabled: false,
             idle_display: NotchIdleDisplay::Visible,
-            items: StatusItem::ALL.to_vec(),
+            items: StatusItem::DEFAULT.to_vec(),
             battery_percent: true,
             volume_percent: true,
             clock_date: false,
+            night_light: false,
+            night_light_warmth: NIGHT_LIGHT_DEFAULT_WARMTH,
             appearance: AppearanceSettings::default(),
             show_shape: true,
             glow: true,
@@ -495,11 +536,23 @@ impl Default for StatusAreaSettings {
     }
 }
 
+pub const NIGHT_LIGHT_MIN_WARMTH: u8 = 10;
+pub const NIGHT_LIGHT_MAX_WARMTH: u8 = 100;
+const NIGHT_LIGHT_DEFAULT_WARMTH: u8 = 50;
+
 impl StatusAreaSettings {
     pub fn sanitized(mut self) -> Self {
         let mut seen = std::collections::HashSet::new();
         self.items.retain(|item| seen.insert(*item));
+        self.night_light_warmth = self.night_light_warmth.clamp(NIGHT_LIGHT_MIN_WARMTH, NIGHT_LIGHT_MAX_WARMTH);
         self
+    }
+
+    /// The warm tint to apply now (0 to 1), if any: only while the night
+    /// light item is on the pill, so it can always be switched off there.
+    pub fn night_light_tint(&self) -> Option<f32> {
+        let shown = self.enabled && self.items.contains(&StatusItem::NightLight);
+        (shown && self.night_light).then(|| f32::from(self.night_light_warmth) / f32::from(NIGHT_LIGHT_MAX_WARMTH))
     }
 }
 
@@ -1211,10 +1264,18 @@ mod tests {
     }
 
     #[test]
-    fn status_area_starts_off_with_every_item_and_drops_duplicates() {
+    fn status_area_starts_off_with_the_basic_items_and_drops_duplicates() {
         let parsed: AppSettings = serde_json::from_str("{}").unwrap();
         assert!(!parsed.status_area.enabled, "an update must not put a pill on the screen by itself");
-        assert_eq!(parsed.status_area.items, StatusItem::ALL.to_vec());
+        assert_eq!(parsed.status_area.items, StatusItem::DEFAULT.to_vec());
+        assert!(
+            StatusItem::DEFAULT.iter().all(|item| StatusItem::ALL.contains(item)),
+            "the default items are among the offered ones"
+        );
+        assert!(
+            !parsed.status_area.items.contains(&StatusItem::NightLight),
+            "the optional items stay off until the user adds them"
+        );
         let status = StatusAreaSettings {
             items: vec![StatusItem::Clock, StatusItem::Sound, StatusItem::Clock],
             ..StatusAreaSettings::default()
@@ -1224,6 +1285,20 @@ mod tests {
         assert!(!parsed.appearance.compact_follows_theme, "the idle notch stays black unless asked");
         let json = serde_json::to_string(&StatusItem::Tray).unwrap();
         assert_eq!(json, "\"tray\"");
+        assert_eq!(serde_json::to_string(&StatusItem::DoNotDisturb).unwrap(), "\"doNotDisturb\"");
+        assert_eq!(serde_json::to_string(&StatusItem::NightLight).unwrap(), "\"nightLight\"");
+    }
+
+    #[test]
+    fn the_night_tint_applies_only_while_its_item_is_on_the_pill() {
+        let mut status = StatusAreaSettings { enabled: true, night_light: true, ..StatusAreaSettings::default() };
+        assert_eq!(status.night_light_tint(), None, "not on the pill: no tint");
+        status.items.push(StatusItem::NightLight);
+        assert_eq!(status.night_light_tint(), Some(0.5));
+        status.enabled = false;
+        assert_eq!(status.night_light_tint(), None, "pill off: no tint");
+        let clamped = StatusAreaSettings { night_light_warmth: 0, ..StatusAreaSettings::default() }.sanitized();
+        assert_eq!(clamped.night_light_warmth, NIGHT_LIGHT_MIN_WARMTH);
     }
 
     #[test]

@@ -12,6 +12,7 @@
 pub mod bluetooth;
 mod geometry;
 pub mod network;
+pub mod quick;
 pub mod sound;
 pub mod tray;
 
@@ -48,6 +49,9 @@ const HOVER_DWELL_TICKS: u32 = 2;
 /// ~150 ms away before the tongue folds back (crossing a gap between items).
 const LEAVE_TICKS: u32 = 3;
 const POWER_EVERY_TICKS: u32 = 20;
+/// The optional quick settings (night light, airplane mode...), ~2 s, and only
+/// the ones shown on the pill.
+const QUICK_EVERY_TICKS: u32 = 40;
 /// The mixer, while the sound panel shows it (apps start and stop playing).
 const MIXER_EVERY_TICKS: u32 = 10;
 const WINDOW_CHECK_EVERY_TICKS: u32 = 4;
@@ -68,6 +72,7 @@ pub struct StatusAreaSnapshot {
     pub network: network::NetworkView,
     pub tray: Vec<tray::TrayIconView>,
     pub bluetooth: platform::BluetoothSnapshot,
+    pub quick: platform::QuickSettings,
 }
 
 /// A Windows Settings page the panels link to.
@@ -84,6 +89,10 @@ pub enum SystemPage {
     /// The location switch that lets apps read Wi-Fi names.
     Location,
     Bluetooth,
+    AirplaneMode,
+    Vpn,
+    Hotspot,
+    Language,
 }
 
 impl SystemPage {
@@ -97,6 +106,10 @@ impl SystemPage {
             SystemPage::WifiNetworks => "ms-availablenetworks:",
             SystemPage::Location => "ms-settings:privacy-location",
             SystemPage::Bluetooth => "ms-settings:bluetooth",
+            SystemPage::AirplaneMode => "ms-settings:network-airplanemode",
+            SystemPage::Vpn => "ms-settings:network-vpn",
+            SystemPage::Hotspot => "ms-settings:network-mobilehotspot",
+            SystemPage::Language => "ms-settings:regionlanguage",
         }
     }
 }
@@ -156,6 +169,9 @@ pub fn initialize(app: &AppHandle) {
     bluetooth::start(app);
     start_watcher(app.clone());
     sync(app);
+    // The warm tint left on when the app last stopped comes back.
+    let handle = app.clone();
+    thread::spawn(move || quick::apply_night_light(&handle));
 }
 
 /// Shows or removes the pill according to the settings. Switched off, the
@@ -204,6 +220,20 @@ pub fn settings_changed(app: &AppHandle, previous: &StatusAreaSettings) {
     }
     // The background apps item may have been switched on or off.
     tray::sync(app);
+    // Items may have been added: read their state now, not at the next tick.
+    // The reads are system calls that can block: not on the caller's thread.
+    let current = settings(app);
+    let quick_changed = current.items != previous.items
+        || current.enabled != previous.enabled
+        || current.night_light != previous.night_light
+        || current.night_light_warmth != previous.night_light_warmth;
+    if quick_changed {
+        let app = app.clone();
+        thread::spawn(move || {
+            quick::apply_night_light(&app);
+            quick::refresh(&app, true);
+        });
+    }
 }
 
 /// The shown items in the order the user dragged them into on the pill. Only
@@ -321,6 +351,7 @@ pub fn snapshot(app: &AppHandle) -> StatusAreaSnapshot {
         network: network::view(app),
         tray: tray::icons(app),
         bluetooth: bluetooth::view(),
+        quick: quick::view(app),
     }
 }
 
@@ -479,6 +510,9 @@ fn start_watcher(app: AppHandle) {
             }
             if tick.is_multiple_of(POWER_EVERY_TICKS) {
                 refresh_power(&app);
+            }
+            if tick.is_multiple_of(QUICK_EVERY_TICKS) {
+                quick::refresh(&app, false);
             }
             if tick.is_multiple_of(MIXER_EVERY_TICKS) {
                 sound::refresh_apps(&app);

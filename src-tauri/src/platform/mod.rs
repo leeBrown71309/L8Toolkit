@@ -417,6 +417,68 @@ pub struct BluetoothSnapshot {
 /// Called (on a Windows thread) when the radio or a paired device changed.
 pub type BluetoothChangeHandler = Box<dyn Fn() + Send + 'static>;
 
+/// The keyboard layout typed into the focused window.
+#[derive(Debug, Clone, Default, PartialEq, Eq, serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct KeyboardLayout {
+    /// Short code of the language ("FR", "EN").
+    pub code: String,
+    /// Full name ("Français (France)").
+    pub name: String,
+    /// How many layouts the user can switch between.
+    pub count: u32,
+}
+
+/// A VPN connection that is up.
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct VpnConnection {
+    pub name: String,
+}
+
+/// The switches of Windows' quick settings the status area can offer. A
+/// switch the PC does not have (no radio, no tethering) is `None`.
+#[derive(Debug, Clone, Default, PartialEq, Eq, serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct QuickSettings {
+    /// L8's own warm tint (a setting, not read from Windows).
+    pub night_light: Option<bool>,
+    /// Its warmth, 0 to 100.
+    pub night_light_warmth: u8,
+    pub airplane_mode: Option<bool>,
+    pub do_not_disturb: bool,
+    pub keyboard: KeyboardLayout,
+    pub vpn: Vec<VpnConnection>,
+    pub hotspot: Option<bool>,
+}
+
+/// Which quick settings to read: each one costs a system call, so only the
+/// ones the user put on the pill are asked for.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct QuickWanted {
+    pub airplane_mode: bool,
+    pub do_not_disturb: bool,
+    pub keyboard: bool,
+    pub vpn: bool,
+    pub hotspot: bool,
+}
+
+impl QuickWanted {
+    pub fn any(self) -> bool {
+        self.airplane_mode || self.do_not_disturb || self.keyboard || self.vpn || self.hotspot
+    }
+}
+
+/// How the screens are used (Windows' Win+P menu).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum ProjectionMode {
+    PcScreenOnly,
+    Duplicate,
+    Extend,
+    SecondScreenOnly,
+}
+
 /// An icon another app keeps in the notification area.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct TrayIcon {
@@ -529,8 +591,9 @@ pub struct KeyStroke {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub enum KeyVerdict {
     Pass,
-    /// Passes, right after a key that does not exist: Windows then takes the
-    /// Windows key being released for a shortcut, and opens no Start menu.
+    /// Passes, with a key that does not exist typed around it: Windows then
+    /// takes the Windows key held or released for a shortcut, and opens no
+    /// Start menu.
     PassMasked,
     /// Never reaches applications.
     Swallow,
